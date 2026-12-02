@@ -68,6 +68,18 @@ export interface Pregunta {
   maxArchivos?: number;
   /** En "fotos": acepta también video */
   aceptaVideo?: boolean;
+  /**
+   * Solo se pregunta si otra respuesta (de selección múltiple) incluye este
+   * valor. Mientras esa otra pregunta no se conteste, no se muestra.
+   */
+  si?: { pregunta: string; incluye: string };
+}
+
+/** ¿Se le pregunta esto al cliente, según lo que ya contestó? */
+export function preguntaVisible(pregunta: Pregunta, respuestas: Record<string, unknown>): boolean {
+  if (!pregunta.si) return true;
+  const elegido = respuestas[pregunta.si.pregunta];
+  return Array.isArray(elegido) && elegido.includes(pregunta.si.incluye);
 }
 
 export interface Bloque {
@@ -378,21 +390,54 @@ const bCronograma = (o: { titulo: string; pregunta: string; ejemplo: string; act
   }],
 });
 
+/**
+ * La mesa de regalos, a elección del cliente: una lista de regalos (tienda o
+ * enlace), una cuenta bancaria para transferencias, o las dos juntas. Cada
+ * forma abre solo sus preguntas.
+ */
 const bRegalos = (o: { titulo?: string; pregunta: string; subtitulo: string }): Bloque => ({
   id: "regalos",
   titulo: o.titulo ?? "Mesa de regalos",
   requiere: sec("regalos"),
-  preguntas: [{
-    id: "mesa_regalos",
-    tipo: "lista",
-    titulo: o.pregunta,
-    subtitulo: o.subtitulo,
-    campos: [
-      { id: "titulo", etiqueta: "Nombre", placeholder: "Ej. Cuenta Banreservas / Lista Amazon" },
-      { id: "detalle", etiqueta: "Número de cuenta o link", placeholder: "Ej. 9600000000 a nombre de… / https://amazon.com/…" },
-    ],
-    textoAgregar: "Agregar opción de regalo",
-  }],
+  preguntas: [
+    {
+      id: "regalos_formas",
+      tipo: "seleccion",
+      multiple: true,
+      titulo: o.pregunta,
+      subtitulo: "Elige una, las dos o ninguna.",
+      opciones: [
+        { valor: "lista", etiqueta: "Lista de regalos", emoji: "🎁", descripcion: "Uno o varios enlaces a tu lista" },
+        { valor: "cuenta", etiqueta: "Cuenta bancaria", emoji: "🏦", descripcion: "Para recibir transferencias" },
+      ],
+    },
+    {
+      id: "mesa_regalos",
+      tipo: "lista",
+      titulo: "¿Dónde está tu lista de regalos?",
+      subtitulo: "Pega el enlace de tu lista. Si tienes más de una, agrega cada una.",
+      si: { pregunta: "regalos_formas", incluye: "lista" },
+      campos: [
+        { id: "detalle", etiqueta: "Enlace", placeholder: "https://…" },
+        { id: "titulo", etiqueta: "Nombre (opcional)", placeholder: "Ej. Lista para la casa" },
+      ],
+      textoAgregar: "Agregar otro enlace",
+    },
+    {
+      id: "cuentas_regalos",
+      tipo: "lista",
+      titulo: "¿A qué cuenta quieren recibir las transferencias?",
+      subtitulo: "Agrega cada cuenta. También sirve Zelle o PayPal: pon el correo o teléfono en el número.",
+      si: { pregunta: "regalos_formas", incluye: "cuenta" },
+      campos: [
+        { id: "banco", etiqueta: "Banco", placeholder: "Ej. Banreservas, Popular, BHD" },
+        { id: "tipo", etiqueta: "Tipo de cuenta", placeholder: "Ahorros o corriente" },
+        { id: "numero", etiqueta: "Número de cuenta", placeholder: "Ej. 9600000000" },
+        { id: "titular", etiqueta: "Titular", placeholder: "Nombre como aparece en el banco" },
+      ],
+      textoAgregar: "Agregar cuenta",
+    },
+  ],
 });
 
 /**
@@ -624,7 +669,7 @@ const BLOQUES_BODA: Bloque[] = [
   }),
   bRegalos({
     pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?",
-    subtitulo: "Cuentas bancarias, Zelle, PayPal o listas de regalos (Amazon, tiendas). Agrega las que quieras.",
+    subtitulo: "Una lista de regalos, una cuenta bancaria o las dos.",
   }),
   bRecordatorio("¡Falta poco! Nos vemos este sábado en Altos de Chavón. Recuerda el dress code formal. 🥂"),
   ...bPersonalizacion(),
@@ -1018,7 +1063,7 @@ const BLOQUES_BABY_SHOWER: Bloque[] = [
     ejemplo: "Ej.: 3:00 PM Recibimiento · 3:30 PM Juegos · 4:30 PM Pastel · 5:00 PM Apertura de regalos",
     actividad: "Ej. Juegos",
   }),
-  bRegalos({ titulo: "Lista de regalos", pregunta: "¿Dónde pueden comprar o aportar regalos tus invitados?", subtitulo: "Listas de tiendas (Amazon, Babies R Us…), cuentas o Zelle. Agrega las que quieras." }),
+  bRegalos({ titulo: "Lista de regalos", pregunta: "¿Dónde pueden comprar o aportar regalos tus invitados?", subtitulo: "Una lista de regalos, una cuenta bancaria o las dos." }),
   bRecordatorio("¡Falta poco para conocer a nuestro bebé! Te esperamos este sábado en el baby shower. 🍼"),
   ...bPersonalizacion(),
 ];

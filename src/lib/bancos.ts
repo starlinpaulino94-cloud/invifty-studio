@@ -34,7 +34,6 @@ const BANCOS: (Banco & { pistas: RegExp })[] = [
   { id: "lafise", nombre: "Banco Lafise", iniciales: "LF", color: "#D6171F", pistas: /lafise/ },
   { id: "zelle", nombre: "Zelle", iniciales: "Z", color: "#6D1ED4", pistas: /zelle/ },
   { id: "paypal", nombre: "PayPal", iniciales: "PP", color: "#00379B", pistas: /paypal/ },
-  { id: "amazon", nombre: "Amazon", iniciales: "A", color: "#E88A00", pistas: /amazon/ },
 ];
 
 export interface RegaloAnalizado {

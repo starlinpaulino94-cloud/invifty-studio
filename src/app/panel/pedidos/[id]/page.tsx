@@ -8,7 +8,7 @@ import { generarInvitacion } from "@/lib/acciones-invitacion";
 import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha, nombreEstado, mensajeWhatsAppFormulario,
 } from "@/lib/planes";
-import { construirFormulario, contextoDePedido } from "@/config/formularios";
+import { construirFormulario, contextoDePedido, preguntaVisible } from "@/config/formularios";
 import { formatearValor, textoDeBloque } from "@/lib/respuestas";
 import { Cliente, Confirmacion, EstadoPedido, Formulario, Invitacion, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import Confirmaciones from "@/components/panel/Confirmaciones";
@@ -484,7 +484,7 @@ export default async function FichaPedido({
                 </div>
                 <dl className="space-y-3">
                   {bloque.preguntas
-                    .filter((p) => p.tipo !== "fotos")
+                    .filter((p) => p.tipo !== "fotos" && preguntaVisible(p, respuestas))
                     .map((p) => (
                       <div key={p.id}>
                         <dt className="text-xs text-gray-400 font-medium">{p.titulo}</dt>
