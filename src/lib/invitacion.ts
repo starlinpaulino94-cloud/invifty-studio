@@ -6,6 +6,7 @@ import { hora12 } from "./fechas";
 import { PREGUNTAS_PREDEFINIDAS } from "./rsvp";
 import { contratoDePedido } from "./capacidades";
 import { aplicarSeccionesDelPedido, sanearCortesias } from "./secciones";
+import { sanearColoresVestimenta } from "@/config/vestimenta";
 
 /**
  * FASE 2 — Generación de la invitación desde las respuestas.
@@ -258,6 +259,14 @@ export function derivarDatosInvitacion(
       notas: false,
     },
   };
+
+  // El detalle de la vestimenta (colores sugeridos, el que se evita, una nota).
+  const coloresVestimenta = sanearColoresVestimenta(r["vestimenta_colores"]);
+  const vestimentaEvitar = texto(r, "vestimenta_evitar");
+  const vestimentaNota = texto(r, "vestimenta_nota");
+  if (coloresVestimenta.length || vestimentaEvitar || vestimentaNota) {
+    datos.dressCodeDetalle = { colores: coloresVestimenta, evitar: vestimentaEvitar, nota: vestimentaNota };
+  }
 
   switch (tipoEvento) {
     case "boda": {

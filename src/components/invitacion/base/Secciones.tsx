@@ -7,7 +7,10 @@ import { Divisor } from "./Ornamentos";
 import Texto from "./Texto";
 import { Guirnalda, SeparadorFloral } from "./OrnamentosFlorales";
 import { Revelar } from "./Efectos";
-import { Contador, BotonesMapa, BotonCalendario, CopiarDetalle, Galeria, Rsvp } from "./Piezas";
+import { Contador, BotonesMapa, BotonCalendario, CopiarDetalle, Galeria, MapaIncrustado, Rsvp } from "./Piezas";
+import { analizarRegalo } from "@/lib/bancos";
+import { nombreDeColor } from "@/config/vestimenta";
+import { fechaSinDiaSemana } from "@/lib/fechas";
 import { etiquetaDressCode, hora12 } from "./Marco";
 import { Clock, Gift, Heart, MapPin, Shirt, Sparkles, Users, Info, Camera } from "lucide-react";
 
@@ -193,6 +196,7 @@ export function BloqueLugares({
                     {lugar.detalle.split(/[,\n]/).slice(1).join(", ").trim()}
                   </p>
                 </div>
+                {datos.mapaIncrustado !== false && <MapaIncrustado direccion={lugar.detalle} />}
                 <BotonesMapa direccion={lugar.detalle} />
               </div>
             </Revelar>
@@ -215,18 +219,58 @@ export function BloqueLugares({
 }
 
 export function BloqueDressCode({ datos, variante }: { datos: DatosInvitacion; variante: string }) {
-  if (!datos.dressCode) return null;
+  const detalle = datos.dressCodeDetalle;
+  const colores = detalle?.colores ?? [];
+  const hayDetalle = colores.length > 0 || !!detalle?.evitar || !!detalle?.nota;
+  if (!datos.dressCode && !hayDetalle) return null;
+
   return (
     <Seccion campo="dresscode">
       <Revelar>
         <div className="max-w-md mx-auto text-center">
           <TituloSeccion titulo="Código de vestimenta" icono={<Shirt className="w-4 h-4" />} variante={variante} densidad={datos.densidad} />
-          <p
-            className="text-2xl sm:text-3xl"
-            style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
-          >
-            {etiquetaDressCode(datos.dressCode)}
-          </p>
+          {datos.dressCode && (
+            <p
+              className="text-2xl sm:text-3xl"
+              style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
+            >
+              {etiquetaDressCode(datos.dressCode)}
+            </p>
+          )}
+
+          {detalle?.nota && (
+            <p className="text-sm leading-relaxed mt-4" style={{ color: "var(--inv-texto-suave)" }}>
+              {detalle.nota}
+            </p>
+          )}
+
+          {colores.length > 0 && (
+            <div className="mt-6">
+              <ul className="flex flex-wrap justify-center gap-3" aria-label="Colores sugeridos">
+                {colores.map((hex) => (
+                  <li
+                    key={hex}
+                    title={nombreDeColor(hex)}
+                    aria-label={nombreDeColor(hex)}
+                    className="w-9 h-9 rounded-full"
+                    style={{ backgroundColor: hex, border: "1px solid var(--inv-linea)", boxShadow: "0 2px 6px rgba(0,0,0,0.12)" }}
+                  />
+                ))}
+              </ul>
+              <p className="text-[11px] uppercase tracking-[0.25em] mt-3" style={{ color: "var(--inv-texto-suave)" }}>
+                Paleta sugerida
+              </p>
+            </div>
+          )}
+
+          {detalle?.evitar && (
+            <p
+              className="inline-block text-xs rounded-full px-4 py-2 mt-6"
+              style={{ border: "1px solid var(--inv-linea)", color: "var(--inv-texto-suave)", backgroundColor: "var(--inv-tarjeta)" }}
+            >
+              Por favor evita <strong style={{ color: "var(--inv-texto)" }}>{detalle.evitar}</strong>
+            </p>
+          )}
         </div>
       </Revelar>
     </Seccion>
@@ -341,35 +385,93 @@ export function BloqueGaleria({
   );
 }
 
+/** Una opción de regalo como tarjeta: banco, número para copiar y titular. */
+function TarjetaRegalo({ regalo, indice }: { regalo: { titulo: string; detalle: string }; indice: number }) {
+  const r = analizarRegalo(regalo);
+  const caja = { backgroundColor: "var(--inv-tarjeta)", border: "1px solid var(--inv-linea)" };
+
+  return (
+    <div className="rounded-lg p-5 h-full" style={caja}>
+      <div className="flex items-center gap-3">
+        {r.banco ? (
+          <span
+            className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center text-[13px] font-bold text-white"
+            style={{ backgroundColor: r.banco.color }}
+            aria-hidden
+          >
+            {r.banco.iniciales}
+          </span>
+        ) : (
+          <span
+            className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center"
+            style={{ border: "1px solid var(--inv-linea)", color: "var(--inv-acento)" }}
+            aria-hidden
+          >
+            <Gift className="w-5 h-5" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-base leading-tight" style={{ fontFamily: "var(--inv-display)", color: "var(--inv-texto)" }}>
+            <Texto ruta={`regalos.${indice}.titulo`}>{regalo.titulo}</Texto>
+          </p>
+          {r.tipoCuenta && (
+            <p className="text-[11px] mt-0.5" style={{ color: "var(--inv-texto-suave)" }}>
+              Cuenta de {r.tipoCuenta.toLowerCase()}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {r.tipo === "cuenta" && r.numero && (
+        <>
+          <div
+            className="mt-4 flex items-center justify-between gap-3 rounded-lg px-4 py-3"
+            style={{ backgroundColor: "var(--inv-fondo)", border: "1px solid var(--inv-linea)" }}
+          >
+            <span className="text-sm tracking-wide break-all" style={{ color: "var(--inv-texto)" }}>{r.numero}</span>
+            <CopiarDetalle detalle={r.numero} />
+          </div>
+          {r.titular && (
+            <p className="text-xs mt-3" style={{ color: "var(--inv-texto-suave)" }}>
+              Titular: <strong style={{ color: "var(--inv-texto)" }}>{r.titular}</strong>
+            </p>
+          )}
+        </>
+      )}
+
+      {r.tipo === "enlace" && r.url && (
+        <div className="mt-4 flex justify-end">
+          <CopiarDetalle detalle={r.url} />
+        </div>
+      )}
+
+      {r.tipo === "texto" && regalo.detalle && (
+        <p className="text-xs mt-4 leading-relaxed break-words" style={{ color: "var(--inv-texto-suave)" }}>
+          <Texto ruta={`regalos.${indice}.detalle`}>{regalo.detalle}</Texto>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function BloqueRegalos({ datos, variante }: { datos: DatosInvitacion; variante: string }) {
   if (!datos.secciones.regalos || !datos.regalos.length) return null;
   return (
     <Seccion campo="regalos">
-      <div className="max-w-lg mx-auto">
+      <div className="max-w-3xl mx-auto">
         <Revelar>
           <TituloSeccion titulo="Mesa de regalos" icono={<Gift className="w-4 h-4" />} variante={variante} densidad={datos.densidad} />
         </Revelar>
         <Revelar retraso={100}>
-          <p className="text-center text-sm mb-7 leading-relaxed" style={{ color: "var(--inv-texto-suave)" }}>
+          <p className="text-center text-sm mb-7 leading-relaxed max-w-lg mx-auto" style={{ color: "var(--inv-texto-suave)" }}>
             Tu presencia es el mejor regalo. Si además deseas obsequiarnos algo,
             aquí tienes algunas opciones.
           </p>
         </Revelar>
-        <div className="space-y-3">
+        <div className={datos.regalos.length > 1 ? "grid sm:grid-cols-2 gap-4" : "max-w-lg mx-auto"}>
           {datos.regalos.map((regalo, i) => (
             <Revelar key={i} retraso={i * 100}>
-              <div
-                className="rounded-lg p-5 flex items-center justify-between gap-4"
-                style={{ backgroundColor: "var(--inv-tarjeta)", border: "1px solid var(--inv-linea)" }}
-              >
-                <div className="min-w-0">
-                  <p className="text-sm mb-0.5" style={{ color: "var(--inv-texto)" }}><Texto ruta={`regalos.${i}.titulo`}>{regalo.titulo}</Texto></p>
-                  <p className="text-xs break-all" style={{ color: "var(--inv-texto-suave)" }}>
-                    <Texto ruta={`regalos.${i}.detalle`}>{regalo.detalle}</Texto>
-                  </p>
-                </div>
-                <CopiarDetalle detalle={regalo.detalle} />
-              </div>
+              <TarjetaRegalo regalo={regalo} indice={i} />
             </Revelar>
           ))}
         </div>
@@ -434,19 +536,53 @@ export function BloqueRsvp({ datos, variante }: { datos: DatosInvitacion; varian
   );
 }
 
-export function BloqueMensajeFinal({ datos }: { datos: DatosInvitacion }) {
+export function BloqueMensajeFinal({ datos, fotos = [] }: { datos: DatosInvitacion; fotos?: Foto[] }) {
   if (!datos.mensajeFinal) return null;
+  const foto = fotos.find((f) => f.url && !esVideo(f.nombre));
+
+  // Sin foto, el cierre de siempre: la despedida sola.
+  if (!foto) {
+    return (
+      <Seccion className="pt-4" campo="cierre">
+        <Revelar>
+          <p
+            className="max-w-lg mx-auto text-center text-2xl sm:text-3xl leading-snug"
+            style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
+          >
+            <Texto ruta="mensajeFinal">{datos.mensajeFinal}</Texto>
+          </p>
+        </Revelar>
+      </Seccion>
+    );
+  }
+
+  // Con foto: la portada vuelve, atenuada con el color del fondo, para cerrar
+  // con la despedida, los nombres y el cuándo y dónde.
+  const lugar = datos.lugares[0]?.detalle.split(/[,\n]/)[0]?.trim();
+  const cuando = [datos.fechaEvento ? fechaSinDiaSemana(datos.fechaEvento) : "", lugar].filter(Boolean).join(" · ");
   return (
-    <Seccion className="pt-4" campo="cierre">
+    <section className="relative overflow-hidden px-5 py-24 text-center" data-campo="cierre">
+      {/* eslint-disable-next-line @next/next/no-img-element -- la foto del cliente, ya optimizada */}
+      <img src={foto.url} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+      <div className="absolute inset-0" style={{ backgroundColor: "color-mix(in srgb, var(--inv-fondo) 88%, transparent)" }} />
       <Revelar>
-        <p
-          className="max-w-lg mx-auto text-center text-2xl sm:text-3xl leading-snug"
-          style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
-        >
-          <Texto ruta="mensajeFinal">{datos.mensajeFinal}</Texto>
-        </p>
+        <div className="relative max-w-lg mx-auto">
+          <p className="text-2xl sm:text-3xl leading-snug" style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}>
+            <Texto ruta="mensajeFinal">{datos.mensajeFinal}</Texto>
+          </p>
+          <div className="w-14 h-px mx-auto my-6" style={{ backgroundColor: "var(--inv-acento)", opacity: 0.6 }} />
+          <p className="text-[11px] uppercase tracking-[0.35em] mb-3" style={{ color: "var(--inv-texto-suave)" }}>Con amor</p>
+          <p className="text-3xl sm:text-4xl" style={{ fontFamily: "var(--inv-display)", color: "var(--inv-texto)" }}>
+            {datos.titulo}
+          </p>
+          {cuando && (
+            <p className="text-[11px] uppercase tracking-[0.25em] mt-5" style={{ color: "var(--inv-texto)", opacity: 0.8 }}>
+              {cuando}
+            </p>
+          )}
+        </div>
       </Revelar>
-    </Seccion>
+    </section>
   );
 }
 
@@ -480,7 +616,7 @@ export function CuerpoEstandar({
       <BloqueRegalos datos={datos} variante={variante} />
       <BloqueNotas datos={datos} variante={variante} />
       <BloqueRsvp datos={datos} variante={variante} />
-      <BloqueMensajeFinal datos={datos} />
+      <BloqueMensajeFinal datos={datos} fotos={fotos} />
     </main>
   );
 }

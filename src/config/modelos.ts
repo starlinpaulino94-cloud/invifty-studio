@@ -79,7 +79,7 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
   const limite = fechaEn(120, hoy);
   const rsvp = { config_rsvp: { fecha_limite: limite, acompanantes: "si" }, preguntas_rsvp: ["menu", "alergias"] };
   const regalos = [
-    { titulo: "Cuenta Banreservas", detalle: "9600000000 · Titular de ejemplo" },
+    { titulo: "Cuenta Banreservas", detalle: "9600000000 · Camila Rodríguez" },
     { titulo: "Lista de regalos", detalle: "https://www.amazon.com/registry" },
   ];
 
@@ -89,6 +89,7 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
         nombres_novios: "Camila & Lucas", fecha_boda: evento, hora_ceremonia: "16:30",
         lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana",
         lugar_recepcion: "Anfiteatro Altos de Chavón, La Romana", dress_code: "formal", estilo_diseno: "clasico_elegante",
+        vestimenta_colores: ["#C9A24A", "#1F2F54", "#8FA58A", "#F2D4D7"], vestimenta_evitar: "blanco y marfil",
         frase_portada: "Y así, sin darnos cuenta, nos elegimos para siempre",
         historia_pareja: "Nos conocimos una tarde de abril en Santo Domingo, cuando el destino nos sentó en la misma mesa de un café que ninguno de los dos solía visitar.\n\nSiete años y un sinfín de viajes después, dijimos que sí para toda la vida.",
         personas_especiales: [

@@ -16,6 +16,7 @@ import { conSeccion, seccionDisponible, seccionPorId, seccionesDelPedido, type S
 import { esPlantillaHtml } from "@/lib/plantilla-html";
 import PreguntasRsvp from "./PreguntasRsvp";
 import { PALETAS, TIPOGRAFIAS, DENSIDADES, DENSIDAD_POR_DEFECTO } from "@/config/diseno";
+import { COLORES_VESTIMENTA, sanearColoresVestimenta } from "@/config/vestimenta";
 import { PLANTILLAS } from "@/config/plantillas";
 import { escribirEnRuta } from "@/lib/rutas";
 import { alojarMediosDelCodigo } from "./alojarMediosCodigo";
@@ -926,6 +927,59 @@ export default function EditorInvitacion({
           <label className={label}>Código de vestimenta</label>
           <input value={datos.dressCode} onChange={(e) => set("dressCode", e.target.value)} className={input} placeholder="Ej. formal" />
         </div>
+        <div className="mt-4">
+          <label className={label}>Colores sugeridos</label>
+          <div className="flex flex-wrap gap-2">
+            {COLORES_VESTIMENTA.map((c) => {
+              const actual = datos.dressCodeDetalle ?? { colores: [], evitar: "", nota: "" };
+              const activo = actual.colores.some((x) => x.toLowerCase() === c.hex.toLowerCase());
+              return (
+                <button
+                  key={c.hex}
+                  type="button"
+                  title={c.nombre}
+                  aria-label={c.nombre}
+                  aria-pressed={activo}
+                  onClick={() =>
+                    set("dressCodeDetalle", {
+                      ...actual,
+                      colores: sanearColoresVestimenta(
+                        activo ? actual.colores.filter((x) => x.toLowerCase() !== c.hex.toLowerCase()) : [...actual.colores, c.hex]
+                      ),
+                    })
+                  }
+                  className={`w-8 h-8 rounded-full border-2 ${activo ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40" : "border-gray-200"}`}
+                  style={{ backgroundColor: c.hex }}
+                />
+              );
+            })}
+          </div>
+          <input
+            value={datos.dressCodeDetalle?.evitar ?? ""}
+            onChange={(e) =>
+              set("dressCodeDetalle", { colores: [], nota: "", ...datos.dressCodeDetalle, evitar: e.target.value })
+            }
+            className={`${input} mt-3`}
+            placeholder="Color que prefieren que no usen. Ej. blanco"
+          />
+          <input
+            value={datos.dressCodeDetalle?.nota ?? ""}
+            onChange={(e) =>
+              set("dressCodeDetalle", { colores: [], evitar: "", ...datos.dressCodeDetalle, nota: e.target.value })
+            }
+            className={`${input} mt-3`}
+            placeholder="Nota sobre la vestimenta. Ej. calzado cómodo"
+          />
+        </div>
+        <label className="flex items-center gap-2 mt-4 text-sm text-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={datos.mapaIncrustado !== false}
+            onChange={(e) => set("mapaIncrustado", e.target.checked)}
+            className="accent-[#D4AF37] w-4 h-4"
+          />
+          Mostrar el mapa dentro de la invitación
+        </label>
       </Tarjeta>
 
       <Tarjeta
