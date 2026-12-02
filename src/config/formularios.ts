@@ -68,6 +68,18 @@ export interface Pregunta {
   maxArchivos?: number;
   /** En "fotos": acepta también video */
   aceptaVideo?: boolean;
+  /**
+   * Solo se pregunta si otra respuesta (de selección múltiple) incluye este
+   * valor. Mientras esa otra pregunta no se conteste, no se muestra.
+   */
+  si?: { pregunta: string; incluye: string };
+}
+
+/** ¿Se le pregunta esto al cliente, según lo que ya contestó? */
+export function preguntaVisible(pregunta: Pregunta, respuestas: Record<string, unknown>): boolean {
+  if (!pregunta.si) return true;
+  const elegido = respuestas[pregunta.si.pregunta];
+  return Array.isArray(elegido) && elegido.includes(pregunta.si.incluye);
 }
 
 export interface Bloque {
@@ -378,21 +390,54 @@ const bCronograma = (o: { titulo: string; pregunta: string; ejemplo: string; act
   }],
 });
 
+/**
+ * La mesa de regalos, a elección del cliente: una lista de regalos (tienda o
+ * enlace), una cuenta bancaria para transferencias, o las dos juntas. Cada
+ * forma abre solo sus preguntas.
+ */
 const bRegalos = (o: { titulo?: string; pregunta: string; subtitulo: string }): Bloque => ({
   id: "regalos",
   titulo: o.titulo ?? "Mesa de regalos",
   requiere: sec("regalos"),
-  preguntas: [{
-    id: "mesa_regalos",
-    tipo: "lista",
-    titulo: o.pregunta,
-    subtitulo: o.subtitulo,
-    campos: [
-      { id: "titulo", etiqueta: "Nombre", placeholder: "Ej. Cuenta Banreservas / Lista Amazon" },
-      { id: "detalle", etiqueta: "Número de cuenta o link", placeholder: "Ej. 9600000000 a nombre de… / https://amazon.com/…" },
-    ],
-    textoAgregar: "Agregar opción de regalo",
-  }],
+  preguntas: [
+    {
+      id: "regalos_formas",
+      tipo: "seleccion",
+      multiple: true,
+      titulo: o.pregunta,
+      subtitulo: "Elige una, las dos o ninguna.",
+      opciones: [
+        { valor: "lista", etiqueta: "Lista de regalos", emoji: "🎁", descripcion: "Una tienda o enlace: Amazon, Walmart, Ikea…" },
+        { valor: "cuenta", etiqueta: "Cuenta bancaria", emoji: "🏦", descripcion: "Para recibir transferencias" },
+      ],
+    },
+    {
+      id: "mesa_regalos",
+      tipo: "lista",
+      titulo: "¿Dónde está tu lista de regalos?",
+      subtitulo: "Agrega cada tienda o enlace.",
+      si: { pregunta: "regalos_formas", incluye: "lista" },
+      campos: [
+        { id: "titulo", etiqueta: "Tienda", placeholder: "Ej. Amazon, Walmart, Ikea" },
+        { id: "detalle", etiqueta: "Enlace", placeholder: "https://…" },
+      ],
+      textoAgregar: "Agregar lista",
+    },
+    {
+      id: "cuentas_regalos",
+      tipo: "lista",
+      titulo: "¿A qué cuenta quieren recibir las transferencias?",
+      subtitulo: "Agrega cada cuenta. También sirve Zelle o PayPal: pon el correo o teléfono en el número.",
+      si: { pregunta: "regalos_formas", incluye: "cuenta" },
+      campos: [
+        { id: "banco", etiqueta: "Banco", placeholder: "Ej. Banreservas, Popular, BHD" },
+        { id: "tipo", etiqueta: "Tipo de cuenta", placeholder: "Ahorros o corriente" },
+        { id: "numero", etiqueta: "Número de cuenta", placeholder: "Ej. 9600000000" },
+        { id: "titular", etiqueta: "Titular", placeholder: "Nombre como aparece en el banco" },
+      ],
+      textoAgregar: "Agregar cuenta",
+    },
+  ],
 });
 
 /**

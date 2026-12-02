@@ -96,7 +96,10 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
           { rol: "Padrinos de anillos", nombre: "Carmen & José Rodríguez" },
           { rol: "Madrina de honor", nombre: "Valeria Herrera" },
         ],
-        hashtag: "#CamilaYLucas", mesa_regalos: regalos,
+        hashtag: "#CamilaYLucas",
+        regalos_formas: ["lista", "cuenta"],
+        mesa_regalos: [{ titulo: "Amazon", detalle: "https://www.amazon.com/registry" }],
+        cuentas_regalos: [{ banco: "Banreservas", tipo: "Ahorros", numero: "9600000000", titular: "Camila Rodríguez" }],
         hitos_dia: [
           { hora: "16:30", actividad: "Ceremonia religiosa" }, { hora: "18:00", actividad: "Cóctel de bienvenida" },
           { hora: "20:00", actividad: "Cena y brindis" }, { hora: "22:00", actividad: "Primer baile" },

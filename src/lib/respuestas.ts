@@ -1,4 +1,4 @@
-import type { Bloque, Pregunta } from "@/config/formularios";
+import { preguntaVisible, type Bloque, type Pregunta } from "@/config/formularios";
 import { formatoFecha } from "./planes";
 
 /**
@@ -51,7 +51,7 @@ export function formatearValor(pregunta: Pregunta, valor: unknown): string {
 export function textoDeBloque(bloque: Bloque, respuestas: Record<string, unknown>): string {
   const lineas = [`■ ${bloque.titulo.toUpperCase()}`];
   for (const pregunta of bloque.preguntas) {
-    if (pregunta.tipo === "fotos") continue;
+    if (pregunta.tipo === "fotos" || !preguntaVisible(pregunta, respuestas)) continue;
     lineas.push(`${pregunta.titulo}\n${formatearValor(pregunta, respuestas[pregunta.id])}`);
   }
   return lineas.join("\n\n");

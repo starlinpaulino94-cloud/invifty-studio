@@ -5,7 +5,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha,
 } from "@/lib/planes";
-import { construirFormulario, contextoDePedido } from "@/config/formularios";
+import { construirFormulario, contextoDePedido, preguntaVisible } from "@/config/formularios";
 import { formatearValor } from "@/lib/respuestas";
 import { Cliente, Formulario, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import { listarArchivos, urlsDeFoto } from "@/lib/fotos";
@@ -138,7 +138,7 @@ export default async function ExportarPedido({
               <table className="w-full text-sm">
                 <tbody className="divide-y divide-gray-100">
                   {bloque.preguntas
-                    .filter((p) => p.tipo !== "fotos")
+                    .filter((p) => p.tipo !== "fotos" && preguntaVisible(p, respuestas))
                     .map((p) => (
                       <Fila
                         key={p.id}
