@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import QRCode from "qrcode";
 import BotonImprimir from "@/components/panel/BotonImprimir";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
-import { codigoCorto } from "@/lib/checkin";
+import { codigoCorto, tieneQr } from "@/lib/checkin";
+import { contratoDePedido } from "@/lib/capacidades";
 import { urlBase } from "@/lib/url";
 import type { DatosInvitacion } from "@/lib/tipos";
 
@@ -39,10 +40,26 @@ export default async function PaginaQR({
 
   const { data: invitacion } = await supabase
     .from("invitaciones")
-    .select("id, slug, datos")
+    .select("id, slug, datos, pedidos(plan, capacidades_contratadas)")
     .eq("token_lista", token)
     .maybeSingle();
   if (!invitacion) notFound();
+
+  // El QR es de Premium y Luxury: se comprueba aquí, no solo en el botón.
+  const pedido = invitacion.pedidos as unknown as { plan: string; capacidades_contratadas: unknown } | null;
+  if (!pedido || !tieneQr(contratoDePedido(pedido))) {
+    return (
+      <main className="min-h-dvh flex items-center justify-center bg-white p-8 text-black">
+        <div className="max-w-sm text-center">
+          <h1 className="font-serif text-2xl">Los códigos QR no están en tu plan</h1>
+          <p className="text-sm text-gray-500 mt-3 leading-relaxed">
+            Los códigos QR por invitación y el registro de entrada vienen con los planes Premium y Luxury.
+            Escríbenos si quieres añadirlos a tu evento.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   const { data: hogares } = await supabase
     .from("hogares")

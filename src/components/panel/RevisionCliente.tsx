@@ -51,11 +51,14 @@ export default function RevisionCliente({
   bloqueadaEn,
   revisiones,
   urlBase,
+  rondas,
 }: {
   invitacionId: string;
   bloqueadaEn: string | null;
   revisiones: RevisionPanel[];
   urlBase: string;
+  /** Cuántas rondas de cambios pidió el cliente y si ya se llegó al tope del plan. */
+  rondas: { texto: string; aviso: boolean };
 }) {
   const router = useRouter();
   const [pendiente, empezar] = useTransition();
@@ -121,6 +124,17 @@ export default function RevisionCliente({
           </span>
         )}
       </div>
+
+      {revisiones.length > 0 && (
+        <p
+          className={`text-xs rounded-lg px-3 py-2 border ${
+            rondas.aviso ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-gray-50 border-gray-100 text-gray-600"
+          }`}
+        >
+          {rondas.texto}
+          {rondas.aviso && ". Llegó al tope del plan: decide si la regalas o se cobra."}
+        </p>
+      )}
 
       {/* El candado */}
       {bloqueadaEn && (

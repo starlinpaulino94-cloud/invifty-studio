@@ -21,6 +21,18 @@
  * primeros caracteres) existe para la puerta sin cámara: se teclea.
  */
 
+import { estadoDeCapacidad, type ContratoCapacidades } from "./capacidades";
+
+/**
+ * ¿Este contrato incluye el QR y la puerta? Es lo que Premium y Luxury
+ * anuncian. Los contratos viejos que lo pagaron cuando era una promesa
+ * también lo tienen: negárselo castigaría al que confió primero.
+ */
+export function tieneQr(contrato: ContratoCapacidades): boolean {
+  const estado = estadoDeCapacidad(contrato, "qr_individual");
+  return estado === "activa" || estado === "vendida_sin_implementar" || estado === "manual";
+}
+
 export const CODIGO_CORTO_LARGO = 6;
 
 /** Lo que se enseña bajo el QR y se teclea en la puerta. */

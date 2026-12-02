@@ -26,11 +26,14 @@ export default function Hogares({
   slug,
   hogares,
   confirmadosPorHogar,
+  qrIncluido = false,
 }: {
   token: string;
   slug: string;
   hogares: HogarDeLista[];
   confirmadosPorHogar: Record<string, number>;
+  /** El plan incluye el QR por invitación y el código de la puerta. */
+  qrIncluido?: boolean;
 }) {
   const router = useRouter();
   const [pendiente, empezar] = useTransition();
@@ -88,7 +91,7 @@ export default function Hogares({
       </div>
       <p className="text-white/40 text-xs mb-4">
         Invita por familia con un cupo: cada hogar tiene su enlace personal (la invitación ya
-        sabe quiénes son y cuántos caben) y su código para la entrada el día del evento.
+        sabe quiénes son y cuántos caben){qrIncluido ? " y su código para la entrada el día del evento" : ""}.
       </p>
 
       {!abriendo ? (
@@ -99,7 +102,7 @@ export default function Hogares({
           >
             <Plus className="w-3.5 h-3.5" /> Añadir hogar
           </button>
-          {hogares.length > 0 && (
+          {qrIncluido && hogares.length > 0 && (
             <a
               href={`/lista/${token}/qr`}
               target="_blank"
@@ -159,7 +162,7 @@ export default function Hogares({
                 <div className="min-w-0">
                   <p className="text-sm text-white/90 truncate">{h.nombre}</p>
                   <p className="text-[11px] text-white/40">
-                    hasta {h.cupo} · código {codigoCorto(h.token)}
+                    hasta {h.cupo}{qrIncluido ? ` · código ${codigoCorto(h.token)}` : ""}
                     {confirmados > 0 && (
                       <span className="text-emerald-400"> · confirmó {confirmados}</span>
                     )}

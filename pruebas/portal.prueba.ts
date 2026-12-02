@@ -60,7 +60,7 @@ test("el cliente ve lo pagado con su estado, nunca lo apagado", () => {
   const contrato = contratoDePedido({ plan: "premium" });
   const visibles = capacidadesDelCliente(contrato);
 
-  assert.ok(visibles.some((c) => c.id === "qr_individual"), "lo vendido sin implementar SE VE: lo pagó");
+  assert.ok(visibles.some((c) => c.id === "qr_individual"), "lo pagado SE VE");
   assert.ok(visibles.every((c) => c.estado !== "no_disponible"), "lo apagado no existe para el cliente");
 });
 

@@ -168,10 +168,10 @@ test("sin respuestas de música, el efecto se queda apagado", () => {
 });
 
 test("el QR no se promete: no hay pase individual que entregar", () => {
-  // planes.ts marca `qr_individual` como «vendida_sin_implementar». Una
-  // invitación que dijera «recibirás un pase con código QR» prometería algo
-  // que el sistema no genera. El formulario ya no lo pregunta y, si un
-  // pedido antiguo lo respondió, tampoco se publica el aviso.
+  // El QR del sistema es por invitación (hogar), lo usa el anfitrión en la
+  // puerta y no se entrega al asistente. Una invitación que dijera «recibirás
+  // un pase con código QR» prometería otra cosa. El formulario no lo pregunta
+  // y, si un pedido antiguo lo respondió, tampoco se publica el aviso.
   const { datos } = derivarDatosInvitacion(
     "empresarial",
     { nombre_evento: "Congreso", usa_qr: "si" },

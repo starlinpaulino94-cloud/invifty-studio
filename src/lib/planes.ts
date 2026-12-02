@@ -52,7 +52,7 @@ export interface FichaPlan {
 }
 
 /** Cámbiala al editar el catálogo: es la versión que ve la web (ETag). */
-export const CATALOGO_ACTUALIZADO = "2026-12-02";
+export const CATALOGO_ACTUALIZADO = "2026-12-03";
 
 const cap = (id: string, nombre: string, estado: EstadoCapacidad = "activa"): Capacidad =>
   ({ id, nombre, estado });
@@ -111,9 +111,10 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
       cap("galeria_ilimitada", "Galería sin límite de fotos"),
       cap("cronograma", "Itinerario del evento"),
       cap("regalos", "Mesa de regalos y cuentas"),
-      // La web los anuncia; el sistema todavía no los tiene. NO salen por
-      // la API pública hasta que existan o se decida quitarlos de la venta.
-      cap("qr_individual", "Código QR individual por invitado", "vendida_sin_implementar"),
+      // Desde 2026-12-03 es real: una hoja imprimible con un QR por invitación
+      // (hogar) que abre su enlace personal, y el registro de entrada en la
+      // puerta el día del evento. Solo Premium y Luxury lo incluyen.
+      cap("qr_individual", "Código QR por invitación y registro de entrada en la puerta"),
       // Desde 2026-08-26 es real: el panel del anfitrión genera los
       // recordatorios personalizados por hogar, listos para reenviar.
       cap("recordatorios", "Recordatorios a los invitados"),
@@ -135,7 +136,7 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
       // Luxury incluye todo lo de Premium. Antes no nombraba los recordatorios
       // ni el QR: un plan superior con menos que el de abajo. (Lo detectó la
       // prueba «cada plan incluye lo del anterior».)
-      cap("qr_individual", "Código QR individual por invitado", "vendida_sin_implementar"),
+      cap("qr_individual", "Código QR por invitación y registro de entrada en la puerta"),
       cap("recordatorios", "Recordatorios a los invitados"),
       cap("video_portada", "Video en bucle de portada"),
       cap("dominio_propio", "Dominio web propio"),
