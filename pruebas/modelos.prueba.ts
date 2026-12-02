@@ -17,7 +17,6 @@ import type { Plan, TipoEvento } from "@/lib/tipos";
  * no sale nada real, y no sale ninguna foto sin licencia verificada.
  */
 
-const PLANES: Plan[] = ["esencial", "popular", "premium", "luxury"];
 const HOY = new Date("2026-12-02T12:00:00Z");
 
 /* ---------- Licencias de las fotos ---------- */
