@@ -103,6 +103,137 @@ const ARQUETIPOS: Record<TipoEvento, [Arquetipo, Arquetipo, Arquetipo]> = {
       densidad: "sobrio",
     },
   ],
+  xv_anos: [
+    {
+      nombre: "Princesa de gala",
+      idea: "El vals, la corte y el vestido contados con ceremonia: dorados suaves y mucha filigrana. Lo que se espera de unos XV, bien hecho.",
+      combos: [
+        { plantilla: "barroco", paleta: "rosa_dorado", tipografia: "clasica_real" },
+        { plantilla: "celestial", paleta: "azul_rey_oro", tipografia: "celeste" },
+        { plantilla: "editorial", paleta: "champan_perla", tipografia: "romantica" },
+      ],
+      densidad: "extravagante",
+      riesgo: "Con mucho ornamento, los nombres largos necesitan revisión del equipo.",
+    },
+    {
+      nombre: "Jardín de quince",
+      idea: "Flores, follaje y tonos pastel: unos XV delicados y fotogénicos, sin perder la fiesta.",
+      combos: [
+        { plantilla: "jardin", paleta: "lavanda_perla", tipografia: "romantica" },
+        { plantilla: "acuarela", paleta: "malva_perla", tipografia: "delicada" },
+        { plantilla: "botanica", paleta: "blanco_verde", tipografia: "romantica" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Quince moderna",
+      idea: "Menos corona y más estilo: tipografía grande, color de joya y aire de revista para una quinceañera que se sale del molde.",
+      combos: [
+        { plantilla: "deco", paleta: "esmeralda_oro", tipografia: "deco" },
+        { plantilla: "cinema", paleta: "onix_oro_rosa", tipografia: "cinema" },
+        { plantilla: "moderna", paleta: "lila_dorado", tipografia: "moderna" },
+      ],
+      densidad: "sobrio",
+      riesgo: "Pide buenas fotos de ella: la composición las pone al frente.",
+    },
+  ],
+  baby_shower: [
+    {
+      nombre: "Dulce espera",
+      idea: "Aguadas suaves y colores empolvados: la ternura de esperar un bebé, sin cursilería.",
+      combos: [
+        { plantilla: "acuarela", paleta: "durazno_crema", tipografia: "romantica" },
+        { plantilla: "arco", paleta: "celeste_nube", tipografia: "delicada" },
+        { plantilla: "acuarela", paleta: "menta_blanco", tipografia: "delicada" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Jardín para el bebé",
+      idea: "Hojas y ramas que enmarcan la noticia: fresco, natural y luminoso.",
+      combos: [
+        { plantilla: "botanica", paleta: "blanco_verde", tipografia: "romantica" },
+        { plantilla: "jardin", paleta: "menta_blanco", tipografia: "delicada" },
+        { plantilla: "boho", paleta: "mostaza_tierra", tipografia: "boho" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Moderno y sereno",
+      idea: "Pocos elementos, mucho aire: para papás que prefieren lo minimalista.",
+      combos: [
+        { plantilla: "moderna", paleta: "celeste_nube", tipografia: "moderna" },
+        { plantilla: "arco", paleta: "champan_perla", tipografia: "delicada" },
+        { plantilla: "moderna", paleta: "durazno_crema", tipografia: "moderna" },
+      ],
+      densidad: "sobrio",
+    },
+  ],
+  bautizo: [
+    {
+      nombre: "Luz y sencillez",
+      idea: "Blancos, marfiles y un toque de oro: la solemnidad de un bautizo, con calidez.",
+      combos: [
+        { plantilla: "editorial", paleta: "marfil_oro", tipografia: "clasica_real" },
+        { plantilla: "arco", paleta: "champan_perla", tipografia: "delicada" },
+        { plantilla: "celestial", paleta: "azul_plata", tipografia: "celeste" },
+      ],
+      densidad: "sobrio",
+    },
+    {
+      nombre: "Ternura floral",
+      idea: "Flores discretas y pasteles: tierno para quien se bautiza y elegante para los invitados.",
+      combos: [
+        { plantilla: "acuarela", paleta: "lavanda_perla", tipografia: "romantica" },
+        { plantilla: "jardin", paleta: "blanco_verde", tipografia: "romantica" },
+        { plantilla: "botanica", paleta: "durazno_crema", tipografia: "delicada" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Cielo y estrellas",
+      idea: "Azules serenos y puntos de luz: la ceremonia contada como una bendición.",
+      combos: [
+        { plantilla: "celestial", paleta: "celeste_nube", tipografia: "celeste" },
+        { plantilla: "celestial", paleta: "azul_rey_oro", tipografia: "celeste" },
+        { plantilla: "moderna", paleta: "azul_plata", tipografia: "moderna" },
+      ],
+      densidad: "equilibrado",
+    },
+  ],
+  graduacion: [
+    {
+      nombre: "Gala académica",
+      idea: "Solemne y con presencia: serif clásica y dorados medidos para celebrar el título como se merece.",
+      combos: [
+        { plantilla: "editorial", paleta: "dorado_negro", tipografia: "clasica_real" },
+        { plantilla: "barroco", paleta: "borgona_rosa", tipografia: "editorial" },
+        { plantilla: "deco", paleta: "azul_rey_oro", tipografia: "deco" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Lo logramos",
+      idea: "Energía y color: para una graduación que se celebra con baile, no solo con toga.",
+      combos: [
+        { plantilla: "cinema", paleta: "grafito_plata", tipografia: "cinema" },
+        { plantilla: "deco", paleta: "esmeralda_oro", tipografia: "deco" },
+        { plantilla: "boho", paleta: "mostaza_tierra", tipografia: "boho" },
+      ],
+      densidad: "equilibrado",
+      riesgo: "Confírmalo con los colores de la universidad si los quieren presentes.",
+    },
+    {
+      nombre: "Editorial moderna",
+      idea: "Tipografía al frente y fotos mandando: sobria, actual y sin adornos de más.",
+      combos: [
+        { plantilla: "moderna", paleta: "blanco_negro", tipografia: "moderna" },
+        { plantilla: "cinema", paleta: "cobre_noche", tipografia: "cinema" },
+        { plantilla: "arco", paleta: "azul_plata", tipografia: "delicada" },
+      ],
+      densidad: "sobrio",
+    },
+  ],
   empresarial: [
     {
       nombre: "Corporativa impecable",
@@ -204,6 +335,74 @@ const COPY: Record<TipoEvento, { subtitulo: string; frase: string; mensajeFinal:
       subtitulo: "Que empiece la fiesta",
       frase: "Los años se cuentan mejor entre amigos.",
       mensajeFinal: "Tu presencia es el mejor regalo.",
+    },
+  ],
+  xv_anos: [
+    {
+      subtitulo: "Mis XV años",
+      frase: "Hoy dejo de ser niña para empezar a escribir mi historia.",
+      mensajeFinal: "Gracias por acompañarme en un día tan especial.",
+    },
+    {
+      subtitulo: "Una noche para soñar",
+      frase: "Quince años, un sueño que se hace realidad.",
+      mensajeFinal: "Mi fiesta no sería la misma sin ti.",
+    },
+    {
+      subtitulo: "Te invito a mi gran día",
+      frase: "Hay fechas que se esperan toda la vida.",
+      mensajeFinal: "Te espero para celebrar juntos.",
+    },
+  ],
+  baby_shower: [
+    {
+      subtitulo: "Estamos esperando un bebé",
+      frase: "Pequeños pies, grandes sueños.",
+      mensajeFinal: "Gracias por ser parte de esta dulce espera.",
+    },
+    {
+      subtitulo: "Una dulce espera",
+      frase: "Un milagro viene en camino.",
+      mensajeFinal: "Tu cariño ya forma parte de su historia.",
+    },
+    {
+      subtitulo: "Vamos a celebrar su llegada",
+      frase: "Esperamos con el corazón lleno de amor.",
+      mensajeFinal: "Te esperamos con mucha ilusión.",
+    },
+  ],
+  bautizo: [
+    {
+      subtitulo: "Su bautizo",
+      frase: "Hoy recibe la luz de Cristo.",
+      mensajeFinal: "Gracias por acompañarnos en este día tan especial.",
+    },
+    {
+      subtitulo: "Celebramos su bautizo",
+      frase: "Un nuevo hijo de Dios.",
+      mensajeFinal: "Nos hará felices compartirlo contigo.",
+    },
+    {
+      subtitulo: "Te invitamos a su bautizo",
+      frase: "Con el corazón agradecido, queremos compartir este día contigo.",
+      mensajeFinal: "Tu presencia es una bendición.",
+    },
+  ],
+  graduacion: [
+    {
+      subtitulo: "¡Me gradúo!",
+      frase: "Cada final es un nuevo comienzo.",
+      mensajeFinal: "Gracias por ser parte de este logro.",
+    },
+    {
+      subtitulo: "Lo logramos",
+      frase: "El éxito es la suma de pequeños esfuerzos repetidos día tras día.",
+      mensajeFinal: "Este título también es tuyo.",
+    },
+    {
+      subtitulo: "Te invito a mi graduación",
+      frase: "Sueña, trabaja, logra.",
+      mensajeFinal: "Te espero para celebrar juntos.",
     },
   ],
   empresarial: [

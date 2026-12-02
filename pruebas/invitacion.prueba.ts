@@ -167,15 +167,16 @@ test("sin respuestas de música, el efecto se queda apagado", () => {
   assert.deepEqual(datos.notasEquipo, []);
 });
 
-test("el aviso del QR sí va dirigido a los invitados", () => {
+test("el QR no se promete: no hay pase individual que entregar", () => {
+  // planes.ts marca `qr_individual` como «vendida_sin_implementar». Una
+  // invitación que dijera «recibirás un pase con código QR» prometería algo
+  // que el sistema no genera. El formulario ya no lo pregunta y, si un
+  // pedido antiguo lo respondió, tampoco se publica el aviso.
   const { datos } = derivarDatosInvitacion(
     "empresarial",
     { nombre_evento: "Congreso", usa_qr: "si" },
     "18090000000",
     null
   );
-  assert.ok(
-    datos.notas?.some((n) => n.titulo.includes("QR")),
-    "el aviso del QR es para los invitados, no una instrucción interna"
-  );
+  assert.ok(!datos.notas?.some((n) => /QR/i.test(n.titulo + n.texto)));
 });

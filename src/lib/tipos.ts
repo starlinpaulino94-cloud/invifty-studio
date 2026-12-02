@@ -1,7 +1,31 @@
 // Tipos compartidos de Invifty Studio
 
-export type TipoEvento = "boda" | "cumpleanos" | "empresarial" | "otro";
+/**
+ * Cada tipo tiene su propio formulario (config/formularios.ts). `otro` es
+ * para lo que no encaja en los demás: despedidas, aniversarios, reuniones…
+ */
+export type TipoEvento =
+  | "boda" | "xv_anos" | "cumpleanos" | "baby_shower" | "bautizo" | "graduacion" | "empresarial" | "otro";
 export type Plan = "esencial" | "popular" | "premium" | "luxury";
+
+/**
+ * Una sección que el plan del cliente NO incluye y se le habilitó aparte.
+ *  - "regalo":  cortesía de Invifty, sin costo.
+ *  - "cobrada": se acordó un precio por ella (`monto`, en pesos).
+ * Vive en `pedidos.cortesias`; nunca cambia el plan ni el contrato congelado.
+ */
+export interface Cortesia {
+  /** Id de la sección (ver lib/secciones.ts). */
+  seccion: string;
+  origen: "regalo" | "cobrada";
+  /** Solo en las cobradas: lo que se sumó al precio del pedido. */
+  monto: number | null;
+  nota: string;
+  /** Correo de quien la otorgó. */
+  por: string | null;
+  /** Cuándo (ISO). */
+  en: string;
+}
 
 export type EstadoPedido =
   | "nuevo"

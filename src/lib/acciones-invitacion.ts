@@ -46,7 +46,9 @@ export async function generarInvitacion(pedidoId: string) {
     respuestas,
     pedido.clientes?.telefono ?? "",
     pedido.fecha_evento,
-    pedido.plan as Plan
+    // El pedido entero: la invitación nace con las secciones de su plan
+    // (y las cortesías que ya tenga), no con todas encendidas.
+    pedido
   );
 
   /**

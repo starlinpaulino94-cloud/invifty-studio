@@ -7,7 +7,7 @@ import { generarInvitacion } from "@/lib/acciones-invitacion";
 import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha, nombreEstado, mensajeWhatsAppFormulario,
 } from "@/lib/planes";
-import { construirFormulario } from "@/config/formularios";
+import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { formatearValor, textoDeBloque } from "@/lib/respuestas";
 import { Cliente, Confirmacion, EstadoPedido, Formulario, Invitacion, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import Confirmaciones from "@/components/panel/Confirmaciones";
@@ -180,7 +180,7 @@ export default async function FichaPedido({
     : "";
 
   // Respuestas organizadas por bloques del formulario
-  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, pedido.plan as Plan);
+  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
   const respuestas = (formulario?.respuestas ?? {}) as Record<string, unknown>;
 
   // Archivos subidos. La descarga apunta siempre al ORIGINAL (es lo que

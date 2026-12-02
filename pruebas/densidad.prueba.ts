@@ -100,7 +100,7 @@ test("la pregunta del adorno aparece en los formularios de todos los eventos con
 
   assert.deepEqual(
     conPregunta.sort(),
-    ["boda", "cumpleanos", "otro"],
+    ["baby_shower", "bautizo", "boda", "cumpleanos", "graduacion", "otro", "xv_anos"],
     "los eventos corporativos no la llevan: su diseño lo marca la identidad de la empresa"
   );
 });

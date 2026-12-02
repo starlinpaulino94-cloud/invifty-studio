@@ -52,7 +52,7 @@ export interface FichaPlan {
 }
 
 /** Cámbiala al editar el catálogo: es la versión que ve la web (ETag). */
-export const CATALOGO_ACTUALIZADO = "2026-08-26";
+export const CATALOGO_ACTUALIZADO = "2026-12-02";
 
 const cap = (id: string, nombre: string, estado: EstadoCapacidad = "activa"): Capacidad =>
   ({ id, nombre, estado });
@@ -71,6 +71,12 @@ const CON_RSVP: Capacidad[] = [
   cap("panel_confirmaciones", "Panel del anfitrión: quién viene y quién falta"),
   cap("musica", "Música de fondo"),
   cap("historia", "Sección de historia de la pareja o del evento"),
+  // Desde 2026-12-02 son parte del plan Popular (decisión comercial). El
+  // sistema ya las tenía; antes no las nombraba ningún plan.
+  cap("padrinos", "Corte de honor, padrinos o personas especiales"),
+  cap("notas_avisos", "Avisos para los invitados (parqueo, niños, hospedaje…)"),
+  cap("sobre_apertura", "Sobre de apertura animado"),
+  cap("rsvp_preguntas", "Preguntas extra en la confirmación (menú, alergias, transporte…)"),
 ];
 
 export const CATALOGO: Record<Plan, FichaPlan> = {
@@ -126,6 +132,11 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
       cap("galeria_ilimitada", "Galería sin límite de fotos"),
       cap("cronograma", "Itinerario del evento"),
       cap("regalos", "Mesa de regalos y cuentas"),
+      // Luxury incluye todo lo de Premium. Antes no nombraba los recordatorios
+      // ni el QR: un plan superior con menos que el de abajo. (Lo detectó la
+      // prueba «cada plan incluye lo del anterior».)
+      cap("qr_individual", "Código QR individual por invitado", "vendida_sin_implementar"),
+      cap("recordatorios", "Recordatorios a los invitados"),
       cap("video_portada", "Video en bucle de portada"),
       cap("dominio_propio", "Dominio web propio"),
       cap("diseno_personalizado", "Diseño personalizado a medida", "manual"),
@@ -134,6 +145,16 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     ],
   },
 };
+
+/* ---------- Orden de los planes ---------- */
+
+/** De menor a mayor. «Incluye» siempre se lee hacia arriba: Premium incluye lo de Popular. */
+export const ORDEN_PLANES: Plan[] = ["esencial", "popular", "premium", "luxury"];
+
+export function planIncluye(planPedido: Plan, desdePlan?: Plan): boolean {
+  if (!desdePlan) return true;
+  return ORDEN_PLANES.indexOf(planPedido) >= ORDEN_PLANES.indexOf(desdePlan);
+}
 
 /* ---------- Derivados: la forma que el resto del código ya conocía ---------- */
 
@@ -159,10 +180,19 @@ export const EXTRAS: { id: string; nombre: string; precioDOP: number; estado: Es
 
 export const TIPOS_EVENTO: Record<TipoEvento, string> = {
   boda: "Boda",
+  xv_anos: "XV años",
   cumpleanos: "Cumpleaños",
+  baby_shower: "Baby shower",
+  bautizo: "Bautizo",
+  graduacion: "Graduación",
   empresarial: "Empresarial",
   otro: "Otro",
 };
+
+/** El orden en que se ofrecen (selectores, catálogo público). */
+export const ORDEN_TIPOS_EVENTO: TipoEvento[] = [
+  "boda", "xv_anos", "cumpleanos", "baby_shower", "bautizo", "graduacion", "empresarial", "otro",
+];
 
 export const ESTADOS: { id: EstadoPedido; nombre: string; color: string }[] = [
   { id: "nuevo", nombre: "Nuevo", color: "bg-slate-200 text-slate-700" },

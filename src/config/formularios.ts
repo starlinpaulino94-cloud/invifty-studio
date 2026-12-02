@@ -1,15 +1,26 @@
-import type { Plan, TipoEvento } from "@/lib/tipos";
+import type { Cortesia, Plan, TipoEvento } from "@/lib/tipos";
 import { PALETAS, muestraDePaleta, DENSIDADES } from "@/config/diseno";
+import { contratoDePedido, estadoDeCapacidad, type ContratoCapacidades } from "@/lib/capacidades";
+import { sanearCortesias, seccionDisponible, type SeccionId } from "@/lib/secciones";
 
 /**
  * MOTOR DE FORMULARIOS DINÁMICOS DE INVIFTY
  * ==========================================
- * UN solo motor: aquí se define QUÉ se pregunta por tipo de evento
- * y desde qué plan se activa cada bloque (acumulativo).
+ * UN solo motor: aquí se define QUÉ se pregunta por tipo de evento.
+ *
+ * QUÉ SE PREGUNTA LO DECIDE EL PLAN, no este archivo. Cada bloque dice qué
+ * necesita (`requiere`): una SECCIÓN de la invitación (lib/secciones.ts) o una
+ * capacidad del contrato. El bloque aparece si el pedido la tiene —por su
+ * plan o por una cortesía—. Así el formulario no puede pedir lo que el plan
+ * no incluye, ni olvidar lo que sí: antes cada bloque llevaba su propio
+ * «desdePlan» y los dos catálogos se habían contradicho en nueve puntos.
  *
  * Para agregar una pregunta: añádela al bloque correspondiente.
- * Para crear un bloque nuevo: agrégalo a la lista del evento con su
- * `desdePlan` (si se omite, aparece en todos los planes).
+ * Para crear un bloque nuevo: dile qué `requiere` (sin `requiere` aparece
+ * en todos los planes).
+ *
+ * Hay un formulario propio por tipo de evento: boda, XV años, cumpleaños,
+ * baby shower, bautizo, graduación, empresarial y «otro».
  */
 
 export type TipoPregunta =
@@ -62,27 +73,70 @@ export interface Bloque {
   id: string;
   titulo: string;
   descripcion?: string;
-  /** Plan mínimo que activa este bloque (acumulativo). Sin valor = todos los planes. */
-  desdePlan?: Plan;
+  /** Lo que el pedido necesita tener para que este bloque se pregunte. Sin valor = todos. */
+  requiere?: Requisito;
   preguntas: Pregunta[];
 }
 
-const ORDEN_PLANES: Plan[] = ["esencial", "popular", "premium", "luxury"];
+/**
+ * - `seccion`: una sección de la invitación (por plan o por cortesía).
+ * - `capacidad`: una capacidad del contrato que no es una sección (los
+ *   recordatorios, el diseño a medida, el dominio propio). `extra` la
+ *   completa: un extra comprado también la activa.
+ */
+export type Requisito =
+  | { seccion: SeccionId }
+  | { capacidad: string; extra?: string };
 
-export function planIncluye(planPedido: Plan, desdePlan?: Plan): boolean {
-  if (!desdePlan) return true;
-  return ORDEN_PLANES.indexOf(planPedido) >= ORDEN_PLANES.indexOf(desdePlan);
+/** Todo lo que decide qué se le pregunta a ESTE cliente. */
+export interface ContextoFormulario {
+  contrato: ContratoCapacidades;
+  cortesias: Cortesia[];
+  extras: string[];
 }
 
-/** Arma el formulario final para un pedido: bloques activos según evento + plan. */
-export function construirFormulario(tipoEvento: TipoEvento, plan: Plan): Bloque[] {
+/** El contexto de un pedido, tal como viene de la base. */
+export function contextoDePedido(pedido: {
+  plan: Plan | string;
+  capacidades_contratadas?: unknown;
+  cortesias?: unknown;
+  extras?: string[] | null;
+}): ContextoFormulario {
+  return {
+    contrato: contratoDePedido(pedido),
+    cortesias: sanearCortesias(pedido.cortesias),
+    extras: Array.isArray(pedido.extras) ? pedido.extras : [],
+  };
+}
+
+function cumple(requiere: Requisito | undefined, ctx: ContextoFormulario): boolean {
+  if (!requiere) return true;
+  if ("seccion" in requiere) return seccionDisponible(ctx.contrato, requiere.seccion, ctx.cortesias);
+  const estado = estadoDeCapacidad(ctx.contrato, requiere.capacidad);
+  if (estado === "activa" || estado === "manual") return true;
+  return !!requiere.extra && ctx.extras.includes(requiere.extra);
+}
+
+/**
+ * Arma el formulario final para un pedido: los bloques de su tipo de evento
+ * que su plan, sus cortesías y sus extras permiten. Acepta un plan suelto
+ * (el catálogo de hoy, sin cortesías) para las vistas previas y las pruebas.
+ */
+export function construirFormulario(tipoEvento: TipoEvento, contexto: ContextoFormulario | Plan): Bloque[] {
+  const ctx: ContextoFormulario =
+    typeof contexto === "string"
+      ? { contrato: contratoDePedido({ plan: contexto }), cortesias: [], extras: [] }
+      : contexto;
   const config = FORMULARIOS[tipoEvento] ?? FORMULARIOS.otro;
-  return config.filter((b) => planIncluye(plan, b.desdePlan));
+  return config.filter((b) => cumple(b.requiere, ctx));
 }
 
 /** Lista plana de preguntas (para el asistente paso a paso y el panel). */
-export function preguntasDelFormulario(tipoEvento: TipoEvento, plan: Plan): { bloque: Bloque; pregunta: Pregunta }[] {
-  return construirFormulario(tipoEvento, plan).flatMap((bloque) =>
+export function preguntasDelFormulario(
+  tipoEvento: TipoEvento,
+  contexto: ContextoFormulario | Plan
+): { bloque: Bloque; pregunta: Pregunta }[] {
+  return construirFormulario(tipoEvento, contexto).flatMap((bloque) =>
     bloque.preguntas.map((pregunta) => ({ bloque, pregunta }))
   );
 }
@@ -168,6 +222,240 @@ const AMBIENTE_MUSICAL: OpcionVisual[] = [
   { valor: "balada", etiqueta: "Balada", emoji: "🎤", descripcion: "Clásicos del amor" },
   { valor: "acustico", etiqueta: "Acústico", emoji: "🎸", descripcion: "Guitarra y voz, íntimo" },
   { valor: "cancion_propia", etiqueta: "Nuestra canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+];
+
+// ============================================================
+// BLOQUES COMPARTIDOS
+// ============================================================
+// Cada evento los usa con su propio vocabulario. Todos dicen qué sección
+// necesitan: el plan decide si salen.
+
+const sec = (seccion: SeccionId): Requisito => ({ seccion });
+
+function bHistoria(o: {
+  preguntaId: string; titulo: string; descripcion?: string;
+  pregunta: string; subtitulo?: string; placeholder?: string;
+}): Bloque {
+  return {
+    id: "historia",
+    titulo: o.titulo,
+    descripcion: o.descripcion,
+    requiere: sec("historia"),
+    preguntas: [{
+      id: o.preguntaId, tipo: "textarea", titulo: o.pregunta, subtitulo: o.subtitulo, placeholder: o.placeholder,
+    }],
+  };
+}
+
+function bPersonas(o: {
+  titulo: string; descripcion?: string; pregunta: string; subtitulo: string;
+  rol: string; nombre: string; agregar?: string;
+}): Bloque {
+  return {
+    id: "personas",
+    titulo: o.titulo,
+    descripcion: o.descripcion,
+    requiere: sec("padrinos"),
+    preguntas: [{
+      id: "personas_especiales",
+      tipo: "lista",
+      titulo: o.pregunta,
+      subtitulo: o.subtitulo,
+      campos: [
+        { id: "rol", etiqueta: "Rol", placeholder: o.rol },
+        { id: "nombre", etiqueta: "Nombre", placeholder: o.nombre },
+      ],
+      textoAgregar: o.agregar ?? "Agregar persona",
+    }],
+  };
+}
+
+function bFotos(o: {
+  titulo: string; descripcion?: string; pregunta: string; subtitulo?: string;
+  hashtag: { titulo: string; subtitulo?: string; placeholder: string };
+}): Bloque {
+  return {
+    id: "fotos",
+    titulo: o.titulo,
+    descripcion: o.descripcion,
+    requiere: sec("galeria"),
+    preguntas: [
+      {
+        id: "fotos_evento",
+        tipo: "fotos",
+        titulo: o.pregunta,
+        subtitulo: o.subtitulo ?? "Recomendamos fotos en buena resolución, verticales u horizontales. La primera será la portada.",
+      },
+      { id: "hashtag", tipo: "texto", titulo: o.hashtag.titulo, subtitulo: o.hashtag.subtitulo, placeholder: o.hashtag.placeholder },
+    ],
+  };
+}
+
+function bMusica(opciones: OpcionVisual[] = AMBIENTE_MUSICAL): Bloque {
+  return {
+    id: "musica",
+    titulo: "Ambiente musical",
+    requiere: sec("musica"),
+    preguntas: [
+      { id: "ambiente_musical", tipo: "seleccion", titulo: "¿Qué música debe sonar al abrir la invitación?", opciones },
+      {
+        id: "cancion_propia",
+        tipo: "texto",
+        titulo: "Si hay una canción especial, ¿cuál es?",
+        subtitulo: "Nombre y artista, o pega un link de YouTube/Spotify. Si no aplica, continúa.",
+        placeholder: "Ej. Perfect — Ed Sheeran",
+      },
+    ],
+  };
+}
+
+const bRsvp = (descripcion = "Configura cómo confirmarán tus invitados."): Bloque => ({
+  id: "rsvp",
+  titulo: "Confirmación de asistencia",
+  descripcion,
+  requiere: sec("rsvp"),
+  preguntas: [{
+    id: "config_rsvp",
+    tipo: "rsvp",
+    titulo: "Configuremos tu RSVP",
+    subtitulo: "Las confirmaciones te llegarán organizadas por WhatsApp.",
+  }],
+});
+
+const bPreguntasRsvp = (): Bloque => ({
+  id: "rsvp_preguntas",
+  titulo: "¿Qué más quieres saber de tus invitados?",
+  descripcion: "Al confirmar, cada invitado responderá lo que marques aquí.",
+  requiere: sec("rsvp_preguntas"),
+  preguntas: [{
+    id: "preguntas_rsvp",
+    tipo: "seleccion",
+    multiple: true,
+    titulo: "Preguntas adicionales en la confirmación",
+    subtitulo: "Marca las que apliquen. Si no necesitas ninguna, continúa.",
+    opciones: [
+      { valor: "menu", etiqueta: "Menú preferido", emoji: "🍽️", descripcion: "Res, pollo, pescado o vegetariano" },
+      { valor: "alergias", etiqueta: "Alergias o restricciones", emoji: "🥜", descripcion: "Para cuidar a cada invitado" },
+      { valor: "transporte", etiqueta: "Transporte", emoji: "🚌", descripcion: "Quién necesita que lo lleven" },
+    ],
+  }],
+});
+
+const bAvisos = (placeholder: { titulo: string; texto: string }): Bloque => ({
+  id: "avisos",
+  titulo: "Avisos para los invitados",
+  descripcion: "Lo que conviene saber antes de llegar.",
+  requiere: sec("notas"),
+  preguntas: [{
+    id: "avisos_invitados",
+    tipo: "lista",
+    titulo: "¿Qué quieres que sepan tus invitados?",
+    subtitulo: "Parqueo, si pueden ir niños, hospedaje cercano, cómo llegar… Agrega los avisos que quieras. Si no hay ninguno, continúa.",
+    campos: [
+      { id: "titulo", etiqueta: "Tema", placeholder: placeholder.titulo },
+      { id: "texto", etiqueta: "Aviso", placeholder: placeholder.texto },
+    ],
+    textoAgregar: "Agregar aviso",
+  }],
+});
+
+const bCronograma = (o: { titulo: string; pregunta: string; ejemplo: string; actividad: string; agregar?: string }): Bloque => ({
+  id: "cronograma",
+  titulo: o.titulo,
+  descripcion: "El itinerario que verán tus invitados en la invitación.",
+  requiere: sec("cronograma"),
+  preguntas: [{
+    id: "hitos_dia",
+    tipo: "lista",
+    titulo: o.pregunta,
+    subtitulo: o.ejemplo,
+    campos: [
+      { id: "hora", etiqueta: "Hora", tipo: "hora" },
+      { id: "actividad", etiqueta: "Actividad", placeholder: o.actividad },
+    ],
+    textoAgregar: o.agregar ?? "Agregar momento",
+  }],
+});
+
+const bRegalos = (o: { titulo?: string; pregunta: string; subtitulo: string }): Bloque => ({
+  id: "regalos",
+  titulo: o.titulo ?? "Mesa de regalos",
+  requiere: sec("regalos"),
+  preguntas: [{
+    id: "mesa_regalos",
+    tipo: "lista",
+    titulo: o.pregunta,
+    subtitulo: o.subtitulo,
+    campos: [
+      { id: "titulo", etiqueta: "Nombre", placeholder: "Ej. Cuenta Banreservas / Lista Amazon" },
+      { id: "detalle", etiqueta: "Número de cuenta o link", placeholder: "Ej. 9600000000 a nombre de… / https://amazon.com/…" },
+    ],
+    textoAgregar: "Agregar opción de regalo",
+  }],
+});
+
+const bRecordatorio = (placeholder: string): Bloque => ({
+  id: "recordatorio",
+  titulo: "Recordatorio para invitados",
+  requiere: { capacidad: "recordatorios" },
+  preguntas: [{
+    id: "mensaje_recordatorio",
+    tipo: "textarea",
+    titulo: "¿Qué mensaje de recordatorio quieres enviar a tus invitados días antes?",
+    subtitulo: "Lo enviaremos por WhatsApp a quienes confirmen. Si prefieres, deja el que te sugerimos.",
+    placeholder,
+  }],
+});
+
+/** Lo de Luxury y lo que se compra aparte: diseño a medida, video y dominio. */
+const bPersonalizacion = (): Bloque[] => [
+  {
+    id: "personalizacion",
+    titulo: "Diseño 100% personalizado",
+    descripcion: "Tu plan Luxury incluye un diseñador dedicado. Cuéntale tu visión.",
+    requiere: { capacidad: "diseno_personalizado" },
+    preguntas: [{
+      id: "preferencias_diseno",
+      tipo: "textarea",
+      titulo: "Describe la invitación de tus sueños",
+      subtitulo: "Referencias, invitaciones que hayas visto y amado, detalles imprescindibles. Puedes pegar links de Pinterest o Instagram.",
+      placeholder: "Me encantaría que tuviera...",
+    }],
+  },
+  {
+    id: "video",
+    titulo: "Video de portada",
+    requiere: sec("video_portada"),
+    preguntas: [{
+      id: "video_fondo",
+      tipo: "fotos",
+      titulo: "Video de portada (opcional)",
+      subtitulo: "Sube un video corto (o compártenos el link en el campo anterior). Se verá en bucle en la portada.",
+      maxArchivos: 1,
+      aceptaVideo: true,
+    }],
+  },
+  {
+    id: "dominio",
+    titulo: "Tu dirección web",
+    requiere: { capacidad: "dominio_propio", extra: "dominio_propio" },
+    preguntas: [{
+      id: "dominio_deseado",
+      tipo: "texto",
+      titulo: "¿Qué dominio web te gustaría?",
+      subtitulo: "Tu invitación llevará dominio propio. Danos 2 o 3 ideas por si alguna no está disponible.",
+      placeholder: "Ej. camilaylucas.com · bodacamilaylucas.com",
+    }],
+  },
+];
+
+/** Las frases de portada, por evento. */
+const frases = (opciones: [string, string, string?][]): OpcionVisual[] =>
+  opciones.map(([valor, etiqueta, emoji]) => ({ valor, etiqueta: `«${etiqueta}»`, emoji }));
+
+const DRESS_CODES_LIBRES: OpcionVisual[] = [
+  ...DRESS_CODES,
+  { valor: "libre", etiqueta: "Vestimenta libre", emoji: "😎", descripcion: "Que vengan cómodos" },
 ];
 
 // ============================================================
@@ -264,176 +552,192 @@ const BLOQUES_BODA: Bloque[] = [
       },
     ],
   },
-  {
-    id: "historia",
+  bHistoria({
+    preguntaId: "historia_pareja",
     titulo: "Su historia de amor",
-    desdePlan: "popular",
     descripcion: "Este toque personal es lo que más enamora a los invitados.",
-    preguntas: [
-      {
-        id: "historia_pareja",
-        tipo: "textarea",
-        titulo: "Cuéntennos su historia",
-        subtitulo: "Como guía: ¿cómo se conocieron? ¿cuándo supieron que era la persona indicada? ¿cómo fue la propuesta? Escríbanlo con sus palabras, nosotros lo pulimos.",
-        placeholder: "Nos conocimos en...",
-      },
-    ],
-  },
-  {
-    id: "personas",
+    pregunta: "Cuéntennos su historia",
+    subtitulo: "Como guía: ¿cómo se conocieron? ¿cuándo supieron que era la persona indicada? ¿cómo fue la propuesta? Escríbanlo con sus palabras, nosotros lo pulimos.",
+    placeholder: "Nos conocimos en...",
+  }),
+  bPersonas({
     titulo: "Padrinos y corte de honor",
-    desdePlan: "popular",
     descripcion: "Las personas que los acompañan en el altar tienen su propia sección.",
-    preguntas: [
-      {
-        id: "personas_especiales",
-        tipo: "lista",
-        titulo: "¿A quiénes quieren nombrar en la invitación?",
-        subtitulo: "Padrinos, madrinas, damas de honor, padrinos de velación… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
-        campos: [
-          { id: "rol", etiqueta: "Rol", placeholder: "Ej. Padrino de anillos" },
-          { id: "nombre", etiqueta: "Nombre", placeholder: "Ej. Luis Herrera" },
-        ],
-        textoAgregar: "Agregar persona",
-      },
-    ],
-  },
-  {
-    id: "fotos",
+    pregunta: "¿A quiénes quieren nombrar en la invitación?",
+    subtitulo: "Padrinos, madrinas, damas de honor, padrinos de velación… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Padrino de anillos",
+    nombre: "Ej. Luis Herrera",
+  }),
+  bFotos({
     titulo: "Sus fotos",
-    desdePlan: "popular",
     descripcion: "Las fotos le dan vida a la invitación.",
-    preguntas: [
-      {
-        id: "fotos_evento",
-        tipo: "fotos",
-        titulo: "Suban sus fotos favoritas",
-        subtitulo: "Recomendamos fotos en buena resolución, verticales u horizontales. La primera será la portada.",
-      },
-      {
-        id: "hashtag",
-        tipo: "texto",
-        titulo: "¿Tienen un hashtag para la boda?",
-        subtitulo: "Aparecerá al final de la invitación, para que los invitados etiqueten sus fotos. Si no tienen, continúa.",
-        placeholder: "Ej. #CamilaYLucas2026",
-      },
-    ],
-  },
-  {
-    id: "musica",
-    titulo: "Ambiente musical",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "ambiente_musical",
-        tipo: "seleccion",
-        titulo: "¿Qué música debe sonar al abrir la invitación?",
-        opciones: AMBIENTE_MUSICAL,
-      },
-      {
-        id: "cancion_propia",
-        tipo: "texto",
-        titulo: "Si tienen una canción especial, ¿cuál es?",
-        subtitulo: "Nombre y artista, o pega un link de YouTube/Spotify. Si no aplica, continúa.",
-        placeholder: "Ej. Perfect — Ed Sheeran",
-      },
-    ],
-  },
-  {
-    id: "rsvp",
-    titulo: "Confirmación de asistencia",
-    desdePlan: "popular",
-    descripcion: "Configura cómo confirmarán tus invitados.",
-    preguntas: [
-      {
-        id: "config_rsvp",
-        tipo: "rsvp",
-        titulo: "Configuremos tu RSVP",
-        subtitulo: "Las confirmaciones te llegarán organizadas por WhatsApp.",
-      },
-    ],
-  },
-  {
-    id: "cronograma",
+    pregunta: "Suban sus fotos favoritas",
+    hashtag: {
+      titulo: "¿Tienen un hashtag para la boda?",
+      subtitulo: "Aparecerá al final de la invitación, para que los invitados etiqueten sus fotos. Si no tienen, continúa.",
+      placeholder: "Ej. #CamilaYLucas2026",
+    },
+  }),
+  bMusica(),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Parqueo", texto: "Ej. Habrá parqueo con valet en la entrada principal." }),
+  bCronograma({
     titulo: "Cronograma del día",
-    desdePlan: "premium",
-    descripcion: "El itinerario que verán tus invitados en la invitación.",
-    preguntas: [
-      {
-        id: "hitos_dia",
-        tipo: "lista",
-        titulo: "Arma el cronograma de tu boda",
-        subtitulo: "Ej.: 4:30 PM Ceremonia · 6:00 PM Cóctel · 8:00 PM Cena · 10:00 PM ¡Hora loca!",
-        campos: [
-          { id: "hora", etiqueta: "Hora", tipo: "hora" },
-          { id: "actividad", etiqueta: "Actividad", placeholder: "Ej. Ceremonia religiosa" },
-        ],
-        textoAgregar: "Agregar momento",
-      },
-    ],
-  },
+    pregunta: "Arma el cronograma de tu boda",
+    ejemplo: "Ej.: 4:30 PM Ceremonia · 6:00 PM Cóctel · 8:00 PM Cena · 10:00 PM ¡Hora loca!",
+    actividad: "Ej. Ceremonia religiosa",
+  }),
+  bRegalos({
+    pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?",
+    subtitulo: "Cuentas bancarias, Zelle, PayPal o listas de regalos (Amazon, tiendas). Agrega las que quieras.",
+  }),
+  bRecordatorio("¡Falta poco! Nos vemos este sábado en Altos de Chavón. Recuerda el dress code formal. 🥂"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
+// XV AÑOS
+// ============================================================
+
+const BLOQUES_XV: Bloque[] = [
   {
-    id: "regalos",
-    titulo: "Mesa de regalos",
-    desdePlan: "premium",
+    id: "festejada",
+    titulo: "La quinceañera",
+    descripcion: "Empecemos por la protagonista.",
     preguntas: [
       {
-        id: "mesa_regalos",
-        tipo: "lista",
-        titulo: "¿Dónde pueden aportar o comprar regalos tus invitados?",
-        subtitulo: "Cuentas bancarias, Zelle, PayPal o listas de regalos (Amazon, tiendas). Agrega las que quieras.",
-        campos: [
-          { id: "titulo", etiqueta: "Nombre", placeholder: "Ej. Cuenta Banreservas / Lista Amazon" },
-          { id: "detalle", etiqueta: "Número de cuenta o link", placeholder: "Ej. 9600000000 a nombre de… / https://amazon.com/…" },
-        ],
-        textoAgregar: "Agregar opción de regalo",
-      },
-    ],
-  },
-  {
-    id: "recordatorio",
-    titulo: "Recordatorio para invitados",
-    desdePlan: "premium",
-    preguntas: [
-      {
-        id: "mensaje_recordatorio",
-        tipo: "textarea",
-        titulo: "¿Qué mensaje de recordatorio quieres enviar a tus invitados días antes?",
-        subtitulo: "Lo enviaremos por WhatsApp a quienes confirmen. Si prefieres, deja el que te sugerimos.",
-        placeholder: "¡Falta poco! Nos vemos este sábado en Altos de Chavón. Recuerda el dress code formal. 🥂",
-      },
-    ],
-  },
-  {
-    id: "personalizacion",
-    titulo: "Diseño 100% personalizado",
-    desdePlan: "luxury",
-    descripcion: "Tu plan Luxury incluye un diseñador dedicado. Cuéntale tu visión.",
-    preguntas: [
-      {
-        id: "preferencias_diseno",
-        tipo: "textarea",
-        titulo: "Describe la invitación de tus sueños",
-        subtitulo: "Referencias, invitaciones que hayas visto y amado, detalles imprescindibles. Puedes pegar links de Pinterest o Instagram.",
-        placeholder: "Me encantaría que tuviera...",
-      },
-      {
-        id: "video_fondo",
-        tipo: "fotos",
-        titulo: "Video de portada (opcional)",
-        subtitulo: "Sube un video corto (o compártenos el link en el campo anterior). Se verá en bucle en la portada.",
-        maxArchivos: 1,
-        aceptaVideo: true,
-      },
-      {
-        id: "dominio_deseado",
+        id: "nombre_festejada",
         tipo: "texto",
-        titulo: "¿Qué dominio web te gustaría?",
-        subtitulo: "Tu plan incluye dominio propio. Danos 2 o 3 ideas por si alguna no está disponible.",
-        placeholder: "Ej. camilaylucas.com · bodacamilaylucas.com",
+        titulo: "¿Cómo se llama la quinceañera?",
+        subtitulo: "Tal como quiere que aparezca en la invitación.",
+        placeholder: "Ej. Valeria Sofía",
+        requerida: true,
+      },
+      {
+        id: "anfitriones",
+        tipo: "texto",
+        titulo: "¿Quiénes la invitan?",
+        subtitulo: "Sus padres, su familia… Aparece como «Te invitan…».",
+        placeholder: "Ej. Sus padres, Ana y Luis",
       },
     ],
   },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugares",
+    descripcion: "Los datos clave para que nadie se pierda el gran día.",
+    preguntas: [
+      { id: "fecha_fiesta", tipo: "fecha", titulo: "¿Qué día son los XV?", requerida: true },
+      { id: "hora_misa", tipo: "hora", titulo: "¿A qué hora es la misa o ceremonia? (si hay)" },
+      {
+        id: "lugar_misa",
+        tipo: "textarea",
+        titulo: "¿Dónde será la misa o ceremonia?",
+        subtitulo: "Si no hay, continúa.",
+        placeholder: "Ej. Parroquia Santa Teresita, Av. Winston Churchill",
+      },
+      { id: "hora_fiesta", tipo: "hora", titulo: "¿A qué hora empieza la fiesta?", requerida: true },
+      {
+        id: "lugar_fiesta",
+        tipo: "textarea",
+        titulo: "¿Dónde será la fiesta?",
+        subtitulo: "Nombre del lugar y dirección para el mapa.",
+        placeholder: "Ej. Salón Los Jardines, Santiago",
+        requerida: true,
+      },
+    ],
+  },
+  {
+    id: "estilo",
+    titulo: "El estilo de su invitación",
+    descripcion: "Cuéntanos cómo la sueña. Nuestro equipo se encarga del resto.",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo va con ella?",
+        opciones: [
+          { valor: "quince_princesa", etiqueta: "Princesa", emoji: "👑", descripcion: "Rosa, cristal y brillo" },
+          { valor: "elegante_gala", etiqueta: "Elegante / Gala", emoji: "✨", descripcion: "Sofisticado y de etiqueta" },
+          { valor: "romantico_floral", etiqueta: "Floral romántico", emoji: "🌸", descripcion: "Flores, suavidad y detalle" },
+          { valor: "vintage", etiqueta: "Vintage / Retro", emoji: "📻", descripcion: "De otra época, con encanto" },
+          { valor: "neon_fiesta", etiqueta: "Moderno / Fiesta", emoji: "🪩", descripcion: "Colores vivos y baile" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefiere?",
+        subtitulo: "Los círculos muestran los colores exactos de su invitación.",
+        opciones: PALETAS_FIESTA,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: DRESS_CODES_LIBRES },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escribe la suya.",
+        opciones: frases([
+          ["Quince años, un sueño que se hace realidad", "Quince años, un sueño que se hace realidad", "✨"],
+          ["Hoy dejo de ser niña para empezar a escribir mi historia", "Hoy dejo de ser niña para empezar a escribir mi historia", "📖"],
+          ["Mis quince, mi momento, mi fiesta", "Mis quince, mi momento, mi fiesta", "👑"],
+          ["Planes de bienestar y no de calamidad, a fin de darles un futuro y una esperanza — Jeremías 29:11", "Un futuro y una esperanza (Jer. 29:11)", "🕊️"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "historia_festejada",
+    titulo: "Un mensaje de la quinceañera",
+    descripcion: "Unas palabras suyas para quienes la acompañan.",
+    pregunta: "¿Qué quiere decirles a sus invitados?",
+    subtitulo: "Como guía: qué significa este día, a quién quiere agradecer, cómo se siente. Que lo escriba con sus palabras, nosotros lo pulimos.",
+    placeholder: "Hoy cumplo quince años y quiero compartir...",
+  }),
+  bPersonas({
+    titulo: "Corte de honor",
+    descripcion: "Las personas que la acompañan en su vals tienen su propia sección.",
+    pregunta: "¿A quiénes quiere nombrar en la invitación?",
+    subtitulo: "Padrinos, damas, chambelanes, hermanos… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Chambelán de honor",
+    nombre: "Ej. Carlos Jiménez",
+  }),
+  bFotos({
+    titulo: "Sus fotos",
+    descripcion: "Las fotos le dan vida a la invitación.",
+    pregunta: "Suban sus fotos favoritas",
+    hashtag: {
+      titulo: "¿Tiene un hashtag para los XV?",
+      subtitulo: "Aparecerá al final de la invitación, para que los invitados etiqueten sus fotos. Si no tiene, continúa.",
+      placeholder: "Ej. #ValeriaXV",
+    },
+  }),
+  bMusica([
+    { valor: "balada", etiqueta: "Balada", emoji: "🎤", descripcion: "Suave y emotiva" },
+    { valor: "instrumental_romantico", etiqueta: "Instrumental elegante", emoji: "🎻", descripcion: "Piano y cuerdas" },
+    { valor: "festiva", etiqueta: "Festiva / alegre", emoji: "🎉", descripcion: "Con ganas de bailar" },
+    { valor: "cancion_propia", etiqueta: "Su canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+  ]),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Vestimenta de la corte", texto: "Ej. La corte de honor debe llegar a las 5:00 PM." }),
+  bCronograma({
+    titulo: "Programa de la fiesta",
+    pregunta: "Arma el programa de los XV",
+    ejemplo: "Ej.: 6:00 PM Misa · 8:00 PM Entrada y vals · 9:00 PM Cena · 10:30 PM Baile",
+    actividad: "Ej. Vals de la quinceañera",
+  }),
+  bRegalos({
+    titulo: "Lluvia de sobres y regalos",
+    pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?",
+    subtitulo: "Cuentas bancarias, Zelle o listas de regalos. Agrega las que quieras.",
+  }),
+  bRecordatorio("¡Falta poco para mis XV! Te espero este sábado en el Salón Los Jardines. 👑"),
+  ...bPersonalizacion(),
 ];
 
 // ============================================================
@@ -450,14 +754,14 @@ const BLOQUES_CUMPLEANOS: Bloque[] = [
         tipo: "texto",
         titulo: "¿Quién celebra?",
         subtitulo: "Nombre tal como aparecerá en la invitación.",
-        placeholder: "Ej. Valeria Sofía",
+        placeholder: "Ej. Andrés Felipe",
         requerida: true,
       },
       {
         id: "edad_festejado",
         tipo: "texto",
         titulo: "¿Cuántos años cumple?",
-        placeholder: "Ej. 15",
+        placeholder: "Ej. 30",
         requerida: true,
       },
     ],
@@ -488,7 +792,6 @@ const BLOQUES_CUMPLEANOS: Bloque[] = [
         titulo: "¿Cuál es el tema o estilo de la fiesta?",
         opciones: [
           { valor: "elegante_gala", etiqueta: "Elegante / Gala", emoji: "✨", descripcion: "Sofisticado y de etiqueta" },
-          { valor: "quince_princesa", etiqueta: "Quince estilo princesa", emoji: "👑", descripcion: "Rosa, cristal y brillo" },
           { valor: "neon_fiesta", etiqueta: "Neón / Fiesta", emoji: "🪩", descripcion: "Colores vivos y baile" },
           { valor: "tropical", etiqueta: "Tropical / Piscina", emoji: "🌴", descripcion: "Al aire libre y fresco" },
           { valor: "vintage", etiqueta: "Vintage / Retro", emoji: "📻", descripcion: "De otra época, con encanto" },
@@ -515,151 +818,436 @@ const BLOQUES_CUMPLEANOS: Bloque[] = [
       },
     ],
   },
-  {
-    id: "personas",
-    titulo: "Corte de honor",
-    desdePlan: "popular",
-    descripcion: "Si hay corte de honor, padrinos o personas especiales, tienen su propia sección.",
-    preguntas: [
-      {
-        id: "personas_especiales",
-        tipo: "lista",
-        titulo: "¿A quiénes quieres nombrar en la invitación?",
-        subtitulo: "Chambelanes, damas, padrinos, madrinas… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
-        campos: [
-          { id: "rol", etiqueta: "Rol", placeholder: "Ej. Chambelán de honor" },
-          { id: "nombre", etiqueta: "Nombre", placeholder: "Ej. Diego Martínez" },
-        ],
-        textoAgregar: "Agregar persona",
-      },
-    ],
-  },
-  {
-    id: "fotos",
+  bHistoria({
+    preguntaId: "mensaje_festejado",
+    titulo: "Unas palabras del festejado",
+    pregunta: "¿Qué quiere decirles a sus invitados?",
+    subtitulo: "Por qué es especial este cumpleaños, a quién quiere agradecer… Escríbelo con tus palabras, nosotros lo pulimos.",
+    placeholder: "Este año quiero celebrar con quienes más quiero...",
+  }),
+  bPersonas({
+    titulo: "Personas especiales",
+    pregunta: "¿A quién quieres nombrar en la invitación?",
+    subtitulo: "Familia que organiza, padrinos, corte de honor… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Organiza la fiesta",
+    nombre: "Ej. María Pérez",
+  }),
+  bFotos({
     titulo: "Fotos",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "fotos_evento",
-        tipo: "fotos",
-        titulo: "Sube las fotos para la invitación",
-        subtitulo: "La primera será la portada. Fotos recientes y en buena calidad lucen mejor.",
-      },
-      {
-        id: "hashtag",
-        tipo: "texto",
-        titulo: "¿Tienes un hashtag para la fiesta?",
-        subtitulo: "Aparecerá al final de la invitación, para que tus invitados etiqueten sus fotos. Si no tienes, continúa.",
-        placeholder: "Ej. #Los15DeValeria",
-      },
-    ],
-  },
-  {
-    id: "musica",
-    titulo: "Música",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "ambiente_musical",
-        tipo: "seleccion",
-        titulo: "¿Qué música debe sonar al abrir la invitación?",
-        opciones: [
-          { valor: "festiva", etiqueta: "Festiva / Alegre", emoji: "🎉", descripcion: "Que se sienta la fiesta" },
-          { valor: "instrumental", etiqueta: "Instrumental elegante", emoji: "🎻", descripcion: "Suave y sofisticada" },
-          { valor: "acustico", etiqueta: "Acústica", emoji: "🎸", descripcion: "Relajada y cálida" },
-          { valor: "cancion_propia", etiqueta: "Canción favorita", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
-        ],
-      },
-      {
-        id: "cancion_propia",
-        tipo: "texto",
-        titulo: "¿Cuál es la canción favorita del festejado?",
-        subtitulo: "Nombre y artista, o un link. Si no aplica, continúa.",
-        placeholder: "Ej. La Vida es un Carnaval — Celia Cruz",
-      },
-    ],
-  },
-  {
-    id: "rsvp",
-    titulo: "Confirmación de asistencia",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "config_rsvp",
-        tipo: "rsvp",
-        titulo: "Configuremos las confirmaciones",
-        subtitulo: "Sabrás con tiempo cuántos invitados esperar.",
-      },
-    ],
-  },
-  {
-    id: "cronograma",
+    pregunta: "Suban las fotos favoritas",
+    hashtag: { titulo: "¿Hay hashtag para la fiesta?", subtitulo: "Si no hay, continúa.", placeholder: "Ej. #AndresCumple30" },
+  }),
+  bMusica(),
+  bRsvp("Configura cómo confirmarán tus invitados."),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Niños", texto: "Ej. La fiesta es solo para adultos." }),
+  bCronograma({
     titulo: "Programa de la fiesta",
-    desdePlan: "premium",
-    preguntas: [
-      {
-        id: "hitos_dia",
-        tipo: "lista",
-        titulo: "Arma el programa de la celebración",
-        subtitulo: "Ej.: 7:00 PM Recepción · 8:00 PM Brindis · 9:00 PM Vals · 10:00 PM Fiesta",
-        campos: [
-          { id: "hora", etiqueta: "Hora", tipo: "hora" },
-          { id: "actividad", etiqueta: "Actividad", placeholder: "Ej. Brindis y palabras" },
-        ],
-        textoAgregar: "Agregar momento",
-      },
-    ],
-  },
+    pregunta: "Arma el programa de la fiesta",
+    ejemplo: "Ej.: 7:00 PM Llegada · 8:00 PM Cena · 9:30 PM Brindis y pastel · 10:00 PM Baile",
+    actividad: "Ej. Brindis y pastel",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Cuentas bancarias, Zelle o listas de regalos. Agrega las que quieras." }),
+  bRecordatorio("¡Falta poco! Te espero este sábado en mi cumpleaños. 🎂"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
+// BABY SHOWER
+// ============================================================
+
+const BLOQUES_BABY_SHOWER: Bloque[] = [
   {
-    id: "regalos",
-    titulo: "Regalos",
-    desdePlan: "premium",
+    id: "futura_mama",
+    titulo: "Quién espera",
+    descripcion: "Empecemos por la mamá y el bebé.",
     preguntas: [
       {
-        id: "mesa_regalos",
-        tipo: "lista",
-        titulo: "¿Deseas incluir mesa de regalos o aportes?",
-        subtitulo: "Cuentas, Zelle o listas de deseos. Si no aplica, continúa al siguiente paso.",
-        campos: [
-          { id: "titulo", etiqueta: "Nombre", placeholder: "Ej. Cuenta Popular / Lista de deseos" },
-          { id: "detalle", etiqueta: "Cuenta o link", placeholder: "Ej. 0700000000 / https://…" },
-        ],
-        textoAgregar: "Agregar opción",
-      },
-    ],
-  },
-  {
-    id: "personalizacion",
-    titulo: "Diseño personalizado",
-    desdePlan: "luxury",
-    preguntas: [
-      {
-        id: "preferencias_diseno",
-        tipo: "textarea",
-        titulo: "Cuéntale tu visión al diseñador",
-        subtitulo: "Referencias, colores exactos, detalles que no pueden faltar. Puedes pegar links.",
-        placeholder: "Quiero que se sienta...",
-      },
-      {
-        id: "video_fondo",
-        tipo: "fotos",
-        titulo: "Video de portada (opcional)",
-        maxArchivos: 1,
-        aceptaVideo: true,
-      },
-      {
-        id: "dominio_deseado",
+        id: "nombre_mama",
         tipo: "texto",
-        titulo: "¿Qué dominio web te gustaría?",
-        placeholder: "Ej. mis15valeria.com",
+        titulo: "¿Cómo se llama la futura mamá (o los futuros papás)?",
+        subtitulo: "Tal como quieren que aparezca en la invitación.",
+        placeholder: "Ej. Camila y Lucas",
+        requerida: true,
+      },
+      {
+        id: "nombre_bebe",
+        tipo: "texto",
+        titulo: "¿Ya tiene nombre el bebé?",
+        subtitulo: "Si es sorpresa, continúa.",
+        placeholder: "Ej. Mateo",
+      },
+      {
+        id: "sexo_bebe",
+        tipo: "seleccion",
+        titulo: "¿Qué esperan?",
+        opciones: [
+          { valor: "nina", etiqueta: "Una niña", emoji: "🎀" },
+          { valor: "nino", etiqueta: "Un niño", emoji: "🧸" },
+          { valor: "sorpresa", etiqueta: "Es sorpresa", emoji: "🎁" },
+        ],
+      },
+      { id: "anfitriones", tipo: "texto", titulo: "¿Quién organiza el baby shower?", subtitulo: "Aparece como «Te invita…».", placeholder: "Ej. Sus amigas y su familia" },
+    ],
+  },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugar",
+    preguntas: [
+      { id: "fecha_fiesta", tipo: "fecha", titulo: "¿Qué día es el baby shower?", requerida: true },
+      { id: "hora_fiesta", tipo: "hora", titulo: "¿A qué hora empieza?", requerida: true },
+      {
+        id: "lugar_fiesta",
+        tipo: "textarea",
+        titulo: "¿Dónde será?",
+        subtitulo: "Nombre del lugar y dirección para el mapa.",
+        placeholder: "Ej. Terraza del Club Naco, Santo Domingo",
+        requerida: true,
       },
     ],
   },
+  {
+    id: "estilo",
+    titulo: "Tema y estilo",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo imaginan?",
+        opciones: [
+          { valor: "tierno", etiqueta: "Tierno y delicado", emoji: "🕊️", descripcion: "Acuarela y colores suaves" },
+          { valor: "romantico_floral", etiqueta: "Jardín / floral", emoji: "🌸", descripcion: "Flores y follaje" },
+          { valor: "festivo", etiqueta: "Festivo y colorido", emoji: "🎉", descripcion: "Alegre y divertido" },
+          { valor: "elegante", etiqueta: "Elegante", emoji: "✨", descripcion: "Sobrio y fino" },
+          { valor: "tropical", etiqueta: "Tropical", emoji: "🌴", descripcion: "Fresco y caribeño" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefieren?",
+        subtitulo: "Los círculos muestran los colores exactos de su invitación.",
+        opciones: PALETAS_SUAVES,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: [
+        { valor: "tematico", etiqueta: "Del color del tema", emoji: "🎀", descripcion: "Todos de rosa, celeste, blanco…" },
+        ...DRESS_CODES_LIBRES.filter((o) => o.valor !== "tematico"),
+      ] },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escribe la suya.",
+        opciones: frases([
+          ["Pequeños pies, grandes sueños", "Pequeños pies, grandes sueños", "👣"],
+          ["Un milagro viene en camino", "Un milagro viene en camino", "🌟"],
+          ["Esperamos con el corazón lleno de amor", "Esperamos con el corazón lleno de amor", "💛"],
+          ["Una dulce espera", "Una dulce espera", "🍼"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "mensaje_papas",
+    titulo: "Un mensaje de los futuros papás",
+    pregunta: "¿Qué quieren contarles a sus invitados?",
+    subtitulo: "Cómo se sintieron al saberlo, lo que sueñan para su bebé, por qué quieren compartirlo con ellos.",
+    placeholder: "Estamos felices de compartir que...",
+  }),
+  bPersonas({
+    titulo: "Quién acompaña",
+    pregunta: "¿A quiénes quieren nombrar en la invitación?",
+    subtitulo: "Abuelas, madrinas, anfitrionas… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Madrina del bebé",
+    nombre: "Ej. Ana Rodríguez",
+  }),
+  bFotos({
+    titulo: "Fotos",
+    pregunta: "Suban sus fotos (la ecografía, los papás…)",
+    hashtag: { titulo: "¿Tienen un hashtag para el baby shower?", subtitulo: "Si no tienen, continúen.", placeholder: "Ej. #BienvenidoMateo" },
+  }),
+  bMusica([
+    { valor: "acustico", etiqueta: "Acústico suave", emoji: "🎸", descripcion: "Guitarra y voz, íntimo" },
+    { valor: "instrumental_romantico", etiqueta: "Nana instrumental", emoji: "🎹", descripcion: "Piano suave" },
+    { valor: "festiva", etiqueta: "Alegre", emoji: "🎉", descripcion: "Para celebrar" },
+    { valor: "cancion_propia", etiqueta: "Nuestra canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+  ]),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Qué llevar", texto: "Ej. Pañales talla 1 y 2 son bienvenidos." }),
+  bCronograma({
+    titulo: "Programa del baby shower",
+    pregunta: "Arma el programa de la tarde",
+    ejemplo: "Ej.: 3:00 PM Recibimiento · 3:30 PM Juegos · 4:30 PM Pastel · 5:00 PM Apertura de regalos",
+    actividad: "Ej. Juegos",
+  }),
+  bRegalos({ titulo: "Lista de regalos", pregunta: "¿Dónde pueden comprar o aportar regalos tus invitados?", subtitulo: "Listas de tiendas (Amazon, Babies R Us…), cuentas o Zelle. Agrega las que quieras." }),
+  bRecordatorio("¡Falta poco para conocer a nuestro bebé! Te esperamos este sábado en el baby shower. 🍼"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
+// BAUTIZO
+// ============================================================
+
+const BLOQUES_BAUTIZO: Bloque[] = [
+  {
+    id: "bautizado",
+    titulo: "Quién se bautiza",
+    preguntas: [
+      {
+        id: "nombre_bautizado",
+        tipo: "texto",
+        titulo: "¿Cómo se llama quien se bautiza?",
+        subtitulo: "Nombre tal como aparecerá en la invitación.",
+        placeholder: "Ej. Sofía Valentina",
+        requerida: true,
+      },
+      { id: "anfitriones", tipo: "texto", titulo: "¿Quiénes invitan?", subtitulo: "Aparece como «Te invitan…».", placeholder: "Ej. Sus papás, Ana y Luis" },
+    ],
+  },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugares",
+    descripcion: "Los datos clave para que nadie se pierda la ceremonia.",
+    preguntas: [
+      { id: "fecha_bautizo", tipo: "fecha", titulo: "¿Qué día es el bautizo?", requerida: true },
+      { id: "hora_ceremonia", tipo: "hora", titulo: "¿A qué hora es la ceremonia?", requerida: true },
+      {
+        id: "lugar_ceremonia",
+        tipo: "textarea",
+        titulo: "¿Dónde será la ceremonia?",
+        subtitulo: "Nombre de la iglesia y dirección para el mapa.",
+        placeholder: "Ej. Catedral Primada de América, Zona Colonial",
+        requerida: true,
+      },
+      { id: "hora_celebracion", tipo: "hora", titulo: "¿A qué hora es la celebración? (si hay)" },
+      {
+        id: "lugar_celebracion",
+        tipo: "textarea",
+        titulo: "¿Y la celebración?",
+        subtitulo: "Si es en el mismo lugar, escribe «mismo lugar». Si no hay, continúa.",
+        placeholder: "Ej. Salón de la familia, Los Prados",
+      },
+    ],
+  },
+  {
+    id: "estilo",
+    titulo: "El estilo de la invitación",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo imaginan?",
+        opciones: [
+          { valor: "tierno", etiqueta: "Tierno y delicado", emoji: "🕊️", descripcion: "Acuarela y colores suaves" },
+          { valor: "elegante", etiqueta: "Elegante", emoji: "✨", descripcion: "Sobrio y fino" },
+          { valor: "romantico_floral", etiqueta: "Floral", emoji: "🌸", descripcion: "Flores y follaje" },
+          { valor: "minimalista", etiqueta: "Minimalista", emoji: "◻️", descripcion: "Limpio y sereno" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefieren?",
+        subtitulo: "Los círculos muestran los colores exactos de su invitación.",
+        opciones: PALETAS_SUAVES,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: DRESS_CODES_LIBRES },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escribe la suya.",
+        opciones: frases([
+          ["Dejen que los niños vengan a mí — Mateo 19:14", "Dejen que los niños vengan a mí (Mt. 19:14)", "🕊️"],
+          ["Hoy recibe la luz de Cristo", "Hoy recibe la luz de Cristo", "🕯️"],
+          ["Un nuevo hijo de Dios", "Un nuevo hijo de Dios", "✝️"],
+          ["Con el corazón agradecido, te invitamos a compartir este día", "Con el corazón agradecido, te invitamos…", "💛"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "mensaje_papas",
+    titulo: "Un mensaje de los papás",
+    pregunta: "¿Qué quieren contarles a sus invitados?",
+    subtitulo: "Qué significa este día para ustedes, por qué eligieron a los padrinos, lo que le desean.",
+    placeholder: "Hoy bautizamos a nuestra hija y queremos...",
+  }),
+  bPersonas({
+    titulo: "Padrinos",
+    descripcion: "Quienes acompañan en el bautizo tienen su propia sección.",
+    pregunta: "¿A quiénes quieren nombrar en la invitación?",
+    subtitulo: "Padrinos, madrinas, abuelos… Agrega los que quieras. Si prefieren no incluir esta sección, continúen sin llenar nada.",
+    rol: "Ej. Padrino",
+    nombre: "Ej. Luis Herrera",
+  }),
+  bFotos({
+    titulo: "Fotos",
+    pregunta: "Suban sus fotos favoritas",
+    hashtag: { titulo: "¿Tienen un hashtag para el bautizo?", subtitulo: "Si no tienen, continúen.", placeholder: "Ej. #BautizoDeSofia" },
+  }),
+  bMusica([
+    { valor: "instrumental_romantico", etiqueta: "Instrumental suave", emoji: "🎻", descripcion: "Piano y cuerdas" },
+    { valor: "acustico", etiqueta: "Acústico", emoji: "🎸", descripcion: "Guitarra y voz, íntimo" },
+    { valor: "balada", etiqueta: "Alabanza / balada", emoji: "🎤", descripcion: "Emotiva y cálida" },
+    { valor: "cancion_propia", etiqueta: "Su canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+  ]),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Niños", texto: "Ej. Habrá un espacio de juegos para los más pequeños." }),
+  bCronograma({
+    titulo: "Programa del bautizo",
+    pregunta: "Arma el programa del día",
+    ejemplo: "Ej.: 11:00 AM Ceremonia · 12:30 PM Almuerzo · 2:00 PM Pastel y brindis",
+    actividad: "Ej. Ceremonia religiosa",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Cuentas bancarias, Zelle o listas de regalos. Agrega las que quieras." }),
+  bRecordatorio("¡Falta poco! Te esperamos este sábado en el bautizo de Sofía. 🕊️"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
+// GRADUACIÓN
+// ============================================================
+
+const BLOQUES_GRADUACION: Bloque[] = [
+  {
+    id: "graduado",
+    titulo: "Quién se gradúa",
+    preguntas: [
+      {
+        id: "nombre_graduado",
+        tipo: "texto",
+        titulo: "¿Cómo se llama quien se gradúa?",
+        subtitulo: "Nombre tal como aparecerá en la invitación.",
+        placeholder: "Ej. Dra. Camila Rodríguez",
+        requerida: true,
+      },
+      {
+        id: "titulo_obtenido",
+        tipo: "texto",
+        titulo: "¿Qué título o nivel obtiene?",
+        placeholder: "Ej. Licenciatura en Medicina · Bachiller · Maestría en Finanzas",
+        requerida: true,
+      },
+      { id: "institucion", tipo: "texto", titulo: "¿En qué institución?", placeholder: "Ej. Universidad Iberoamericana (UNIBE)" },
+      { id: "anfitriones", tipo: "texto", titulo: "¿Quiénes invitan?", subtitulo: "Si invita solo el graduado, continúa.", placeholder: "Ej. Su familia" },
+    ],
+  },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugares",
+    descripcion: "Los datos clave para que nadie se pierda la ceremonia.",
+    preguntas: [
+      { id: "fecha_graduacion", tipo: "fecha", titulo: "¿Qué día es la graduación?", requerida: true },
+      { id: "hora_ceremonia", tipo: "hora", titulo: "¿A qué hora es la ceremonia?", requerida: true },
+      {
+        id: "lugar_ceremonia",
+        tipo: "textarea",
+        titulo: "¿Dónde será la ceremonia?",
+        subtitulo: "Nombre del lugar y dirección para el mapa.",
+        placeholder: "Ej. Teatro Nacional Eduardo Brito, Santo Domingo",
+        requerida: true,
+      },
+      { id: "hora_celebracion", tipo: "hora", titulo: "¿A qué hora es la celebración? (si hay)" },
+      {
+        id: "lugar_celebracion",
+        tipo: "textarea",
+        titulo: "¿Y la celebración?",
+        subtitulo: "Si es en el mismo lugar, escribe «mismo lugar». Si no hay, continúa.",
+        placeholder: "Ej. Restaurante Mesón de la Cava",
+      },
+    ],
+  },
+  {
+    id: "estilo",
+    titulo: "El estilo de la invitación",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo imaginas?",
+        opciones: [
+          { valor: "elegante", etiqueta: "Elegante / académico", emoji: "🎓", descripcion: "Sobrio y con presencia" },
+          { valor: "moderno", etiqueta: "Moderno", emoji: "◻️", descripcion: "Limpio, tipografía protagonista" },
+          { valor: "neon_fiesta", etiqueta: "Fiesta de graduación", emoji: "🪩", descripcion: "Colores vivos y baile" },
+          { valor: "festivo", etiqueta: "Festivo y colorido", emoji: "🎉", descripcion: "Alegre y cercano" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefieres?",
+        subtitulo: "Los círculos muestran los colores exactos de tu invitación. Puedes elegir los de tu universidad.",
+        opciones: PALETAS_FIESTA,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: DRESS_CODES_LIBRES },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escribe la suya.",
+        opciones: frases([
+          ["Lo logramos", "Lo logramos", "🎓"],
+          ["Cada final es un nuevo comienzo", "Cada final es un nuevo comienzo", "🌅"],
+          ["El éxito es la suma de pequeños esfuerzos repetidos día tras día", "El éxito es la suma de pequeños esfuerzos", "💪"],
+          ["Sueña, trabaja, logra", "Sueña, trabaja, logra", "✨"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "trayectoria_graduado",
+    titulo: "Su camino hasta aquí",
+    pregunta: "¿Qué quiere contarles a sus invitados?",
+    subtitulo: "Lo que fue el camino, a quién quiere agradecer, lo que viene. Escríbelo con tus palabras, nosotros lo pulimos.",
+    placeholder: "Llegar hasta aquí no fue fácil, y quiero agradecer a...",
+  }),
+  bPersonas({
+    titulo: "Agradecimientos",
+    pregunta: "¿A quiénes quiere nombrar en la invitación?",
+    subtitulo: "Padres, mentores, compañeros… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Mentora",
+    nombre: "Ej. Dra. Marta Gómez",
+  }),
+  bFotos({
+    titulo: "Fotos",
+    pregunta: "Suban sus fotos favoritas",
+    hashtag: { titulo: "¿Hay hashtag para la graduación?", subtitulo: "Si no hay, continúa.", placeholder: "Ej. #CamilaGraduada" },
+  }),
+  bMusica(),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Boletos de la ceremonia", texto: "Ej. Cada graduado tiene 4 entradas. Confirma para reservar la tuya." }),
+  bCronograma({
+    titulo: "Programa de la graduación",
+    pregunta: "Arma el programa del día",
+    ejemplo: "Ej.: 10:00 AM Ceremonia · 1:00 PM Almuerzo · 3:00 PM Brindis",
+    actividad: "Ej. Ceremonia de graduación",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Cuentas bancarias, Zelle o listas de regalos. Agrega las que quieras." }),
+  bRecordatorio("¡Falta poco! Te espero este sábado en mi graduación. 🎓"),
+  ...bPersonalizacion(),
 ];
 
 // ============================================================
 // EMPRESARIAL
 // ============================================================
+// La agenda, el registro y los ponentes son secciones del plan como las de
+// cualquier evento. El control de acceso con QR NO se pregunta mientras el
+// QR individual siga sin existir (planes.ts: «vendida_sin_implementar»): no
+// se le promete al cliente un pase que el sistema no genera.
 
 const BLOQUES_EMPRESARIAL: Bloque[] = [
   {
@@ -738,47 +1326,18 @@ const BLOQUES_EMPRESARIAL: Bloque[] = [
       },
     ],
   },
-  {
-    id: "agenda",
-    titulo: "Agenda del evento",
-    preguntas: [
-      {
-        id: "hitos_dia",
-        tipo: "lista",
-        titulo: "Construye la agenda del evento",
-        subtitulo: "Ej.: 6:30 PM Registro · 7:00 PM Apertura · 8:00 PM Cena · 9:00 PM Premiaciones",
-        campos: [
-          { id: "hora", etiqueta: "Hora", tipo: "hora" },
-          { id: "actividad", etiqueta: "Actividad", placeholder: "Ej. Registro y bienvenida" },
-        ],
-        textoAgregar: "Agregar punto de agenda",
-      },
-    ],
-  },
-  {
-    id: "registro",
-    titulo: "Registro de asistentes",
-    preguntas: [
-      {
-        id: "datos_registro",
-        tipo: "seleccion",
-        titulo: "¿Qué datos necesitan de cada asistente al confirmar?",
-        subtitulo: "Marca todos los que apliquen.",
-        multiple: true,
-        opciones: [
-          { valor: "nombre", etiqueta: "Nombre completo", emoji: "👤" },
-          { valor: "empresa", etiqueta: "Empresa", emoji: "🏢" },
-          { valor: "cargo", etiqueta: "Cargo", emoji: "💼" },
-          { valor: "email", etiqueta: "Correo electrónico", emoji: "📧" },
-          { valor: "telefono", etiqueta: "Teléfono", emoji: "📱" },
-        ],
-      },
-    ],
-  },
+  bHistoria({
+    preguntaId: "sobre_el_evento",
+    titulo: "Sobre el evento",
+    descripcion: "Unas líneas para que los invitados sepan qué esperar.",
+    pregunta: "¿Qué quieres contarles a los invitados?",
+    subtitulo: "El propósito del evento, qué van a vivir, por qué no deben faltar.",
+    placeholder: "Este año celebramos...",
+  }),
   {
     id: "ponentes",
     titulo: "Ponentes o invitados especiales",
-    desdePlan: "popular",
+    requiere: sec("padrinos"),
     preguntas: [
       {
         id: "lista_ponentes",
@@ -799,66 +1358,58 @@ const BLOQUES_EMPRESARIAL: Bloque[] = [
       },
     ],
   },
+  bFotos({
+    titulo: "Fotos y hashtag del evento",
+    pregunta: "Fotos del evento o de la empresa",
+    hashtag: { titulo: "¿Hay hashtag oficial del evento?", subtitulo: "Si no hay, continúa.", placeholder: "Ej. #GalaInnovacion2026" },
+  }),
+  bMusica([
+    { valor: "instrumental", etiqueta: "Instrumental elegante", emoji: "🎻", descripcion: "Sobrio y de fondo" },
+    { valor: "acustico", etiqueta: "Acústico", emoji: "🎸", descripcion: "Cercano y cálido" },
+    { valor: "festiva", etiqueta: "Dinámica", emoji: "🎉", descripcion: "Con energía" },
+  ]),
+  bRsvp("Configura cómo confirmarán los asistentes."),
   {
-    id: "acceso_qr",
-    titulo: "Control de acceso",
-    desdePlan: "premium",
+    id: "registro",
+    titulo: "Registro de asistentes",
+    requiere: sec("rsvp"),
     preguntas: [
       {
-        id: "usa_qr",
+        id: "datos_registro",
         tipo: "seleccion",
-        titulo: "¿Usaremos pases con código QR en la puerta?",
-        subtitulo: "Cada asistente confirmado recibe un pase QR único para escanear al entrar.",
+        titulo: "¿Qué datos necesitan de cada asistente al confirmar?",
+        subtitulo: "Marca todos los que apliquen.",
+        multiple: true,
         opciones: [
-          { valor: "si", etiqueta: "Sí, con QR", emoji: "📲", descripcion: "Control de acceso en puerta" },
-          { valor: "no", etiqueta: "No es necesario", emoji: "🚪", descripcion: "Entrada libre con confirmación" },
+          { valor: "nombre", etiqueta: "Nombre completo", emoji: "👤" },
+          { valor: "empresa", etiqueta: "Empresa", emoji: "🏢" },
+          { valor: "cargo", etiqueta: "Cargo", emoji: "💼" },
+          { valor: "email", etiqueta: "Correo electrónico", emoji: "📧" },
+          { valor: "telefono", etiqueta: "Teléfono", emoji: "📱" },
         ],
       },
     ],
   },
-  {
-    id: "recordatorio",
-    titulo: "Recordatorios",
-    desdePlan: "premium",
-    preguntas: [
-      {
-        id: "mensaje_recordatorio",
-        tipo: "textarea",
-        titulo: "¿Qué recordatorio enviamos a los asistentes días antes?",
-        placeholder: "Les esperamos este jueves a las 7:00 PM en el Hotel El Embajador. Dress code: formal.",
-      },
-    ],
-  },
-  {
-    id: "personalizacion",
-    titulo: "Personalización total",
-    desdePlan: "luxury",
-    preguntas: [
-      {
-        id: "preferencias_diseno",
-        tipo: "textarea",
-        titulo: "Indicaciones para el diseñador dedicado",
-        subtitulo: "Lineamientos de marca, referencias, requisitos de comunicación corporativa.",
-      },
-      {
-        id: "video_fondo",
-        tipo: "fotos",
-        titulo: "Video institucional de portada (opcional)",
-        maxArchivos: 1,
-        aceptaVideo: true,
-      },
-      {
-        id: "dominio_deseado",
-        tipo: "texto",
-        titulo: "¿Dominio web deseado para el evento?",
-        placeholder: "Ej. galavitrexi2026.com",
-      },
-    ],
-  },
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Parqueo", texto: "Ej. Parqueo con valet incluido en la entrada del hotel." }),
+  bRegalos({
+    titulo: "Aportes y donaciones",
+    pregunta: "¿Hay cuentas o enlaces para aportes o donaciones?",
+    subtitulo: "Si el evento recibe aportes (una causa, un patrocinio, una rifa), agrégalos aquí. Si no aplica, continúa.",
+  }),
+  bCronograma({
+    titulo: "Agenda del evento",
+    pregunta: "Construye la agenda del evento",
+    ejemplo: "Ej.: 6:30 PM Registro · 7:00 PM Apertura · 8:00 PM Cena · 9:00 PM Premiaciones",
+    actividad: "Ej. Registro y bienvenida",
+    agregar: "Agregar punto de agenda",
+  }),
+  bRecordatorio("¡Falta poco! Te esperamos mañana a las 6:30 PM. Recuerda llevar tu confirmación."),
+  ...bPersonalizacion(),
 ];
 
 // ============================================================
-// OTRO TIPO DE EVENTO (genérico)
+// OTRO
 // ============================================================
 
 const BLOQUES_OTRO: Bloque[] = [
@@ -870,8 +1421,8 @@ const BLOQUES_OTRO: Bloque[] = [
         id: "nombre_evento",
         tipo: "texto",
         titulo: "¿Qué estamos celebrando?",
-        subtitulo: "Ej.: Baby shower de Mateo, Bautizo de Sofía, Despedida de soltera…",
-        placeholder: "Ej. Baby Shower de Mateo",
+        subtitulo: "Ej.: Despedida de soltera, aniversario de bodas, reunión familiar, inauguración…",
+        placeholder: "Ej. Aniversario de bodas de Rosa y Pedro",
         requerida: true,
       },
       {
@@ -931,94 +1482,47 @@ const BLOQUES_OTRO: Bloque[] = [
       },
     ],
   },
-  {
-    id: "personas",
+  bHistoria({
+    preguntaId: "mensaje_anfitrion",
+    titulo: "Unas palabras de los anfitriones",
+    pregunta: "¿Qué quieren contarles a sus invitados?",
+    subtitulo: "Por qué lo celebran, qué significa para ustedes.",
+    placeholder: "Queremos compartir este día contigo porque...",
+  }),
+  bPersonas({
     titulo: "Personas especiales",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "personas_especiales",
-        tipo: "lista",
-        titulo: "¿Hay personas que quieras nombrar en la invitación?",
-        subtitulo: "Padrinos, madrinas, homenajeados… Si no aplica, continúa sin llenar nada.",
-        campos: [
-          { id: "rol", etiqueta: "Rol", placeholder: "Ej. Madrina" },
-          { id: "nombre", etiqueta: "Nombre", placeholder: "Ej. Rosa Jiménez" },
-        ],
-        textoAgregar: "Agregar persona",
-      },
-    ],
-  },
-  {
-    id: "fotos",
+    pregunta: "¿A quién quieres nombrar en la invitación?",
+    subtitulo: "Anfitriones, homenajeados… Agrega los que quieras. Si prefieres no incluir esta sección, continúa sin llenar nada.",
+    rol: "Ej. Homenajeada",
+    nombre: "Ej. Rosa Martínez",
+  }),
+  bFotos({
     titulo: "Fotos",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "fotos_evento",
-        tipo: "fotos",
-        titulo: "Sube las fotos para la invitación",
-      },
-      {
-        id: "hashtag",
-        tipo: "texto",
-        titulo: "¿Tienes un hashtag para el evento?",
-        subtitulo: "Aparecerá al final de la invitación. Si no tienes, continúa.",
-        placeholder: "Ej. #BautizoDeSofia",
-      },
-    ],
-  },
-  {
-    id: "rsvp",
-    titulo: "Confirmación de asistencia",
-    desdePlan: "popular",
-    preguntas: [
-      {
-        id: "config_rsvp",
-        tipo: "rsvp",
-        titulo: "Configuremos las confirmaciones",
-      },
-    ],
-  },
-  {
-    id: "cronograma",
+    pregunta: "Suban las fotos favoritas",
+    hashtag: { titulo: "¿Hay hashtag para el evento?", subtitulo: "Si no hay, continúa.", placeholder: "Ej. #FiestaDeRosa" },
+  }),
+  bMusica(),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Parqueo", texto: "Ej. Hay parqueo gratuito frente al local." }),
+  bCronograma({
     titulo: "Programa",
-    desdePlan: "premium",
-    preguntas: [
-      {
-        id: "hitos_dia",
-        tipo: "lista",
-        titulo: "Programa de la actividad",
-        campos: [
-          { id: "hora", etiqueta: "Hora", tipo: "hora" },
-          { id: "actividad", etiqueta: "Actividad" },
-        ],
-        textoAgregar: "Agregar momento",
-      },
-    ],
-  },
-  {
-    id: "personalizacion",
-    titulo: "Personalización",
-    desdePlan: "luxury",
-    preguntas: [
-      {
-        id: "preferencias_diseno",
-        tipo: "textarea",
-        titulo: "Cuéntanos tu visión para el diseño personalizado",
-      },
-      {
-        id: "dominio_deseado",
-        tipo: "texto",
-        titulo: "¿Dominio web deseado?",
-      },
-    ],
-  },
+    pregunta: "Arma el programa del día",
+    ejemplo: "Ej.: 5:00 PM Recibimiento · 6:00 PM Brindis · 7:00 PM Cena",
+    actividad: "Ej. Brindis",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Cuentas bancarias, Zelle o listas de regalos. Agrega las que quieras." }),
+  bRecordatorio("¡Falta poco! Te esperamos este sábado. 🎉"),
+  ...bPersonalizacion(),
 ];
 
 export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
   boda: BLOQUES_BODA,
+  xv_anos: BLOQUES_XV,
   cumpleanos: BLOQUES_CUMPLEANOS,
+  baby_shower: BLOQUES_BABY_SHOWER,
+  bautizo: BLOQUES_BAUTIZO,
+  graduacion: BLOQUES_GRADUACION,
   empresarial: BLOQUES_EMPRESARIAL,
   otro: BLOQUES_OTRO,
 };
