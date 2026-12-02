@@ -80,7 +80,7 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
   const rsvp = { config_rsvp: { fecha_limite: limite, acompanantes: "si" }, preguntas_rsvp: ["menu", "alergias"] };
   const regalos = [
     { titulo: "Cuenta Banreservas", detalle: "9600000000 · Camila Rodríguez" },
-    { titulo: "Lista de regalos", detalle: "https://www.amazon.com/registry" },
+    { titulo: "Lista de regalos", detalle: "https://www.ejemplo.com/lista-de-regalos" },
   ];
 
   switch (tipo) {
@@ -98,7 +98,7 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
         ],
         hashtag: "#CamilaYLucas",
         regalos_formas: ["lista", "cuenta"],
-        mesa_regalos: [{ titulo: "Amazon", detalle: "https://www.amazon.com/registry" }],
+        mesa_regalos: [{ titulo: "", detalle: "https://www.ejemplo.com/lista-de-regalos" }],
         cuentas_regalos: [{ banco: "Banreservas", tipo: "Ahorros", numero: "9600000000", titular: "Camila Rodríguez" }],
         hitos_dia: [
           { hora: "16:30", actividad: "Ceremonia religiosa" }, { hora: "18:00", actividad: "Cóctel de bienvenida" },
@@ -145,7 +145,7 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
         tema_fiesta: "tierno", dress_code: "tematico", frase_portada: "Pequeños pies, grandes sueños",
         mensaje_papas: "Estamos felices de compartir que nuestra familia crece. Queremos celebrarlo contigo.",
         personas_especiales: [{ rol: "Madrina del bebé", nombre: "Ana Rodríguez" }], hashtag: "#BienvenidoMateo",
-        mesa_regalos: [{ titulo: "Lista de regalos", detalle: "https://www.amazon.com/baby-registry" }],
+        mesa_regalos: [{ titulo: "Lista de regalos", detalle: "https://www.ejemplo.com/lista-de-regalos" }],
         hitos_dia: [
           { hora: "15:00", actividad: "Recibimiento" }, { hora: "15:30", actividad: "Juegos" }, { hora: "17:00", actividad: "Apertura de regalos" },
         ],

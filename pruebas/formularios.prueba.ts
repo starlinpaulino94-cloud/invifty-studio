@@ -339,10 +339,10 @@ test("la mesa de regalos pregunta la forma y abre solo las preguntas de la elegi
 const regalosDe = (respuestas: Record<string, unknown>) =>
   derivarDatosInvitacion("boda", { ...MINIMAS.boda, ...respuestas }, "1", null, { plan: "premium" }).datos.regalos;
 
-test("solo lista: la invitación lleva las tiendas con su enlace", () => {
+test("solo lista: la invitación lleva cada enlace", () => {
   assert.deepEqual(
-    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ titulo: "Amazon", detalle: "https://amazon.com/r" }] }),
-    [{ titulo: "Amazon", detalle: "https://amazon.com/r" }]
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }] }),
+    [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }]
   );
 });
 
@@ -363,19 +363,19 @@ test("solo cuenta: banco, tipo, número y titular se ven como cuenta", () => {
 test("las dos juntas: primero las listas, luego las cuentas", () => {
   const r = regalosDe({
     regalos_formas: ["lista", "cuenta"],
-    mesa_regalos: [{ titulo: "Amazon", detalle: "https://amazon.com/r" }],
+    mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }],
     cuentas_regalos: [{ banco: "BHD", numero: "31200000000", titular: "Lucas" }],
   });
-  assert.deepEqual(r.map((x) => x.titulo), ["Amazon", "Cuenta BHD"]);
+  assert.deepEqual(r.map((x) => x.titulo), ["Para la casa", "Cuenta BHD"]);
 });
 
 test("lo escrito de una forma que luego se desmarcó no llega a la invitación", () => {
   const r = regalosDe({
     regalos_formas: ["lista"],
-    mesa_regalos: [{ titulo: "Amazon", detalle: "https://amazon.com/r" }],
+    mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }],
     cuentas_regalos: [{ banco: "BHD", numero: "31200000000", titular: "Lucas" }],
   });
-  assert.deepEqual(r.map((x) => x.titulo), ["Amazon"]);
+  assert.deepEqual(r.map((x) => x.titulo), ["Para la casa"]);
 });
 
 test("una cuenta sin número no se publica; sin banco se llama «Cuenta bancaria»", () => {
@@ -386,4 +386,15 @@ test("una cuenta sin número no se publica; sin banco se llama «Cuenta bancaria
 test("elegir ninguna no deja regalos; las respuestas de antes de la elección se leen como siempre", () => {
   assert.deepEqual(regalosDe({ regalos_formas: [], mesa_regalos: [{ titulo: "X", detalle: "https://x.com" }] }), []);
   assert.deepEqual(regalosDe({ mesa_regalos: [{ titulo: "Banreservas", detalle: "9600000000" }] }), [{ titulo: "Banreservas", detalle: "9600000000" }]);
+});
+
+test("varios enlaces sin nombre se llaman «Lista de regalos» y se numeran; con uno solo, sin número", () => {
+  assert.deepEqual(
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }] }),
+    [{ titulo: "Lista de regalos", detalle: "https://a.com/1" }]
+  );
+  assert.deepEqual(
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }, { titulo: "Para el bebé", detalle: "https://b.com/2" }, { detalle: "https://c.com/3" }] }).map((x) => x.titulo),
+    ["Lista de regalos 1", "Para el bebé", "Lista de regalos 2"]
+  );
 });

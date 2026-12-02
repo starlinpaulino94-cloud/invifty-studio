@@ -39,11 +39,15 @@ function regalosDeRespuestas(r: Record<string, unknown>): { titulo: string; deta
   const quiereLista = !eligio || formas.includes("lista");
   const quiereCuenta = eligio && formas.includes("cuenta");
 
-  const listas = quiereLista
-    ? lista(r, "mesa_regalos")
-        .filter((g) => g.titulo || g.detalle)
-        .map((g) => ({ titulo: g.titulo ?? "", detalle: g.detalle ?? "" }))
-    : [];
+  // Una lista sin nombre se llama «Lista de regalos»; si hay varias sin
+  // nombre, se numeran para distinguirlas.
+  const crudas = quiereLista ? lista(r, "mesa_regalos").filter((g) => g.titulo?.trim() || g.detalle?.trim()) : [];
+  const sinNombre = crudas.filter((g) => !g.titulo?.trim()).length;
+  let n = 0;
+  const listas = crudas.map((g) => ({
+    titulo: g.titulo?.trim() || (sinNombre > 1 ? `Lista de regalos ${++n}` : "Lista de regalos"),
+    detalle: g.detalle?.trim() ?? "",
+  }));
 
   const cuentas = quiereCuenta
     ? lista(r, "cuentas_regalos")

@@ -47,10 +47,10 @@ test("Zelle usa correo o teléfono como «número»", () => {
 });
 
 test("una lista de regalos en la web es un enlace", () => {
-  const r = analizarRegalo({ titulo: "Lista de regalos", detalle: "https://www.amazon.com/wedding/registry" });
+  const r = analizarRegalo({ titulo: "Lista de regalos", detalle: "https://www.ejemplo.com/lista-de-regalos" });
   assert.equal(r.tipo, "enlace");
-  assert.equal(r.url, "https://www.amazon.com/wedding/registry");
-  assert.equal(r.banco?.id, "amazon");
+  assert.equal(r.url, "https://www.ejemplo.com/lista-de-regalos");
+  assert.equal(r.banco, undefined);
 });
 
 test("lo que no se entiende se deja como texto: nada se inventa", () => {
