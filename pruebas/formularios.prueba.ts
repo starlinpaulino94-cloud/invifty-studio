@@ -388,13 +388,13 @@ test("elegir ninguna no deja regalos; las respuestas de antes de la elección se
   assert.deepEqual(regalosDe({ mesa_regalos: [{ titulo: "Banreservas", detalle: "9600000000" }] }), [{ titulo: "Banreservas", detalle: "9600000000" }]);
 });
 
-test("varios enlaces sin nombre se llaman «Lista de regalos» y se numeran; con uno solo, sin número", () => {
+test("un enlace puede ir solo o con su nombre: sin nombre no se inventa ninguno", () => {
   assert.deepEqual(
-    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }] }),
-    [{ titulo: "Lista de regalos", detalle: "https://a.com/1" }]
-  );
-  assert.deepEqual(
-    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }, { titulo: "Para el bebé", detalle: "https://b.com/2" }, { detalle: "https://c.com/3" }] }).map((x) => x.titulo),
-    ["Lista de regalos 1", "Para el bebé", "Lista de regalos 2"]
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }, { titulo: "Para el bebé", detalle: "https://b.com/2" }, { titulo: " ", detalle: " https://c.com/3 " }] }),
+    [
+      { titulo: "", detalle: "https://a.com/1" },
+      { titulo: "Para el bebé", detalle: "https://b.com/2" },
+      { titulo: "", detalle: "https://c.com/3" },
+    ]
   );
 });

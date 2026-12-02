@@ -34,7 +34,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
     ],
     regalos: [
       { titulo: "Cuenta Banreservas", detalle: "9601234567 · Camila Rodríguez" },
-      { titulo: "Lista de regalos", detalle: "https://www.ejemplo.com/lista-de-regalos" },
+      { titulo: "", detalle: "https://www.ejemplo.com/lista-de-regalos" },
     ],
     padrinos: [
       { rol: "Padrinos de anillos", nombre: "Carmen & José Rodríguez" },

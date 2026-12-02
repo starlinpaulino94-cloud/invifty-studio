@@ -1034,7 +1034,7 @@ export default function EditorInvitacion({
           items={datos.regalos}
           onChange={(v) => set("regalos", v as DatosInvitacion["regalos"])}
           campos={[
-            { id: "titulo", placeholder: "Ej. Cuenta Banreservas" },
+            { id: "titulo", placeholder: "Nombre (opcional). Ej. Cuenta Banreservas" },
             { id: "detalle", placeholder: "Número de cuenta o link" },
           ]}
           textoAgregar="Agregar opción de regalo"
