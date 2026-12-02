@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { limitar } from "@/lib/limite";
 import { construirFormulario, contextoDePedido } from "@/config/formularios";
+import { bloquesNuevosPorCortesia } from "@/lib/cortesias-formulario";
 import { LIMITE_FOTOS, PLANES, TIPOS_EVENTO } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
 import { encolarAvisoEquipo } from "@/lib/avisos";
@@ -47,7 +48,22 @@ export async function GET(
   }
 
   const pedido = formulario.pedidos;
-  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
+  const contexto = contextoDePedido(pedido);
+  let bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contexto);
+  let estado: string = formulario.estado;
+
+  // Formulario reabierto por una cortesía: solo se pide lo nuevo. Si ya no
+  // queda nada nuevo (la cortesía se quitó), está completo como antes.
+  let ampliacion = false;
+  if (estado === "en_progreso" && formulario.fecha_completado) {
+    const nuevos = bloquesNuevosPorCortesia(pedido.tipo_evento as TipoEvento, contexto, formulario.fecha_completado);
+    if (nuevos.length) {
+      bloques = nuevos;
+      ampliacion = true;
+    } else {
+      estado = "completado";
+    }
+  }
   const limiteFotos = LIMITE_FOTOS[pedido.plan as Plan];
 
   // Fotos ya subidas (sin la subcarpeta de derivados: el cliente solo
@@ -56,7 +72,8 @@ export async function GET(
   const archivos = await listarArchivos(supabase, pedido.id, 200);
 
   return NextResponse.json({
-    estado: formulario.estado,
+    estado,
+    ampliacion,
     respuestas: formulario.respuestas ?? {},
     bloques,
     limiteFotos: Number.isFinite(limiteFotos) ? limiteFotos : null,
@@ -147,7 +164,9 @@ export async function POST(
     "formulario_completado",
     {
       nombre: pedido.clientes?.nombre ?? "Cliente",
-      detalle: `${TIPOS_EVENTO[pedido.tipo_evento as TipoEvento]} · Plan ${PLANES[pedido.plan as Plan].nombre}`,
+      detalle:
+        (formulario.fecha_completado ? "Respondió lo nuevo de su invitación (cortesía) · " : "") +
+        `${TIPOS_EVENTO[pedido.tipo_evento as TipoEvento]} · Plan ${PLANES[pedido.plan as Plan].nombre}`,
       rutaPanel: `/panel/pedidos/${pedido.id}`,
       urlBase: urlBase(),
     },

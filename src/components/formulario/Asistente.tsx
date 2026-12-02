@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-r
 
 interface DatosFormulario {
   estado: string;
+  /** Formulario ya completado que se reabrió: solo trae las preguntas nuevas. */
+  ampliacion?: boolean;
   respuestas: Record<string, unknown>;
   bloques: Bloque[];
   limiteFotos: number | null;
@@ -231,10 +233,16 @@ export default function Asistente({ token }: { token: string }) {
             Gracias, {datos.nombreCliente.split(" ")[0]} ✨
           </h1>
           <p className="text-white/60 text-sm leading-relaxed mb-8">
-            Recibimos toda la información de tu evento. Nuestro equipo comienza ahora el
-            diseño de tu invitación: la recibirás por WhatsApp en un máximo de{" "}
-            <strong className="text-white">48 horas laborales</strong>. Si olvidaste algún
-            detalle, escríbenos por WhatsApp y lo agregamos sin problema.
+            {datos.ampliacion ? (
+              <>Recibimos lo que faltaba. Lo sumamos a tu invitación y te avisamos por WhatsApp cuando esté listo.</>
+            ) : (
+              <>
+                Recibimos toda la información de tu evento. Nuestro equipo comienza ahora el
+                diseño de tu invitación: la recibirás por WhatsApp en un máximo de{" "}
+                <strong className="text-white">48 horas laborales</strong>. Si olvidaste algún
+                detalle, escríbenos por WhatsApp y lo agregamos sin problema.
+              </>
+            )}
           </p>
           <p className="text-[11px] uppercase tracking-[0.3em] text-white/30">
             Invifty · Invitaciones digitales premium
@@ -257,8 +265,9 @@ export default function Asistente({ token }: { token: string }) {
             ¡Hola, {datos.nombreCliente.split(" ")[0]}!
           </h1>
           <p className="text-white/60 text-base leading-relaxed mb-3">
-            Vamos a crear la invitación de tu evento. Te haremos algunas preguntas — la
-            mayoría se responden con un toque.
+            {datos.ampliacion
+              ? "Agregamos algo nuevo a tu invitación. Solo te faltan unas preguntas; lo que ya contestaste se queda igual."
+              : "Vamos a crear la invitación de tu evento. Te haremos algunas preguntas — la mayoría se responden con un toque."}
           </p>
           <p className="text-white/40 text-sm mb-10">
             Tu progreso se guarda automáticamente: puedes salir y volver con este mismo
@@ -270,7 +279,10 @@ export default function Asistente({ token }: { token: string }) {
           >
             {respondidas > 0 ? "Continuar donde quedé" : "Comenzar"}
           </button>
-          <p className="text-white/30 text-xs mt-5">{pasos.length} preguntas · 5-10 minutos</p>
+          <p className="text-white/30 text-xs mt-5">
+            {pasos.length} {pasos.length === 1 ? "pregunta" : "preguntas"}
+            {datos.ampliacion ? "" : " · 5-10 minutos"}
+          </p>
         </div>
       </Pantalla>
     );
