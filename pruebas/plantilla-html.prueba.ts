@@ -1,0 +1,382 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { tokenizar, decodificarEntidades } from "@/lib/html-tokens";
+import {
+  analizar, aplicarCampos, leerColor, valorDeCampo, sanearPlantillaHtml, idsDeMediosDePlantilla, VINCULOS,
+  type PlantillaHtml, type Campo,
+} from "@/lib/plantilla-html";
+import { aplicarMarcadores } from "@/lib/codigo";
+import type { DatosInvitacion } from "@/lib/tipos";
+
+/**
+ * PLANTILLAS EDITABLES A PARTIR DE UN HTML
+ * =========================================
+ * Lo importante: que convertir NO rompa el diseño. El HTML tiene que salir
+ * igual salvo los valores detectados, y lo que no sea un valor (selectores,
+ * scripts, variables, entidades raras) no se debe tocar jamás.
+ */
+
+const MUESTRA = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="theme-color" content="#0b0b0f">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display&display=swap" rel="stylesheet">
+<title>Mis XV de Mia</title>
+<style>
+:root{--oro:#D4AF37;--fondo:rgb(11,11,15)}
+body{background:var(--fondo);color:#f5f5f0;font-family:'Playfair Display',Georgia,serif}
+.hero{background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)),url({{PORTADA}})}
+.btn{background:var(--oro);border:1px solid #d4af37;color:#000}
+a:hover{color:#fade}
+#fade{color:red}
+@media (min-width:600px){ .x{ color:#ABC } }
+@font-face{font-family:X;src:url(https://fonts.gstatic.com/a.woff2)}
+</style></head><body>
+<!-- <h1>no soy contenido #ff0000</h1> -->
+<section id="portada" class="hero">
+  <h1>Mia &amp; Co</h1>
+  <p>Mis XV años</p>
+  <img src="https://cdn.ejemplo.com/foto.jpg" alt="Foto de Mia">
+</section>
+<section>
+  <h2>Cuándo y dónde</h2>
+  <p>domingo, 20 de diciembre de 2026</p>
+  <a class="btn" href="https://maps.google.com/?q=club" style="color:#ff00aa">Cómo llegar</a>
+</section>
+<footer>Con cariño &hellip; <span>&nbsp;</span></footer>
+<script>var a = "<b>no</b> #123456"; var t = '<h1>nope</h1>';</script>
+</body></html>`;
+
+const datos = {
+  titulo: "Mia & Co",
+  subtitulo: "Mis XV años",
+  fechaEvento: "2026-12-20",
+  horaEvento: "19:30",
+  lugares: [{ nombre: "Club Naco", detalle: "Av. Tiradentes 1" }],
+} as unknown as DatosInvitacion;
+
+const sinEspacios = (s: string) => s.replace(/\s+/g, "");
+
+/* ---------- Tokenizador ---------- */
+
+test("el tokenizador respeta posiciones y se salta comentarios, scripts y estilos", () => {
+  const tokens = tokenizar(MUESTRA);
+  for (const t of tokens) {
+    if (t.tipo === "texto" || t.tipo === "estilo") assert.equal(MUESTRA.slice(t.ini, t.fin), t.texto);
+  }
+  const textos = tokens.filter((t) => t.tipo === "texto").map((t) => (t.tipo === "texto" ? t.texto.trim() : ""));
+  assert.ok(textos.includes("Mia &amp; Co"));
+  assert.ok(!textos.some((t) => t.includes("no soy contenido")), "un comentario no es contenido");
+  assert.ok(!textos.some((t) => t.includes("nope")), "un script no es contenido");
+  assert.equal(tokens.filter((t) => t.tipo === "estilo").length, 1);
+});
+
+test("los atributos se leen con su posición, con y sin comillas", () => {
+  const html = `<a href="https://x.com/a?b=1&c=2" class=boton data-x='y'>t</a>`;
+  const abre = tokenizar(html).find((t) => t.tipo === "abre");
+  assert.ok(abre && abre.tipo === "abre");
+  const href = abre.atributos.find((a) => a.nombre === "href")!;
+  assert.equal(html.slice(href.ini, href.fin), "https://x.com/a?b=1&c=2");
+  assert.equal(abre.atributos.find((a) => a.nombre === "class")!.valor, "boton");
+  assert.equal(abre.atributos.find((a) => a.nombre === "data-x")!.valor, "y");
+});
+
+test("un '>' dentro de un atributo con comillas no cierra la etiqueta", () => {
+  const html = `<div title="a > b">Hola</div>`;
+  const textos = tokenizar(html).filter((t) => t.tipo === "texto");
+  assert.equal(textos.length, 1);
+  assert.equal(textos[0].tipo === "texto" && textos[0].texto, "Hola");
+});
+
+test("entidades: se decodifican las conocidas y se rechaza la desconocida", () => {
+  assert.equal(decodificarEntidades("Mia &amp; Co &hellip; &#233; &#x41;"), "Mia & Co … é A");
+  assert.equal(decodificarEntidades("Tom & Jerry"), "Tom & Jerry");
+  assert.equal(decodificarEntidades("&inventada;"), null);
+});
+
+/* ---------- Colores ---------- */
+
+test("leerColor entiende hex, rgb y hsl, y rechaza lo que no es literal", () => {
+  assert.deepEqual(leerColor("#D4AF37"), { hex: "#d4af37", alfa: 1 });
+  assert.deepEqual(leerColor("#fa0"), { hex: "#ffaa00", alfa: 1 });
+  assert.equal(leerColor("rgb(11, 11, 15)")?.hex, "#0b0b0f");
+  assert.equal(leerColor("rgba(0,0,0,.5)")?.alfa, 0.5);
+  assert.equal(leerColor("rgb(212 175 55 / 50%)")?.alfa, 0.5);
+  assert.equal(leerColor("hsl(0, 100%, 50%)")?.hex, "#ff0000");
+  assert.equal(leerColor("var(--x)"), null);
+  assert.equal(leerColor("rgba(var(--c), .5)"), null);
+  assert.equal(leerColor("red"), null);
+});
+
+test("los colores se agrupan por valor y se sustituyen en todas partes", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const dorado = campos.find((c) => c.tipo === "color" && c.defecto === "#d4af37")!;
+  assert.ok(dorado, "#D4AF37 y #d4af37 son el mismo color");
+  assert.equal(dorado.usos, 2);
+  assert.ok(!/#d4af37/i.test(html), "ya no queda el dorado escrito");
+  // theme-color, rgb() de una variable, color inline y de @media
+  for (const hex of ["#0b0b0f", "#f5f5f0", "#ff00aa", "#aabbcc"]) {
+    assert.ok(campos.some((c) => c.defecto === hex), hex);
+  }
+});
+
+test("el color con transparencia conserva su alfa al cambiarlo", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const negro = campos.find((c) => c.defecto === "#000000")!;
+  assert.match(html, new RegExp(`\\{\\{${negro.id}_A50\\}\\}`));
+  const salida = aplicarCampos(html, { campos, valores: { [negro.id]: "#112233" } });
+  assert.match(salida, /rgba\(17,34,51,0\.5\)/);
+});
+
+test("un selector que parece color, una url() y var() no se tocan", () => {
+  const { html } = analizar(MUESTRA);
+  // «#fade» como VALOR es un color (hex de 4 cifras) y se detecta…
+  assert.match(html, /a:hover\{color:\{\{C_\d+_A\d+\}\}\}/);
+  // …pero como SELECTOR (un id) no se toca jamás.
+  assert.match(html, /#fade\{color:red\}/);
+  assert.match(html, /background:var\(--fondo\)/);
+  assert.match(html, /url\(https:\/\/fonts\.gstatic\.com\/a\.woff2\)/, "una tipografía no es imagen");
+  assert.match(html, /#123456/, "lo que hay dentro de un script no se toca");
+});
+
+test("los marcadores de siempre dentro de CSS no rompen la detección", () => {
+  const { html, campos } = analizar(MUESTRA);
+  // el degradado está en la misma declaración que url({{PORTADA}})
+  assert.ok(campos.some((c) => c.tipo === "color" && c.defecto === "#000000"));
+  assert.match(html, /url\(\{\{I_\d+\}\}\)/, "{{PORTADA}} es una imagen cambiable");
+  const imagen = campos.find((c) => c.tipo === "imagen" && c.defecto === "{{PORTADA}}");
+  assert.ok(imagen);
+});
+
+/* ---------- Textos ---------- */
+
+test("los textos del cuerpo son campos y lo demás no", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const textos = campos.filter((c) => c.tipo === "texto").map((c) => c.defecto);
+  assert.ok(textos.includes("Mia & Co"), "la entidad se decodifica en el valor por defecto");
+  assert.ok(textos.includes("Cuándo y dónde"));
+  assert.ok(textos.includes("Cómo llegar"));
+  assert.ok(!textos.includes("Mis XV de Mia"), "el <title> no se ve en la invitación");
+  assert.ok(!textos.some((t) => t.includes("nope")));
+  assert.ok(html.includes("<span>&nbsp;</span>"), "un texto que solo es &nbsp; se queda");
+});
+
+test("un texto con una entidad desconocida se deja como está", () => {
+  const { html, campos } = analizar(`<p>Hola &inventada; mundo</p><p>Adiós</p>`);
+  assert.match(html, /<p>Hola &inventada; mundo<\/p>/);
+  assert.deepEqual(campos.filter((c) => c.tipo === "texto").map((c) => c.defecto), ["Adiós"]);
+});
+
+test("el texto se atá a los datos del pedido cuando coincide exactamente", () => {
+  const { campos } = analizar(MUESTRA, { datos });
+  const nombres = campos.find((c) => c.defecto === "Mia & Co")!;
+  assert.equal(nombres.vinculo, "titulo");
+  assert.equal(campos.find((c) => c.defecto === "Mis XV años")!.vinculo, "subtitulo");
+  assert.equal(campos.find((c) => c.defecto === "domingo, 20 de diciembre de 2026")!.vinculo, "fecha");
+  assert.equal(campos.find((c) => c.defecto === "Cuándo y dónde")!.vinculo, undefined);
+  assert.equal(campos.find((c) => c.defecto === "Cómo llegar")!.vinculo, undefined);
+});
+
+test("un texto atado sigue a los datos; uno suelto, a su valor", () => {
+  const { html, campos } = analizar(MUESTRA, { datos });
+  const plantilla: PlantillaHtml = { campos, valores: { [campos.find((c) => c.defecto === "Cuándo y dónde")!.id]: "Fecha y lugar" } };
+  const otros = { ...datos, titulo: "Ana & Luis", fechaEvento: "2027-02-14" } as DatosInvitacion;
+  const salida = aplicarCampos(html, plantilla, otros);
+  assert.match(salida, /<h1>Ana &amp; Luis<\/h1>/);
+  assert.match(salida, /domingo, 14 de febrero de 2027/);
+  assert.match(salida, /<h2>Fecha y lugar<\/h2>/);
+});
+
+test("el valor de un texto se escapa: no se puede colar HTML", () => {
+  const { html, campos } = analizar(`<h1>Hola</h1>`);
+  const salida = aplicarCampos(html, { campos, valores: { T_1: `<img src=x onerror=alert(1)> & "ok"\nlínea` } });
+  assert.equal(salida, `<h1>&lt;img src=x onerror=alert(1)&gt; &amp; "ok"<br>línea</h1>`);
+});
+
+test("los vínculos cubren los datos que se piden en una invitación", () => {
+  const ids = VINCULOS.map((v) => v.id);
+  for (const necesario of ["titulo", "fecha", "hora", "lugar1_nombre", "lugar1_detalle", "dresscode", "hashtag"]) {
+    assert.ok(ids.includes(necesario), necesario);
+  }
+  const campo: Campo = { id: "T_1", tipo: "texto", etiqueta: "x", grupo: "x", defecto: "viejo", vinculo: "hora" };
+  assert.equal(valorDeCampo(campo, {}, datos), "7:30 p. m.");
+});
+
+/* ---------- Imágenes, enlaces, tipografías, secciones ---------- */
+
+test("las imágenes y los enlaces son campos; un valor peligroso vuelve al original", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const imagen = campos.find((c) => c.tipo === "imagen" && c.defecto === "https://cdn.ejemplo.com/foto.jpg")!;
+  assert.match(imagen.etiqueta, /Foto de Mia/);
+  const enlace = campos.find((c) => c.tipo === "enlace")!;
+  assert.match(enlace.etiqueta, /Cómo llegar/);
+
+  const malo = aplicarCampos(html, {
+    campos,
+    valores: { [imagen.id]: "javascript:alert(1)", [enlace.id]: "javascript:alert(1)" },
+  });
+  assert.ok(!malo.includes("javascript:"));
+  assert.ok(malo.includes("https://cdn.ejemplo.com/foto.jpg"));
+
+  const bueno = aplicarCampos(html, {
+    campos,
+    valores: { [imagen.id]: "{{FOTO_2}}", [enlace.id]: "https://wa.me/18095551234?text=a&b=c" },
+  });
+  assert.ok(bueno.includes('src="{{FOTO_2}}"'), "un marcador de foto se deja para el siguiente paso");
+  assert.ok(bueno.includes("https://wa.me/18095551234?text=a&amp;b=c"));
+});
+
+test("las tipografías: se detectan, se cambian y se carga la nueva", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const fuente = campos.find((c) => c.tipo === "fuente")!;
+  assert.equal(fuente.defecto, "Playfair Display");
+  assert.match(html, /font-family:\{\{F_1\}\},Georgia,serif/, "el resto de la pila se conserva");
+
+  assert.match(aplicarCampos(html, { campos, valores: {} }), /font-family:'Playfair Display',Georgia/);
+
+  const cambiada = aplicarCampos(html, { campos, valores: { [fuente.id]: "Cinzel" } });
+  assert.match(cambiada, /font-family:'Cinzel',Georgia,serif/);
+  assert.match(cambiada, /<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?family=Cinzel[^"]*display=swap">/);
+
+  const invalida = aplicarCampos(html, { campos, valores: { [fuente.id]: "x'};alert(1);//" } });
+  assert.match(invalida, /font-family:'Playfair Display'/);
+  assert.ok(!invalida.includes("alert"));
+});
+
+test("las secciones se pueden ocultar y la regla que lo asegura se añade sola", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const secciones = campos.filter((c) => c.tipo === "seccion");
+  assert.equal(secciones.length, 2);
+
+  const visible = aplicarCampos(html, { campos, valores: {} });
+  assert.ok(!visible.includes("hidden"));
+
+  const oculta = aplicarCampos(html, { campos, valores: { [secciones[1].id]: "0" } });
+  assert.match(oculta, /<section hidden>/);
+  assert.ok(oculta.includes("[hidden]{display:none!important}"));
+});
+
+test("con una sola sección no se ofrece ocultarla", () => {
+  const { campos } = analizar(`<section><p>Hola</p></section>`);
+  assert.equal(campos.filter((c) => c.tipo === "seccion").length, 0);
+});
+
+/* ---------- Reversibilidad y convivencia con lo existente ---------- */
+
+test("sin cambios, el resultado es el mismo diseño: nada se pierde", () => {
+  const { html, campos } = analizar(MUESTRA);
+  const restaurado = aplicarCampos(html, { campos, valores: {} });
+  assert.ok(!/\{\{[CTILFS]_\d+/.test(restaurado), "no queda ningún marcador de campo");
+
+  // Mismos textos visibles y mismo orden
+  const visible = (s: string) =>
+    tokenizar(s).flatMap((t) => (t.tipo === "texto" ? [t.texto.replace(/\s+/g, " ").trim()] : [])).filter(Boolean);
+  const normal = (xs: string[]) => xs.map((x) => decodificarEntidades(x) ?? x);
+  assert.deepEqual(normal(visible(restaurado)), normal(visible(MUESTRA)));
+
+  // Misma estructura de etiquetas
+  const etiquetas = (s: string) => tokenizar(s).flatMap((t) => (t.tipo === "abre" ? [t.nombre] : []));
+  assert.deepEqual(etiquetas(restaurado), etiquetas(MUESTRA));
+  // Mismos colores, salvo la forma de escribirlos
+  assert.ok(sinEspacios(restaurado).includes("--fondo:#0b0b0f"));
+});
+
+test("convertir dos veces no cambia nada: ya no queda nada por detectar", () => {
+  const una = analizar(MUESTRA);
+  const dos = analizar(una.html);
+  assert.equal(dos.html, una.html);
+  assert.equal(dos.campos.length, 0);
+});
+
+test("los marcadores de siempre ({{FOTO_1}}, {{TITULO}}) conviven con los campos", () => {
+  const html = `<h1>{{TITULO}}</h1><img src="{{FOTO_1}}"><p>Texto</p>`;
+  const { html: conCampos, campos } = analizar(html);
+  assert.ok(conCampos.includes("{{TITULO}}"), "un marcador de texto de siempre no es un campo");
+  // La foto es una imagen cambiable: su valor por defecto es el marcador.
+  assert.equal(campos.find((c) => c.tipo === "imagen")?.defecto, "{{FOTO_1}}");
+  const final = aplicarMarcadores(aplicarCampos(conCampos, { campos, valores: { T_1: "Hola" } }), {
+    fotos: [{ nombre: "a", url: "https://x/1.jpg" } as never],
+    titulo: "Mia",
+  });
+  assert.equal(final, `<h1>Mia</h1><img src="https://x/1.jpg"><p>Hola</p>`);
+});
+
+test("un marcador de campo que no existe se deja tal cual", () => {
+  assert.equal(aplicarCampos("<p>{{T_9}}</p>", { campos: [{ id: "T_1", tipo: "texto", etiqueta: "", grupo: "", defecto: "x" }], valores: {} }), "<p>{{T_9}}</p>");
+});
+
+test("sin plantilla, el HTML pasa intacto", () => {
+  assert.equal(aplicarCampos("<p>{{T_1}}</p>", undefined), "<p>{{T_1}}</p>");
+  assert.equal(aplicarCampos("<p>{{T_1}}</p>", { campos: [], valores: {} }), "<p>{{T_1}}</p>");
+});
+
+test("un HTML enorme con muchos colores se recorta sin romperse", () => {
+  const css = Array.from({ length: 40 }, (_, i) => `.c${i}{color:#${(0x100000 + i * 997).toString(16).padStart(6, "0")}}`).join("");
+  const { campos, resumen } = analizar(`<style>${css}</style><p>x</p>`);
+  assert.equal(campos.filter((c) => c.tipo === "color").length, 16);
+  assert.equal(resumen.recortado, true);
+});
+
+test("rinde en tiempo razonable con un HTML de 2 MB", () => {
+  const bloque = `<section><h2>Título</h2><p>Un párrafo de ejemplo con texto.</p><div style="color:#aabbcc">x</div></section>\n`;
+  const html = bloque.repeat(Math.ceil((2 * 1024 * 1024) / bloque.length));
+  const t0 = Date.now();
+  const r = analizar(html);
+  assert.ok(Date.now() - t0 < 5000, `tardó ${Date.now() - t0} ms`);
+  assert.ok(r.campos.length > 0);
+});
+
+/* ---------- Lo que llega del navegador ---------- */
+
+test("el saneador deja pasar una plantilla válida tal cual", () => {
+  const { campos } = analizar(MUESTRA, { datos });
+  const limpia = sanearPlantillaHtml({ campos, valores: { [campos[0].id]: "#123456" } });
+  assert.deepEqual(limpia?.campos, campos);
+  assert.deepEqual(limpia?.valores, { [campos[0].id]: "#123456" });
+});
+
+test("el saneador descarta lo que no tiene forma de plantilla", () => {
+  assert.equal(sanearPlantillaHtml(null), undefined);
+  assert.equal(sanearPlantillaHtml("hola"), undefined);
+  assert.equal(sanearPlantillaHtml({ campos: "no" }), undefined);
+  assert.equal(sanearPlantillaHtml({ campos: [] }), undefined);
+});
+
+test("el saneador quita campos mal formados, repetidos o con tipo mentiroso", () => {
+  const limpia = sanearPlantillaHtml({
+    campos: [
+      { id: "T_1", tipo: "texto", etiqueta: "ok", grupo: "g", defecto: "x", vinculo: "titulo" },
+      { id: "T_1", tipo: "texto", etiqueta: "repetido", grupo: "g", defecto: "y" },
+      { id: "C_2", tipo: "texto", etiqueta: "dice ser texto pero es C", grupo: "g", defecto: "z" },
+      { id: "<script>", tipo: "texto", etiqueta: "", grupo: "", defecto: "" },
+      { id: "X_1", tipo: "raro", etiqueta: "", grupo: "", defecto: "" },
+      { id: "T_3", tipo: "texto", etiqueta: "vínculo inventado", grupo: "g", defecto: "w", vinculo: "../../etc" },
+      null, 5,
+    ],
+    valores: { T_1: "hola", T_99: "no existe", T_3: 7 },
+  });
+  assert.deepEqual(limpia?.campos.map((c) => c.id), ["T_1", "T_3"]);
+  assert.equal(limpia?.campos[0].vinculo, "titulo");
+  assert.equal(limpia?.campos[1].vinculo, undefined);
+  assert.deepEqual(limpia?.valores, { T_1: "hola" });
+});
+
+test("el saneador acota el tamaño de lo que guarda", () => {
+  const muchos = Array.from({ length: 2000 }, (_, i) => ({ id: `T_${i + 1}`, tipo: "texto", etiqueta: "e", grupo: "g", defecto: "d" }));
+  assert.equal(sanearPlantillaHtml({ campos: muchos })?.campos.length, 800);
+  const largo = sanearPlantillaHtml({ campos: [{ id: "T_1", tipo: "texto", etiqueta: "e".repeat(999), grupo: "g", defecto: "d".repeat(50_000) }], valores: { T_1: "v".repeat(50_000) } });
+  assert.equal(largo?.campos[0].etiqueta.length, 120);
+  assert.equal(largo?.campos[0].defecto.length, 10_000);
+  assert.equal(largo?.valores.T_1.length, 10_000);
+});
+
+test("una plantilla sabe qué archivos alojados necesita: los del HTML, los originales y los elegidos", () => {
+  const A = "A".repeat(16);
+  const B = "B".repeat(16);
+  const C = "C".repeat(16);
+  const ids = idsDeMediosDePlantilla(`<img src="{{MEDIO_${A}}}"><img src="{{I_1}}">`, {
+    campos: [{ id: "I_1", tipo: "imagen", etiqueta: "x", grupo: "x", defecto: `{{MEDIO_${B}}}` }],
+    valores: { I_1: `{{MEDIO_${C}}}` },
+  });
+  assert.deepEqual([...ids].sort(), [A, B, C]);
+});

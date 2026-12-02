@@ -332,6 +332,27 @@ el dato real al mostrarla:
 | `{{TITULO}}` | Título de la invitación |
 | `{{FECHA}}` | Fecha del evento, en palabras |
 
+**Plantillas editables.** Un código pegado se puede convertir en una plantilla
+editable (tarjeta «Plantilla editable» del editor) para cambiarlo sin abrir el
+HTML. Al analizarlo se detecta qué es personalizable y se deja un marcador en su
+sitio; el diseño original no se reescribe:
+
+| Se detecta | Qué se puede cambiar |
+|---|---|
+| Colores (hex, rgb, hsl, variables CSS) | Cada color, en todos los sitios donde aparece; conserva su transparencia |
+| Tipografías | Por otra de las que el sistema ya sabe cargar |
+| Textos | El texto; si coincide con un dato del pedido (nombres, fecha, lugar…) queda **atado** a él y se actualiza solo |
+| Imágenes y enlaces | Otra foto del pedido, una imagen subida o una dirección; el enlace de «Cómo llegar», WhatsApp… |
+| Secciones | Mostrarlas u ocultarlas |
+
+El código guardado lleva marcadores (`{{C_1}}`, `{{T_3}}`…) y los valores viven en
+los datos de la invitación; «Volver a código fijo» lo deshace fijando los valores
+actuales. Lo que **no** hace: reorganizar la composición (eso sigue siendo editar
+el HTML). Una plantilla convertida se puede **guardar en la biblioteca** y usar
+para otros pedidos (requiere la migración `20261202090000_plantillas-html`); los
+archivos alojados se copian a `plantillas/<id>/`, así que no dependen del pedido
+de origen. Lógica en `src/lib/plantilla-html.ts`.
+
 **Seguridad: por qué va aislado.** Ese HTML lo escribe una herramienta externa y
 puede traer JavaScript. Servido tal cual compartiría origen con `/panel`, así que
 un script podría leer la sesión del equipo. Por eso se muestra dentro de un

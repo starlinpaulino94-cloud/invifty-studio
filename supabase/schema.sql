@@ -1008,6 +1008,35 @@ create policy "equipo acceso total aportes" on public.aportes
   for all to authenticated
   using (public.es_del_equipo()) with check (public.es_del_equipo());
 
+-- ---------- BIBLIOTECA DE PLANTILLAS HTML ----------
+-- Invitaciones de código propio convertidas en plantilla editable
+-- (src/lib/plantilla-html.ts), guardadas para usarlas en otros pedidos.
+-- Sus archivos alojados viven en fotos-pedidos/plantillas/<id>/.
+
+create table public.plantillas_html (
+  id               uuid primary key default gen_random_uuid(),
+  nombre           text not null
+                   check (char_length(btrim(nombre)) between 2 and 80),
+  descripcion      text
+                   check (descripcion is null or char_length(descripcion) <= 300),
+  codigo_html      text not null,
+  campos           jsonb not null,
+  valores          jsonb not null default '{}'::jsonb,
+  creada_por       uuid,
+  creada_por_email text,
+  creado_en        timestamptz not null default now(),
+  actualizado_en   timestamptz not null default now()
+);
+
+create index plantillas_html_creado_idx
+  on public.plantillas_html (creado_en desc);
+
+alter table public.plantillas_html enable row level security;
+
+create policy "equipo acceso total plantillas_html" on public.plantillas_html
+  for all to authenticated
+  using (public.es_del_equipo()) with check (public.es_del_equipo());
+
 -- ---------- GALERÍA COLABORATIVA DEL EVENTO ----------
 -- Los invitados suben sus fotos por /galeria/<slug> (validado en el
 -- servidor con la clave secreta, como el RSVP); el anfitrión modera.

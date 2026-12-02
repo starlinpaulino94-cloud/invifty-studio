@@ -224,6 +224,13 @@ export interface DatosInvitacion {
    * que no haya pasado por ahí puede escribirse en este campo.
    */
   arte?: import("./ia/arte").ArteInvitacion;
+  /**
+   * Invitación de código propio convertida en plantilla editable: los
+   * campos que se detectaron en el HTML (colores, textos, imágenes…) y lo
+   * que se cambió. El HTML guardado lleva los marcadores {{C_1}}, {{T_2}}…
+   * Ver lib/plantilla-html.ts. Si se omite, el código se muestra tal cual.
+   */
+  plantillaHtml?: import("./plantilla-html").PlantillaHtml;
   /** Efectos de la experiencia */
   efectos?: {
     sobre: boolean;         // apertura tipo sobre lacrado

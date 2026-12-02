@@ -68,6 +68,10 @@ insert into public.invitaciones (id, pedido_id, slug, plantilla, datos) values
   ('a5000000-0000-4000-8000-000000000005', 'a3000000-0000-4000-8000-000000000003', 'prueba-aislamiento-a', 'clasica', '{}'),
   ('b5000000-0000-4000-8000-000000000005', 'b3000000-0000-4000-8000-000000000003', 'prueba-aislamiento-b', 'clasica', '{}');
 
+-- Una plantilla interna del equipo: ningún cliente ni anónimo debe verla.
+insert into public.plantillas_html (id, nombre, codigo_html, campos) values
+  ('a6000000-0000-4000-8000-000000000006', 'Plantilla interna (prueba aislamiento)', '<p>{{T_1}}</p>', '[]');
+
 -- =====================================================================
 -- AHORA, A SUPLANTAR. `set role authenticated` + los claims del JWT es
 -- exactamente lo que ve el RLS cuando ese usuario entra por la API.
@@ -117,7 +121,9 @@ insert into resultados values
   (10, 'El colaborador SIN permiso NO ve pagos (ni por la API)',
    case when (select count(*) from public.pagos) = 0 then '✅ OK' else '❌ FUGA' end),
   (11, 'El colaborador solo ve su propia fila de miembro',
-   case when (select count(*) from public.miembros_cuenta) = 1 then '✅ OK' else '❌ FUGA' end);
+   case when (select count(*) from public.miembros_cuenta) = 1 then '✅ OK' else '❌ FUGA' end),
+  (16, 'El colaborador de un cliente NO ve las plantillas internas del equipo',
+   case when (select count(*) from public.plantillas_html) = 0 then '✅ OK' else '❌ FUGA' end);
 
 -- ---------- Como PROPIETARIO de B ----------
 select set_config('request.jwt.claims',
@@ -126,7 +132,9 @@ select set_config('request.jwt.claims',
 insert into resultados values
   (12, 'B no ve nada de A (pedidos)',
    case when (select count(*) from public.pedidos where cliente_id = 'a1000000-0000-4000-8000-000000000001') = 0
-        then '✅ OK' else '❌ FUGA' end);
+        then '✅ OK' else '❌ FUGA' end),
+  (17, 'Un propietario de cuenta cliente NO ve las plantillas internas del equipo',
+   case when (select count(*) from public.plantillas_html) = 0 then '✅ OK' else '❌ FUGA' end);
 
 -- ---------- Como ANÓNIMO (la clave pública del navegador) ----------
 reset role;
@@ -137,7 +145,9 @@ insert into resultados values
   (13, 'Un anónimo no ve pedidos ni cuentas',
    case when (select count(*) from public.pedidos) = 0
          and (select count(*) from public.cuentas_cliente) = 0
-        then '✅ OK' else '❌ FUGA' end);
+        then '✅ OK' else '❌ FUGA' end),
+  (18, 'Un anónimo no ve las plantillas internas del equipo',
+   case when (select count(*) from public.plantillas_html) = 0 then '✅ OK' else '❌ FUGA' end);
 
 reset role;
 
@@ -160,6 +170,7 @@ reset role;
 -- ---------- LIMPIEZA TOTAL: no queda ni rastro ----------
 -- clientes arrastra en cascada pedidos, pagos, invitaciones y cuentas;
 -- auth.users arrastra los miembros.
+delete from public.plantillas_html where id = 'a6000000-0000-4000-8000-000000000006';
 delete from public.clientes where id in
   ('a1000000-0000-4000-8000-000000000001', 'b1000000-0000-4000-8000-000000000001');
 delete from auth.users where email like '%@aislamiento.invifty.test';

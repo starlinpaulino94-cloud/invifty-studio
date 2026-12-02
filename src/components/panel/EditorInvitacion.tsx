@@ -7,6 +7,9 @@ import GestorFotos from "./GestorFotos";
 import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import ConceptosIA from "./ConceptosIA";
 import ArteIA from "./ArteIA";
+import PersonalizarPlantilla from "./PersonalizarPlantilla";
+import BibliotecaPlantillas, { type PlantillaAplicada } from "./BibliotecaPlantillas";
+import { esPlantillaHtml } from "@/lib/plantilla-html";
 import PreguntasRsvp from "./PreguntasRsvp";
 import { PALETAS, TIPOGRAFIAS, DENSIDADES, DENSIDAD_POR_DEFECTO } from "@/config/diseno";
 import { PLANTILLAS } from "@/config/plantillas";
@@ -167,6 +170,38 @@ export default function EditorInvitacion({
           ` («${detalle}»). Tu código sigue aquí en el editor: cópialo por si acaso y reintenta.`,
       };
     }
+  };
+
+  /**
+   * Aloja aparte lo que traiga un HTML con archivos embebidos y registra las
+   * direcciones nuevas para la vista previa. Lo usa el panel «Personalizar»
+   * al convertir el código y al subir una imagen para un campo.
+   */
+  const alojarParaCampo = async (
+    html: string
+  ): Promise<{ ok: true; html: string } | { ok: false; error: string }> => {
+    try {
+      const r = await alojarMediosDelCodigo(invitacionId, html, (texto) =>
+        setMensaje({ tipo: "ok", texto })
+      );
+      setMensaje(null);
+      if (!r.ok) return r;
+      setArchivosCodigo((previos) => ({ ...previos, ...r.archivos }));
+      return { ok: true, html: r.html };
+    } catch (e) {
+      setMensaje(null);
+      return {
+        ok: false,
+        error: `No se pudo subir el archivo: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}.`,
+      };
+    }
+  };
+
+  /** Una plantilla guardada, aplicada al editor: se revisa y se guarda como siempre. */
+  const aplicarPlantillaGuardada = (p: PlantillaAplicada) => {
+    setCodigoHtml(p.codigoHtml);
+    setDatos((d) => ({ ...d, plantillaHtml: p.plantillaHtml }));
+    setArchivosCodigo((previos) => ({ ...previos, ...p.archivos }));
   };
 
   const guardar = () =>
@@ -448,6 +483,17 @@ export default function EditorInvitacion({
         </Tarjeta>
       )}
 
+      {/* Partir de una plantilla ya hecha, o guardar esta para otros pedidos. */}
+      {esCodigo && (
+        <BibliotecaPlantillas
+          invitacionId={invitacionId}
+          convertida={esPlantillaHtml(datos.plantillaHtml)}
+          hayCodigo={codigoHtml.trim().length > 0}
+          guardarAntes={guardarSeguro}
+          alAplicar={aplicarPlantillaGuardada}
+        />
+      )}
+
       {esCodigo && (
         <Tarjeta
           titulo="Código de la invitación"
@@ -540,6 +586,21 @@ export default function EditorInvitacion({
             </p>
           </div>
         </Tarjeta>
+      )}
+
+      {/* Convierte el HTML pegado en una plantilla editable: colores,
+          tipografías, textos, imágenes y enlaces desde un formulario. */}
+      {esCodigo && (
+        <PersonalizarPlantilla
+          datos={datos}
+          setDatos={setDatos}
+          codigoHtml={codigoHtml}
+          setCodigoHtml={setCodigoHtml}
+          fotos={fotos}
+          video={video}
+          archivos={archivosCodigo}
+          alojarMedios={alojarParaCampo}
+        />
       )}
 
       {!esCodigo && (<>

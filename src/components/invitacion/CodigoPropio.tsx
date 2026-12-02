@@ -5,6 +5,7 @@ import {
   ATRIBUTOS_SANDBOX, CANAL, aplicarMarcadores, esMensajeRsvp, inyectarPuente,
 } from "@/lib/codigo";
 import { fechaLarga } from "@/lib/fechas";
+import { aplicarCampos } from "@/lib/plantilla-html";
 import { useInvitacion } from "./base/Contexto";
 import type { DatosInvitacion, FotoInvitacion } from "@/lib/tipos";
 
@@ -41,8 +42,10 @@ export default function CodigoPropio({
   const { slug, esBorrador } = useInvitacion();
   const marco = useRef<HTMLIFrameElement>(null);
 
+  // Primero los campos de la plantilla editable (colores, textos, imágenes…)
+  // y después los marcadores de siempre: un campo puede valer {{FOTO_2}}.
   const contenido = inyectarPuente(
-    aplicarMarcadores(html ?? "", {
+    aplicarMarcadores(aplicarCampos(html ?? "", datos.plantillaHtml, datos), {
       fotos,
       archivos,
       titulo: datos.titulo,

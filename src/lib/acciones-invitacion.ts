@@ -1,5 +1,6 @@
 "use server";
 
+import { sanearPlantillaHtml } from "./plantilla-html";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "./supabase/servidor";
@@ -169,6 +170,11 @@ async function guardarInvitacionInterno(
       });
     }
     datos = { ...datos, arte };
+  }
+
+  // La plantilla editable del HTML, igual: forma y topes, pase lo que pase en el navegador.
+  if (datos.plantillaHtml !== undefined) {
+    datos = { ...datos, plantillaHtml: sanearPlantillaHtml(datos.plantillaHtml) };
   }
 
   fase.actual = "escribir en la base de datos";

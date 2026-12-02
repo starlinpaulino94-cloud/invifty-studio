@@ -5,6 +5,7 @@ import { ProveedorInvitacion, type HogarInvitado } from "@/components/invitacion
 import RegistroVisita from "@/components/invitacion/base/RegistroVisita";
 import CodigoPropio from "@/components/invitacion/CodigoPropio";
 import { esInvitacionDeCodigo } from "@/lib/codigo";
+import { aplicarCampos } from "@/lib/plantilla-html";
 import { urlsDeMedios } from "@/lib/codigo-medios-servidor";
 import { urlFuentes } from "@/config/diseno";
 import { fechaLarga, fechaSinDiaSemana } from "@/lib/fechas";
@@ -143,7 +144,12 @@ export default async function Publicada({
   // Imágenes, videos y tipografías que el HTML de código propio lleva
   // alojados aparte (marcadores {{MEDIO_…}}), con dirección fresca.
   const archivosCodigo = esInvitacionDeCodigo(invitacion.plantilla)
-    ? await urlsDeMedios(admin, invitacion.pedido_id, invitacion.codigo_html)
+    ? await urlsDeMedios(
+        admin,
+        invitacion.pedido_id,
+        // Una imagen puesta en un campo de la plantilla vive en los datos, no en el HTML.
+        aplicarCampos(invitacion.codigo_html ?? "", datos.plantillaHtml, datos)
+      )
     : {};
 
   return (
