@@ -35,13 +35,14 @@ jobs:
           fi
           echo "✅ Sin credenciales en el código."
 
-  # Vulnerabilidades conocidas en dependencias de producción. INFORMA,
-  # no bloquea: hoy Next 16 arrastra avisos en postcss/sharp que solo se
-  # resuelven con el parche de Next, y un CI rojo permanente se acaba
-  # ignorando entero. El registro del job es el informe.
+  # Vulnerabilidades conocidas en dependencias de producción.
+  #  · Una CRÍTICA bloquea: Next 16.2 llegó a tener varios avisos críticos de
+  #    ejecución remota de código y el job, que solo informaba, no se miraba.
+  #  · Una ALTA solo informa (continue-on-error en su paso): a veces el parche
+  #    todavía no existe y un CI rojo permanente se acaba ignorando entero.
+  #    El registro del paso es el informe.
   dependencias:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,7 +50,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Auditoría de dependencias de producción
+      - name: Auditoría de dependencias de producción (críticas bloquean)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Auditoría de dependencias de producción (altas informan)
+        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
   verificar:
