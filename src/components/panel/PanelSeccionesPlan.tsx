@@ -88,6 +88,9 @@ export default function PanelSeccionesPlan({
         texto:
           `«${e.seccion.nombre}» habilitada y encendida.` +
           (origen === "cobrada" ? ` Se sumaron ${formatoDOP(Number(monto))} al precio del pedido (ahora ${formatoDOP(r.precio)}).` : "") +
+          (r.formularioReabierto
+            ? " El cliente ya había completado su formulario: se reabrió para que responda solo lo nuevo. Mándale otra vez el mismo enlace del formulario."
+            : "") +
           (r.aviso ? ` ${r.aviso}` : ""),
       });
     } finally {

@@ -8,7 +8,8 @@ import { cargarContratoDePedido } from "./contrato-pedido";
 import {
   conSeccion, origenDeSeccion, sanearCortesias, seccionActiva, seccionPorId,
 } from "./secciones";
-import type { Cortesia, DatosInvitacion } from "./tipos";
+import { bloquesNuevosPorCortesia } from "./cortesias-formulario";
+import type { Cortesia, DatosInvitacion, TipoEvento } from "./tipos";
 
 /**
  * CORTESÍAS — secciones que el plan no incluye y se habilitan aparte
@@ -27,7 +28,15 @@ import type { Cortesia, DatosInvitacion } from "./tipos";
  */
 
 export type ResultadoCortesia =
-  | { ok: true; cortesias: Cortesia[]; precio: number; invitacionActualizada: boolean; aviso?: string }
+  | {
+      ok: true;
+      cortesias: Cortesia[];
+      precio: number;
+      invitacionActualizada: boolean;
+      /** El cliente ya había completado su formulario y se reabrió para lo nuevo. */
+      formularioReabierto?: boolean;
+      aviso?: string;
+    }
   | { ok: false; error: string };
 
 const MAXIMO_MONTO = 10_000_000;
@@ -69,7 +78,7 @@ export async function otorgarCortesia(
     if (origenActual === "plan") return { ok: false, error: `«${seccion.nombre}» ya está incluida en el plan de este pedido.` };
     if (origenActual === "cortesia") return { ok: false, error: `«${seccion.nombre}» ya está habilitada como cortesía.` };
 
-    const { data: pedido } = await supabase.from("pedidos").select("precio").eq("id", pedidoId).single();
+    const { data: pedido } = await supabase.from("pedidos").select("precio, tipo_evento").eq("id", pedidoId).single();
     if (!pedido) return { ok: false, error: "Pedido no encontrado." };
 
     const nueva: Cortesia = {
@@ -114,11 +123,42 @@ export async function otorgarCortesia(
       }
     }
 
+    // Si el cliente ya completó su formulario y la sección trae preguntas, se
+    // reabre: el mismo enlace le pide solo lo nuevo. Si no se pudiera reabrir,
+    // la cortesía igual queda y se avisa para pedírselo a mano.
+    let formularioReabierto = false;
+    const { data: formulario } = await supabase
+      .from("formularios")
+      .select("id, estado, fecha_completado")
+      .eq("pedido_id", pedidoId)
+      .order("creado_en", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (formulario?.estado === "completado") {
+      const nuevos = bloquesNuevosPorCortesia(
+        pedido.tipo_evento as TipoEvento,
+        { contrato: cargado.contrato, cortesias, extras: [] },
+        formulario.fecha_completado
+      );
+      if (nuevos.length) {
+        const { error: errorForm } = await supabase
+          .from("formularios")
+          .update({ estado: "en_progreso" })
+          .eq("id", formulario.id);
+        if (errorForm) {
+          aviso = [aviso, "El cliente ya había completado su formulario y no se pudo reabrir: pídele a mano los datos de la sección nueva."]
+            .filter(Boolean).join(" ");
+        } else {
+          formularioReabierto = true;
+        }
+      }
+    }
+
     await registrarAccion(supabase, quien, "cortesia:otorgar", "pedido", pedidoId, {
-      seccion: seccion.id, origen, monto: montoLimpio, precio_nuevo: precio,
+      seccion: seccion.id, origen, monto: montoLimpio, precio_nuevo: precio, formulario_reabierto: formularioReabierto,
     });
     revalidatePath(`/panel/pedidos/${pedidoId}`);
-    return { ok: true, cortesias, precio, invitacionActualizada, aviso };
+    return { ok: true, cortesias, precio, invitacionActualizada, formularioReabierto, aviso };
   } catch (e) {
     registrarError("cortesias", e, { pedido: pedidoId });
     return { ok: false, error: mensajeDeError(e) };
