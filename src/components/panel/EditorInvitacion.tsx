@@ -2,11 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { EFECTOS_POR_DEFECTO } from "@/lib/tipos";
-import type { DatosInvitacion, EstadoInvitacion, FotoInvitacion } from "@/lib/tipos";
+import type { Cortesia, DatosInvitacion, EstadoInvitacion, FotoInvitacion } from "@/lib/tipos";
 import GestorFotos from "./GestorFotos";
 import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import ConceptosIA from "./ConceptosIA";
 import ArteIA from "./ArteIA";
+import PersonalizarPlantilla from "./PersonalizarPlantilla";
+import BibliotecaPlantillas, { type PlantillaAplicada } from "./BibliotecaPlantillas";
+import PanelSeccionesPlan from "./PanelSeccionesPlan";
+import { contratoDePedido } from "@/lib/capacidades";
+import { CATALOGO } from "@/lib/planes";
+import { conSeccion, seccionDisponible, seccionPorId, seccionesDelPedido, type SeccionId } from "@/lib/secciones";
+import { esPlantillaHtml } from "@/lib/plantilla-html";
 import PreguntasRsvp from "./PreguntasRsvp";
 import { PALETAS, TIPOGRAFIAS, DENSIDADES, DENSIDAD_POR_DEFECTO } from "@/config/diseno";
 import { PLANTILLAS } from "@/config/plantillas";
@@ -41,6 +48,10 @@ export default function EditorInvitacion({
   video,
   codigoInicial,
   archivosCodigoIniciales,
+  pedidoId,
+  pedidoPlan,
+  capacidadesContratadas,
+  cortesiasIniciales,
 }: {
   invitacionId: string;
   slugInicial: string;
@@ -58,6 +69,11 @@ export default function EditorInvitacion({
   codigoInicial: string | null;
   /** Archivos del código alojados aparte (id → dirección firmada), para la vista previa. */
   archivosCodigoIniciales?: Record<string, string>;
+  /** El pedido: de su plan y sus cortesías depende qué secciones puede llevar. */
+  pedidoId: string;
+  pedidoPlan: string;
+  capacidadesContratadas: unknown;
+  cortesiasIniciales: Cortesia[];
 }) {
   const [datos, setDatos] = useState<DatosInvitacion>({
     ...datosIniciales,
@@ -96,14 +112,49 @@ export default function EditorInvitacion({
   const set = <K extends keyof DatosInvitacion>(campo: K, valor: DatosInvitacion[K]) =>
     setDatos((d) => ({ ...d, [campo]: valor }));
 
-  const setSeccion = (clave: keyof DatosInvitacion["secciones"], valor: boolean) =>
-    setDatos((d) => ({ ...d, secciones: { ...d.secciones, [clave]: valor } }));
+  // Lo que el pedido tiene derecho a llevar: su plan (la foto del contrato)
+  // más las cortesías que se le hayan habilitado.
+  const [cortesias, setCortesias] = useState<Cortesia[]>(cortesiasIniciales);
+  const contrato = contratoDePedido({ plan: pedidoPlan, capacidades_contratadas: capacidadesContratadas });
 
-  const setEfecto = (clave: keyof typeof EFECTOS_POR_DEFECTO, valor: boolean) =>
+  // Las secciones del plan que el pedido tiene (plan + cortesías): rige también
+  // lo que enseña un HTML de código propio.
+  const idsDisponibles = seccionesDelPedido(contrato, cortesias).map((s) => s.id);
+
+  /**
+   * Encender algo que el pedido no tiene se frena aquí con un mensaje que
+   * dice qué hacer. Es comodidad: quien manda es el servidor, que rechaza
+   * guardar una sección fuera del plan aunque este aviso no exista.
+   */
+  const puedeEncender = (id: SeccionId, valor: boolean): boolean => {
+    if (!valor || seccionDisponible(contrato, id, cortesias)) return true;
+    const nombre = seccionPorId(id)?.nombre ?? id;
+    setMensaje({
+      tipo: "error",
+      texto: `«${nombre}» no está incluida en el plan ${CATALOGO[contrato.plan].nombre}. Habilítala como cortesía en «Secciones del plan».`,
+    });
+    setTimeout(() => setMensaje(null), 8000);
+    return false;
+  };
+
+  const setSeccion = (clave: keyof DatosInvitacion["secciones"], valor: boolean) => {
+    // Las claves de `secciones` son los mismos ids del catálogo de secciones.
+    if (!puedeEncender(clave as SeccionId, valor)) return;
+    setDatos((d) => ({ ...d, secciones: { ...d.secciones, [clave]: valor } }));
+  };
+
+  const ID_DE_EFECTO: Partial<Record<keyof typeof EFECTOS_POR_DEFECTO, SeccionId>> = {
+    sobre: "sobre", musica: "musica", videoPortada: "video_portada",
+  };
+
+  const setEfecto = (clave: keyof typeof EFECTOS_POR_DEFECTO, valor: boolean) => {
+    const id = ID_DE_EFECTO[clave]; // la textura es estilo, no una sección del plan
+    if (id && !puedeEncender(id, valor)) return;
     setDatos((d) => ({
       ...d,
       efectos: { ...EFECTOS_POR_DEFECTO, ...(d.efectos ?? {}), [clave]: valor },
     }));
+  };
 
   /** Al cambiar de plantilla se sugieren su paleta y tipografía. */
   const cambiarPlantilla = (id: string) => {
@@ -167,6 +218,38 @@ export default function EditorInvitacion({
           ` («${detalle}»). Tu código sigue aquí en el editor: cópialo por si acaso y reintenta.`,
       };
     }
+  };
+
+  /**
+   * Aloja aparte lo que traiga un HTML con archivos embebidos y registra las
+   * direcciones nuevas para la vista previa. Lo usa el panel «Personalizar»
+   * al convertir el código y al subir una imagen para un campo.
+   */
+  const alojarParaCampo = async (
+    html: string
+  ): Promise<{ ok: true; html: string } | { ok: false; error: string }> => {
+    try {
+      const r = await alojarMediosDelCodigo(invitacionId, html, (texto) =>
+        setMensaje({ tipo: "ok", texto })
+      );
+      setMensaje(null);
+      if (!r.ok) return r;
+      setArchivosCodigo((previos) => ({ ...previos, ...r.archivos }));
+      return { ok: true, html: r.html };
+    } catch (e) {
+      setMensaje(null);
+      return {
+        ok: false,
+        error: `No se pudo subir el archivo: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}.`,
+      };
+    }
+  };
+
+  /** Una plantilla guardada, aplicada al editor: se revisa y se guarda como siempre. */
+  const aplicarPlantillaGuardada = (p: PlantillaAplicada) => {
+    setCodigoHtml(p.codigoHtml);
+    setDatos((d) => ({ ...d, plantillaHtml: p.plantillaHtml }));
+    setArchivosCodigo((previos) => ({ ...previos, ...p.archivos }));
   };
 
   const guardar = () =>
@@ -352,6 +435,22 @@ export default function EditorInvitacion({
         </div>
       )}
 
+      {/* ---------- SECCIONES DEL PLAN ----------
+          Qué lleva esta invitación y por qué: incluidas, cortesías y no
+          incluidas. Las invitaciones de código propio llevan sus secciones
+          dentro del HTML. */}
+      {(
+        <PanelSeccionesPlan
+          soloLista={esCodigo}
+          pedidoId={pedidoId}
+          contrato={contrato}
+          cortesias={cortesias}
+          datos={datos}
+          alCambiarSeccion={(seccion, encendida) => setDatos((d) => conSeccion(d, seccion, encendida))}
+          alCambiarCortesias={setCortesias}
+        />
+      )}
+
       {/* ---------- DISEÑO ---------- */}
       <Tarjeta titulo="Plantilla" subtitulo="Cada una tiene su propia portada, ornamentos y ritmo.">
         <div className="grid sm:grid-cols-2 gap-3">
@@ -448,6 +547,17 @@ export default function EditorInvitacion({
         </Tarjeta>
       )}
 
+      {/* Partir de una plantilla ya hecha, o guardar esta para otros pedidos. */}
+      {esCodigo && (
+        <BibliotecaPlantillas
+          invitacionId={invitacionId}
+          convertida={esPlantillaHtml(datos.plantillaHtml)}
+          hayCodigo={codigoHtml.trim().length > 0}
+          guardarAntes={guardarSeguro}
+          alAplicar={aplicarPlantillaGuardada}
+        />
+      )}
+
       {esCodigo && (
         <Tarjeta
           titulo="Código de la invitación"
@@ -540,6 +650,22 @@ export default function EditorInvitacion({
             </p>
           </div>
         </Tarjeta>
+      )}
+
+      {/* Convierte el HTML pegado en una plantilla editable: colores,
+          tipografías, textos, imágenes y enlaces desde un formulario. */}
+      {esCodigo && (
+        <PersonalizarPlantilla
+          datos={datos}
+          setDatos={setDatos}
+          codigoHtml={codigoHtml}
+          setCodigoHtml={setCodigoHtml}
+          fotos={fotos}
+          video={video}
+          archivos={archivosCodigo}
+          alojarMedios={alojarParaCampo}
+          seccionesDelPlan={idsDisponibles}
+        />
       )}
 
       {!esCodigo && (<>
@@ -932,10 +1058,17 @@ export default function EditorInvitacion({
           </div>
         </div>
 
-        <PreguntasRsvp
-          preguntas={datos.rsvp.preguntas ?? []}
-          onChange={(preguntas) => set("rsvp", { ...datos.rsvp, preguntas })}
-        />
+        {seccionDisponible(contrato, "rsvp_preguntas", cortesias) ? (
+          <PreguntasRsvp
+            preguntas={datos.rsvp.preguntas ?? []}
+            onChange={(preguntas) => set("rsvp", { ...datos.rsvp, preguntas })}
+          />
+        ) : (
+          <p className="text-[11px] text-gray-500 bg-gray-50 rounded-xl px-4 py-3">
+            Las preguntas extra de la confirmación (menú, alergias, transporte…) no están en el plan{" "}
+            {CATALOGO[contrato.plan].nombre}. Habilítalas como cortesía en «Secciones del plan».
+          </p>
+        )}
       </Tarjeta>
 
       <Tarjeta titulo="Cierre" id="cierre" resaltada={resaltada === "cierre"}>
@@ -971,6 +1104,7 @@ export default function EditorInvitacion({
           video={video}
           codigoHtml={codigoHtml}
           archivosCodigo={archivosCodigo}
+          seccionesDisponibles={idsDisponibles}
           onSenalarCampo={irACampo}
           onEditarTexto={editarTexto}
         />

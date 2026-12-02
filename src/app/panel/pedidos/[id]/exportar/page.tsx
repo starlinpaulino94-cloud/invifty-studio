@@ -5,7 +5,7 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha,
 } from "@/lib/planes";
-import { construirFormulario } from "@/config/formularios";
+import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { formatearValor } from "@/lib/respuestas";
 import { Cliente, Formulario, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import { listarArchivos, urlsDeFoto } from "@/lib/fotos";
@@ -43,7 +43,7 @@ export default async function ExportarPedido({
   const cliente = pedido.clientes;
   const formulario = pedido.formularios?.[0];
   const respuestas = (formulario?.respuestas ?? {}) as Record<string, unknown>;
-  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, pedido.plan as Plan);
+  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
 
   const abonado = (pedido.pagos ?? []).reduce((s, p) => s + Number(p.monto), 0);
   const saldo = Number(pedido.precio) - abonado;

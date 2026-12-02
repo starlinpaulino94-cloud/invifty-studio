@@ -2,6 +2,10 @@ import { EFECTOS_POR_DEFECTO } from "./tipos";
 import type { DatosInvitacion, Plan, TipoEvento } from "./tipos";
 import { PALETAS, PALETA_POR_DEFECTO, esPaletaValida, densidad } from "@/config/diseno";
 import { PLANTILLAS, plantillaMeta } from "@/config/plantillas";
+import { hora12 } from "./fechas";
+import { PREGUNTAS_PREDEFINIDAS } from "./rsvp";
+import { contratoDePedido } from "./capacidades";
+import { aplicarSeccionesDelPedido, sanearCortesias } from "./secciones";
 
 /**
  * FASE 2 — Generación de la invitación desde las respuestas.
@@ -108,12 +112,17 @@ export function sugerirPlantilla(tipoEvento: TipoEvento, respuestas: Record<stri
     elegante: "editorial",
     tierno: "acuarela",
     festivo: "boho",
+    moderno: "moderna",
   };
   if (porEstilo[estilo]) return porEstilo[estilo];
 
   const porEvento: Record<TipoEvento, string> = {
     boda: "editorial",
+    xv_anos: "celestial",
     cumpleanos: "deco",
+    baby_shower: "acuarela",
+    bautizo: "arco",
+    graduacion: "editorial",
     empresarial: "moderna",
     otro: "botanica",
   };
@@ -124,7 +133,11 @@ export function sugerirPlantilla(tipoEvento: TipoEvento, respuestas: Record<stri
 export function plantillasSugeridasPara(tipoEvento: TipoEvento): string[] {
   const mapa: Record<TipoEvento, string[]> = {
     boda: ["editorial", "jardin", "arco", "botanica", "celestial", "barroco", "acuarela", "tropical", "boho", "moderna", "cinema"],
+    xv_anos: ["celestial", "barroco", "jardin", "deco", "acuarela", "cinema", "editorial", "arco"],
     cumpleanos: ["deco", "barroco", "celestial", "cinema", "jardin", "boho", "moderna", "acuarela"],
+    baby_shower: ["acuarela", "botanica", "jardin", "arco", "boho", "moderna", "celestial"],
+    bautizo: ["arco", "acuarela", "celestial", "editorial", "jardin", "botanica", "moderna"],
+    graduacion: ["editorial", "moderna", "cinema", "deco", "barroco", "boho", "arco"],
     empresarial: ["moderna", "cinema", "editorial", "deco", "barroco"],
     otro: ["botanica", "jardin", "acuarela", "arco", "boho", "tropical", "celestial"],
   };
@@ -138,13 +151,42 @@ function mensajeFinalPorEvento(tipoEvento: TipoEvento): string {
     case "boda":
       return "Nos hará muy felices contar contigo en este día";
     case "cumpleanos":
+    case "xv_anos":
+    case "graduacion":
       return "¡Te esperamos para celebrar juntos!";
+    case "baby_shower":
+      return "Gracias por ser parte de esta dulce espera";
+    case "bautizo":
+      return "Gracias por acompañarnos en este día tan especial";
     case "empresarial":
       return "Será un honor contar con su presencia";
     default:
       return "¡Te esperamos!";
   }
 }
+
+/* ---------- Ayudantes de los eventos con ceremonia y fiesta ---------- */
+
+/** «Misa · 6:00 p. m.»: el nombre del lugar con su hora, si se sabe. */
+function conHora(nombre: string, hora: string): string {
+  return hora ? `${nombre} · ${hora12(hora)}` : nombre;
+}
+
+/** «Si es en el mismo lugar» no es un segundo lugar. */
+function esMismoLugar(valor: string): boolean {
+  return /mismo lugar|igual|mismo sitio/i.test(valor);
+}
+
+/** «Te invitan Ana y Luis», si el cliente dijo quién invita. */
+function invitan(anfitriones: string): string {
+  return anfitriones ? `Te invitan ${anfitriones}` : "";
+}
+
+/** Las preguntas que pueden traer la historia o el mensaje, según el evento. */
+const IDS_HISTORIA = [
+  "historia_pareja", "historia_festejada", "mensaje_festejado", "mensaje_papas",
+  "trayectoria_graduado", "sobre_el_evento", "mensaje_anfitrion",
+];
 
 /* ---------- Mapper principal ---------- */
 
@@ -153,7 +195,12 @@ export function derivarDatosInvitacion(
   respuestas: Record<string, unknown>,
   telefonoCliente: string,
   fechaEventoPedido: string | null,
-  _plan?: Plan
+  /**
+   * El pedido (o solo su plan). Con él, la invitación NACE con las secciones
+   * que su pedido tiene —plan más cortesías— y lo demás queda apagado.
+   * Sin él no se aplica ningún plan (las vistas previas y las pruebas).
+   */
+  pedido?: Plan | { plan: Plan | string; capacidades_contratadas?: unknown; cortesias?: unknown }
 ): { datos: DatosInvitacion; plantilla: string } {
   const r = respuestas;
   const plantilla = sugerirPlantilla(tipoEvento, r);
@@ -228,6 +275,80 @@ export function derivarDatosInvitacion(
       break;
     }
 
+    case "xv_anos": {
+      datos.titulo = texto(r, "nombre_festejada") || "Mis XV Años";
+      datos.subtitulo = "Mis XV años";
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_fiesta") || datos.fechaEvento;
+      const horaMisa = texto(r, "hora_misa");
+      const horaFiesta = texto(r, "hora_fiesta");
+      const misa = texto(r, "lugar_misa");
+      const fiesta = texto(r, "lugar_fiesta");
+      // Con misa y fiesta, cada lugar lleva su hora; con una sola, no hace falta.
+      const dos = !!misa && !!fiesta && !esMismoLugar(fiesta);
+      if (misa) datos.lugares.push({ nombre: dos ? conHora("Misa", horaMisa) : "Ceremonia", detalle: misa });
+      if (fiesta && !esMismoLugar(fiesta)) {
+        datos.lugares.push({ nombre: dos ? conHora("La Fiesta", horaFiesta) : "La Fiesta", detalle: fiesta });
+      }
+      datos.horaEvento = horaMisa || horaFiesta;
+      break;
+    }
+
+    case "baby_shower": {
+      datos.titulo = texto(r, "nombre_mama") || "Baby Shower";
+      const bebe = texto(r, "nombre_bebe");
+      const sexo = texto(r, "sexo_bebe");
+      datos.subtitulo = bebe
+        ? `Esperamos a ${bebe}`
+        : sexo === "nina" ? "Esperamos una niña"
+        : sexo === "nino" ? "Esperamos un niño"
+        : "Estamos esperando un bebé";
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_fiesta") || datos.fechaEvento;
+      datos.horaEvento = texto(r, "hora_fiesta");
+      const lugar = texto(r, "lugar_fiesta");
+      if (lugar) datos.lugares.push({ nombre: "El Baby Shower", detalle: lugar });
+      break;
+    }
+
+    case "bautizo": {
+      datos.titulo = texto(r, "nombre_bautizado") || "Su Bautizo";
+      datos.subtitulo = "Su bautizo";
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_bautizo") || datos.fechaEvento;
+      const horaCeremonia = texto(r, "hora_ceremonia");
+      const horaCelebracion = texto(r, "hora_celebracion");
+      const ceremonia = texto(r, "lugar_ceremonia");
+      const celebracion = texto(r, "lugar_celebracion");
+      const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
+      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (celebracion && !esMismoLugar(celebracion)) {
+        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+      }
+      datos.horaEvento = horaCeremonia;
+      break;
+    }
+
+    case "graduacion": {
+      datos.titulo = texto(r, "nombre_graduado") || "Mi Graduación";
+      const titulo = texto(r, "titulo_obtenido");
+      const institucion = texto(r, "institucion");
+      datos.subtitulo = [titulo, institucion].filter(Boolean).join(" · ") || "Mi graduación";
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_graduacion") || datos.fechaEvento;
+      const horaCeremonia = texto(r, "hora_ceremonia");
+      const horaCelebracion = texto(r, "hora_celebracion");
+      const ceremonia = texto(r, "lugar_ceremonia");
+      const celebracion = texto(r, "lugar_celebracion");
+      const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
+      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (celebracion && !esMismoLugar(celebracion)) {
+        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+      }
+      datos.horaEvento = horaCeremonia;
+      break;
+    }
+
     case "cumpleanos": {
       const nombre = texto(r, "nombre_festejado") || "La Celebración";
       const edad = texto(r, "edad_festejado");
@@ -253,13 +374,6 @@ export function derivarDatosInvitacion(
         .filter((p) => p.nombre)
         .map((p) => ({ rol: p.cargo ?? "Ponente", nombre: p.nombre ?? "" }));
 
-      // Aviso automático si se usará control de acceso con QR
-      if (texto(r, "usa_qr") === "si") {
-        datos.notas!.push({
-          titulo: "Acceso con código QR",
-          texto: "Al confirmar recibirás un pase con código QR. Preséntalo en la entrada el día del evento.",
-        });
-      }
       break;
     }
 
@@ -331,13 +445,41 @@ export function derivarDatosInvitacion(
     );
   }
 
+  // La historia o el mensaje: cada evento la pregunta con su vocabulario.
+  if (!datos.historia) {
+    datos.historia = IDS_HISTORIA.map((id) => texto(r, id)).find(Boolean) ?? "";
+  }
+
+  // Los avisos para los invitados que escribió el cliente.
+  const avisos = lista(r, "avisos_invitados")
+    .filter((a) => a.titulo || a.texto)
+    .map((a) => ({ titulo: a.titulo ?? "", texto: a.texto ?? "" }));
+  datos.notas = [...(datos.notas ?? []), ...avisos];
+
+  // Las preguntas extra de la confirmación que marcó el cliente.
+  const pedidas = seleccionMultiple(r, "preguntas_rsvp");
+  if (pedidas.length) {
+    datos.rsvp.preguntas = PREGUNTAS_PREDEFINIDAS.filter((p) => pedidas.includes(p.id)).map((p) => ({
+      ...p,
+      ...(p.opciones ? { opciones: [...p.opciones] } : {}),
+    }));
+  }
+
   // Activar secciones según lo que el cliente completó
   datos.secciones.historia = datos.historia.length > 0;
   datos.secciones.cronograma = datos.cronograma.length > 0;
   datos.secciones.regalos = datos.regalos.length > 0;
   datos.secciones.padrinos = (datos.padrinos?.length ?? 0) > 0;
-  datos.secciones.notas = false; // el equipo decide qué avisos publicar
+  datos.secciones.notas = (datos.notas?.length ?? 0) > 0;
 
+  // Y lo que el pedido NO tiene se apaga: un Esencial nace sin confirmación,
+  // galería ni sobre; un Popular, sin itinerario ni mesa de regalos. Las
+  // cortesías (lo que se le habilitó aparte) se respetan.
+  if (pedido) {
+    const contrato = contratoDePedido(typeof pedido === "string" ? { plan: pedido } : pedido);
+    const cortesias = typeof pedido === "string" ? [] : sanearCortesias(pedido.cortesias);
+    return { datos: aplicarSeccionesDelPedido(datos, contrato, cortesias), plantilla };
+  }
   return { datos, plantilla };
 }
 

@@ -1,0 +1,314 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { FORMULARIOS, construirFormulario, contextoDePedido, preguntasDelFormulario } from "@/config/formularios";
+import { PALETAS } from "@/config/diseno";
+import { PLANTILLAS } from "@/config/plantillas";
+import { snapshotDeContrato } from "@/lib/capacidades";
+import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
+import { derivarDatosInvitacion, sugerirPlantilla } from "@/lib/invitacion";
+import { SECCIONES_CONMUTABLES, seccionDisponible } from "@/lib/secciones";
+import type { Cortesia, Plan, TipoEvento } from "@/lib/tipos";
+import { contratoDePedido } from "@/lib/capacidades";
+
+/**
+ * LOS FORMULARIOS Y EL PLAN
+ * ==========================
+ * El formulario que llena cada cliente depende de dos cosas: el tipo de
+ * evento y lo que su plan incluye. Estas pruebas cuidan las dos costuras que
+ * ya se habían roto una vez: que el formulario pida lo que el plan incluye
+ * (y solo eso), y que cada tipo de evento tenga el suyo de verdad.
+ */
+
+const PLANES: Plan[] = ["esencial", "popular", "premium", "luxury"];
+const TIPOS = Object.keys(FORMULARIOS) as TipoEvento[];
+
+/** Secciones sin pregunta para el cliente: las enciende el equipo, no el formulario. */
+const SIN_PREGUNTA = new Set(["sobre"]);
+
+const regalo = (seccion: string): Cortesia => ({ seccion, origen: "regalo", monto: null, nota: "", por: null, en: "" });
+
+/* ---------- Cada tipo de evento tiene el suyo ---------- */
+
+test("hay un formulario por cada tipo de evento y todos tienen nombre", () => {
+  assert.deepEqual([...TIPOS].sort(), [...ORDEN_TIPOS_EVENTO].sort());
+  for (const t of TIPOS) assert.ok(TIPOS_EVENTO[t], t);
+  assert.equal(TIPOS.length, 8);
+});
+
+test("los formularios de cada evento son distintos entre sí", () => {
+  // La primera pregunta de cada evento nombra al protagonista: no se repite.
+  const primeras = TIPOS.map((t) => FORMULARIOS[t][0].preguntas[0].id);
+  assert.equal(new Set(primeras).size, TIPOS.length, `se repiten: ${primeras.join(", ")}`);
+});
+
+test("cada evento pregunta por su protagonista con sus propias palabras", () => {
+  const protagonista: Record<TipoEvento, string> = {
+    boda: "nombres_novios", xv_anos: "nombre_festejada", cumpleanos: "nombre_festejado",
+    baby_shower: "nombre_mama", bautizo: "nombre_bautizado", graduacion: "nombre_graduado",
+    empresarial: "nombre_empresa", otro: "nombre_evento",
+  };
+  for (const t of TIPOS) {
+    const ids = new Set(FORMULARIOS[t].flatMap((b) => b.preguntas.map((p) => p.id)));
+    assert.ok(ids.has(protagonista[t]), `${t} no pregunta ${protagonista[t]}`);
+  }
+});
+
+/* ---------- El formulario sigue al plan ---------- */
+
+test("por cada sección que un plan incluye, el formulario tiene su bloque (en todos los eventos)", () => {
+  for (const tipo of TIPOS) {
+    for (const plan of PLANES) {
+      const bloques = construirFormulario(tipo, plan);
+      const contrato = contratoDePedido({ plan });
+      for (const s of SECCIONES_CONMUTABLES) {
+        if (SIN_PREGUNTA.has(s.id) || !seccionDisponible(contrato, s.id)) continue;
+        const hay = bloques.some((b) => b.requiere && "seccion" in b.requiere && b.requiere.seccion === s.id);
+        assert.ok(hay, `${tipo}/${plan}: incluye «${s.id}» pero el formulario no la pregunta`);
+      }
+    }
+  }
+});
+
+test("el formulario NO pide lo que el plan no incluye", () => {
+  for (const tipo of TIPOS) {
+    for (const plan of PLANES) {
+      const contrato = contratoDePedido({ plan });
+      for (const b of construirFormulario(tipo, plan)) {
+        if (b.requiere && "seccion" in b.requiere) {
+          assert.ok(seccionDisponible(contrato, b.requiere.seccion), `${tipo}/${plan}: pide «${b.id}» sin incluirla`);
+        }
+      }
+    }
+  }
+});
+
+test("cada plan pregunta más que el anterior, en todos los eventos", () => {
+  for (const tipo of TIPOS) {
+    const n = PLANES.map((p) => construirFormulario(tipo, p).length);
+    assert.ok(n[0] < n[1] && n[1] < n[2] && n[2] <= n[3], `${tipo}: ${n.join(" < ")}`);
+    const ids = PLANES.map((p) => new Set(construirFormulario(tipo, p).map((b) => b.id)));
+    for (let i = 0; i < 3; i++) for (const id of ids[i]) assert.ok(ids[i + 1].has(id), `${tipo}: el plan siguiente pierde «${id}»`);
+  }
+});
+
+test("Esencial pregunta solo lo básico: nada de confirmación, fotos ni regalos", () => {
+  for (const tipo of TIPOS) {
+    const ids = new Set(construirFormulario(tipo, "esencial").flatMap((b) => b.preguntas.map((p) => p.id)));
+    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "hitos_dia", "personas_especiales", "avisos_invitados", "preguntas_rsvp", "mensaje_recordatorio"]) {
+      assert.ok(!ids.has(prohibida), `${tipo}/esencial pregunta ${prohibida}`);
+    }
+  }
+});
+
+test("el empresarial ya no pide agenda ni registro en Esencial (el plan no los incluye)", () => {
+  const ids = (p: Plan) => new Set(construirFormulario("empresarial", p).flatMap((b) => b.preguntas.map((q) => q.id)));
+  assert.ok(!ids("esencial").has("hitos_dia"));
+  assert.ok(!ids("esencial").has("datos_registro"));
+  assert.ok(ids("popular").has("datos_registro"));
+  assert.ok(ids("premium").has("hitos_dia"));
+});
+
+test("las contradicciones que había entre formulario y catálogo ya no existen", () => {
+  const ids = (t: TipoEvento, p: Plan) => new Set(construirFormulario(t, p).flatMap((b) => b.preguntas.map((q) => q.id)));
+  // Cumpleaños y «otro» en Popular preguntaban sin historia ni música (otro):
+  for (const t of ["cumpleanos", "otro", "xv_anos", "baby_shower", "bautizo", "graduacion"] as TipoEvento[]) {
+    assert.ok([...ids(t, "popular")].some((q) => ["mensaje_festejado", "mensaje_anfitrion", "historia_festejada", "mensaje_papas", "trayectoria_graduado"].includes(q)), `${t}/popular: falta la historia`);
+    assert.ok(ids(t, "popular").has("ambiente_musical"), `${t}/popular: falta la música`);
+    assert.ok(ids(t, "premium").has("mesa_regalos"), `${t}/premium: faltan los regalos`);
+    assert.ok(ids(t, "premium").has("mensaje_recordatorio"), `${t}/premium: falta el recordatorio`);
+  }
+  // El QR no se pregunta mientras no exista:
+  for (const t of TIPOS) for (const p of PLANES) assert.ok(!ids(t, p).has("usa_qr"), `${t}/${p} pregunta el QR`);
+});
+
+test("los padrinos, avisos, sobre y preguntas extra van desde Popular (decisión comercial)", () => {
+  for (const t of TIPOS) {
+    const e = construirFormulario(t, "esencial").map((b) => b.id);
+    const p = construirFormulario(t, "popular").map((b) => b.id);
+    for (const b of ["personas", "ponentes", "avisos", "rsvp_preguntas"]) {
+      if (FORMULARIOS[t].some((x) => x.id === b)) {
+        assert.ok(!e.includes(b), `${t}: «${b}» no debe estar en Esencial`);
+        assert.ok(p.includes(b), `${t}: «${b}» debe estar en Popular`);
+      }
+    }
+  }
+});
+
+/* ---------- Cortesías y extras ---------- */
+
+test("una cortesía añade al formulario las preguntas de esa sección", () => {
+  const base = contextoDePedido({ plan: "popular" });
+  const conCortesia = contextoDePedido({ plan: "popular", cortesias: [regalo("cronograma")] });
+  const sin = construirFormulario("boda", base).map((b) => b.id);
+  const con = construirFormulario("boda", conCortesia).map((b) => b.id);
+  assert.ok(!sin.includes("cronograma"));
+  assert.ok(con.includes("cronograma"));
+  assert.equal(base.contrato.plan, "popular", "la cortesía no cambia el plan");
+});
+
+test("el dominio propio se pregunta si se compró como extra, aunque el plan no lo traiga", () => {
+  const ids = (extras: string[]) => construirFormulario("boda", contextoDePedido({ plan: "popular", extras })).map((b) => b.id);
+  assert.ok(!ids([]).includes("dominio"));
+  assert.ok(ids(["dominio_propio"]).includes("dominio"));
+  assert.ok(construirFormulario("boda", "luxury").some((b) => b.id === "dominio"));
+});
+
+test("el contrato congelado manda sobre el catálogo de hoy en el formulario", () => {
+  const foto = snapshotDeContrato("premium", new Date());
+  foto.capacidades = foto.capacidades.filter((c) => c.id !== "regalos");
+  const ctx = contextoDePedido({ plan: "premium", capacidades_contratadas: foto });
+  assert.ok(!construirFormulario("boda", ctx).some((b) => b.id === "regalos"));
+});
+
+/* ---------- Calidad del contenido ---------- */
+
+test("dentro de un formulario no se repiten bloques ni preguntas", () => {
+  for (const t of TIPOS) {
+    const bloques = FORMULARIOS[t].map((b) => b.id);
+    assert.equal(new Set(bloques).size, bloques.length, `${t}: bloques repetidos`);
+    const preguntas = FORMULARIOS[t].flatMap((b) => b.preguntas.map((p) => p.id));
+    assert.equal(new Set(preguntas).size, preguntas.length, `${t}: preguntas repetidas`);
+  }
+});
+
+test("las opciones de cada pregunta de selección no se repiten y las paletas existen", () => {
+  for (const t of TIPOS) {
+    for (const { pregunta } of preguntasDelFormulario(t, "luxury")) {
+      if (!pregunta.opciones) continue;
+      const valores = pregunta.opciones.map((o) => o.valor);
+      assert.equal(new Set(valores).size, valores.length, `${t}/${pregunta.id}: opciones repetidas`);
+      if (pregunta.id === "paleta_colores") {
+        for (const v of valores) assert.ok(v in PALETAS || v === "colores_marca", `${t}: paleta ${v} no existe`);
+      }
+    }
+  }
+});
+
+test("todo estilo que se ofrece lleva a una plantilla que existe", () => {
+  const plantillas = new Set(PLANTILLAS.map((p) => p.id));
+  for (const t of TIPOS) {
+    for (const { pregunta } of preguntasDelFormulario(t, "luxury")) {
+      if (pregunta.id !== "estilo_diseno" && pregunta.id !== "tema_fiesta") continue;
+      for (const o of pregunta.opciones ?? []) {
+        const elegida = sugerirPlantilla(t, { [pregunta.id]: o.valor });
+        assert.ok(plantillas.has(elegida), `${t}: «${o.valor}» → ${elegida}`);
+      }
+    }
+  }
+});
+
+/* ---------- Del formulario a la invitación ---------- */
+
+const MINIMAS: Record<TipoEvento, Record<string, unknown>> = {
+  boda: { nombres_novios: "Camila & Lucas", fecha_boda: "2027-02-14", hora_ceremonia: "17:30", lugar_ceremonia: "Iglesia Santa Ana" },
+  xv_anos: { nombre_festejada: "Valeria", fecha_fiesta: "2027-03-20", hora_misa: "16:00", lugar_misa: "Parroquia Santa Teresita", hora_fiesta: "19:00", lugar_fiesta: "Salón Los Jardines", anfitriones: "Sus padres, Ana y Luis" },
+  cumpleanos: { nombre_festejado: "Andrés", edad_festejado: "30", fecha_fiesta: "2027-03-20", hora_fiesta: "20:00", lugar_fiesta: "Terraza Naco" },
+  baby_shower: { nombre_mama: "Camila y Lucas", nombre_bebe: "Mateo", fecha_fiesta: "2027-03-20", hora_fiesta: "15:00", lugar_fiesta: "Club Naco" },
+  bautizo: { nombre_bautizado: "Sofía", fecha_bautizo: "2027-03-20", hora_ceremonia: "11:00", lugar_ceremonia: "Catedral Primada", hora_celebracion: "13:00", lugar_celebracion: "Salón de la familia" },
+  graduacion: { nombre_graduado: "Dra. Camila Rodríguez", titulo_obtenido: "Licenciatura en Medicina", institucion: "UNIBE", fecha_graduacion: "2027-03-20", hora_ceremonia: "10:00", lugar_ceremonia: "Teatro Nacional", lugar_celebracion: "mismo lugar" },
+  empresarial: { nombre_empresa: "Vitrexi", nombre_evento: "Gala de Innovación", fecha_evento_corp: "2027-03-20", hora_evento_corp: "19:00", lugar_evento_corp: "Hotel Embajador" },
+  otro: { nombre_evento: "Aniversario de Rosa y Pedro", fecha_fiesta: "2027-03-20", hora_fiesta: "19:00", lugar_fiesta: "Casa Familiar" },
+};
+
+test("cada evento llega a la invitación con su título, su fecha y su lugar", () => {
+  for (const t of TIPOS) {
+    const { datos, plantilla } = derivarDatosInvitacion(t, MINIMAS[t], "18095550101", null);
+    assert.ok(datos.titulo && datos.titulo.length > 1, `${t}: sin título`);
+    assert.match(datos.fechaEvento, /^2027-/, `${t}: sin fecha`);
+    assert.ok(datos.lugares.length >= 1, `${t}: sin lugar`);
+    assert.ok(plantilla, `${t}: sin plantilla`);
+  }
+});
+
+test("XV años, bautizo y graduación con ceremonia y fiesta separadas llevan la hora en cada lugar", () => {
+  const xv = derivarDatosInvitacion("xv_anos", MINIMAS.xv_anos, "1", null).datos;
+  assert.deepEqual(xv.lugares.map((l) => l.nombre), ["Misa · 4:00 p. m.", "La Fiesta · 7:00 p. m."]);
+  assert.equal(xv.horaEvento, "16:00");
+  assert.match(xv.frase, /Te invitan Sus padres/);
+
+  const bautizo = derivarDatosInvitacion("bautizo", MINIMAS.bautizo, "1", null).datos;
+  assert.deepEqual(bautizo.lugares.map((l) => l.nombre), ["Ceremonia · 11:00 a. m.", "Celebración · 1:00 p. m."]);
+});
+
+test("«mismo lugar» no crea un segundo lugar", () => {
+  const g = derivarDatosInvitacion("graduacion", MINIMAS.graduacion, "1", null).datos;
+  assert.equal(g.lugares.length, 1);
+  assert.equal(g.lugares[0].nombre, "Ceremonia");
+  assert.equal(g.subtitulo, "Licenciatura en Medicina · UNIBE");
+});
+
+test("el baby shower dice lo que esperan", () => {
+  const d = (extra: Record<string, unknown>) => derivarDatosInvitacion("baby_shower", { ...MINIMAS.baby_shower, ...extra }, "1", null).datos.subtitulo;
+  assert.equal(d({}), "Esperamos a Mateo");
+  assert.equal(d({ nombre_bebe: "", sexo_bebe: "nina" }), "Esperamos una niña");
+  assert.equal(d({ nombre_bebe: "", sexo_bebe: "nino" }), "Esperamos un niño");
+  assert.equal(d({ nombre_bebe: "", sexo_bebe: "sorpresa" }), "Estamos esperando un bebé");
+});
+
+test("la historia o el mensaje llega aunque cada evento la pregunte con otras palabras", () => {
+  const casos: [TipoEvento, string][] = [
+    ["xv_anos", "historia_festejada"], ["cumpleanos", "mensaje_festejado"], ["baby_shower", "mensaje_papas"],
+    ["bautizo", "mensaje_papas"], ["graduacion", "trayectoria_graduado"], ["empresarial", "sobre_el_evento"], ["otro", "mensaje_anfitrion"],
+  ];
+  for (const [t, id] of casos) {
+    const { datos } = derivarDatosInvitacion(t, { ...MINIMAS[t], [id]: "Un mensaje de prueba." }, "1", null);
+    assert.equal(datos.historia, "Un mensaje de prueba.", t);
+    assert.equal(datos.secciones.historia, true, t);
+  }
+});
+
+test("los avisos y las preguntas extra que pidió el cliente llegan a la invitación", () => {
+  const { datos } = derivarDatosInvitacion(
+    "boda",
+    {
+      ...MINIMAS.boda,
+      avisos_invitados: [{ titulo: "Parqueo", texto: "Con valet." }, { titulo: "", texto: "" }],
+      preguntas_rsvp: ["menu", "transporte", "no_existe"],
+    },
+    "1",
+    null
+  );
+  assert.deepEqual(datos.notas, [{ titulo: "Parqueo", texto: "Con valet." }]);
+  assert.equal(datos.secciones.notas, true);
+  assert.deepEqual(datos.rsvp.preguntas?.map((p) => p.id), ["menu", "transporte"]);
+});
+
+test("la invitación nace con las secciones de su plan", () => {
+  const respuestas = {
+    ...MINIMAS.boda,
+    historia_pareja: "Nos conocimos.",
+    personas_especiales: [{ rol: "Padrino", nombre: "Luis" }],
+    hitos_dia: [{ hora: "17:30", actividad: "Ceremonia" }],
+    mesa_regalos: [{ titulo: "Banreservas", detalle: "9600000000" }],
+    avisos_invitados: [{ titulo: "Parqueo", texto: "Con valet." }],
+    preguntas_rsvp: ["menu"],
+  };
+  const de = (plan: Plan, cortesias?: Cortesia[]) =>
+    derivarDatosInvitacion("boda", respuestas, "1", null, { plan, cortesias }).datos;
+
+  const esencial = de("esencial");
+  assert.equal(esencial.secciones.rsvp, false);
+  assert.equal(esencial.secciones.galeria, false);
+  assert.equal(esencial.secciones.historia, false);
+  assert.equal(esencial.secciones.padrinos, false);
+  assert.equal(esencial.efectos?.sobre, false);
+  assert.deepEqual(esencial.rsvp.preguntas ?? [], []);
+
+  const popular = de("popular");
+  assert.equal(popular.secciones.rsvp, true);
+  assert.equal(popular.secciones.historia, true);
+  assert.equal(popular.secciones.padrinos, true);
+  assert.equal(popular.secciones.notas, true);
+  assert.equal(popular.efectos?.sobre, true);
+  assert.equal(popular.rsvp.preguntas?.length, 1);
+  assert.equal(popular.secciones.cronograma, false, "el itinerario es de Premium");
+  assert.equal(popular.secciones.regalos, false);
+
+  const premium = de("premium");
+  assert.equal(premium.secciones.cronograma, true);
+  assert.equal(premium.secciones.regalos, true);
+
+  // Con una cortesía, Popular sí lleva el itinerario:
+  assert.equal(de("popular", [regalo("cronograma")]).secciones.cronograma, true);
+});

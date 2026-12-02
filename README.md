@@ -332,6 +332,56 @@ el dato real al mostrarla:
 | `{{TITULO}}` | Título de la invitación |
 | `{{FECHA}}` | Fecha del evento, en palabras |
 
+**Plantillas editables.** Un código pegado se puede convertir en una plantilla
+editable (tarjeta «Plantilla editable» del editor) para cambiarlo sin abrir el
+HTML. Al analizarlo se detecta qué es personalizable y se deja un marcador en su
+sitio; el diseño original no se reescribe:
+
+| Se detecta | Qué se puede cambiar |
+|---|---|
+| Colores (hex, rgb, hsl, variables CSS) | Cada color, en todos los sitios donde aparece; conserva su transparencia |
+| Tipografías | Por otra de las que el sistema ya sabe cargar |
+| Textos | El texto; si coincide con un dato del pedido (nombres, fecha, lugar…) queda **atado** a él y se actualiza solo |
+| Imágenes y enlaces | Otra foto del pedido, una imagen subida o una dirección; el enlace de «Cómo llegar», WhatsApp… |
+| Secciones | Mostrarlas u ocultarlas |
+
+El código guardado lleva marcadores (`{{C_1}}`, `{{T_3}}`…) y los valores viven en
+los datos de la invitación; «Volver a código fijo» lo deshace fijando los valores
+actuales. Lo que **no** hace: reorganizar la composición (eso sigue siendo editar
+el HTML). Una plantilla convertida se puede **guardar en la biblioteca** y usar
+para otros pedidos (requiere la migración `20261202090000_plantillas-html`); los
+archivos alojados se copian a `plantillas/<id>/`, así que no dependen del pedido
+de origen. Lógica en `src/lib/plantilla-html.ts`.
+
+**Secciones, planes y cortesías.** Qué lleva una invitación lo decide el plan del
+pedido, no el editor. `src/lib/secciones.ts` es el catálogo único: cada sección dice
+qué capacidad del plan la da, y de ahí salen **el formulario del cliente**, **la
+invitación al generarse** y **el editor** (todos leen del mismo sitio, así no pueden
+contradecirse). Desde Popular: confirmación, preguntas extra de la confirmación,
+historia, padrinos, galería, música, avisos y sobre de apertura; desde Premium:
+itinerario y mesa de regalos; desde Luxury: video de portada.
+
+- **Cortesía** = una sección que el plan no incluye y se habilita aparte, **regalada**
+  o **cobrada** (el monto se suma al precio del pedido). Se otorga desde «Secciones del
+  plan» en el editor, con el permiso de editar fichas, queda en la auditoría y se
+  enciende al momento. No cambia el plan ni el contrato congelado.
+- **El servidor lo hace cumplir**: guardar rechaza encender una sección que el pedido no
+  tiene. Lo que ya estaba encendido en invitaciones anteriores se respeta (nada
+  retroactivo).
+- **Las invitaciones HTML también obedecen al plan**: cada parte del diseño se liga a
+  una sección (se sugiere sola por su id o título, o se declara con `data-seccion`) y,
+  si el pedido no la tiene, se oculta.
+- **8 tipos de evento, cada uno con su formulario**: boda, XV años, cumpleaños, baby
+  shower, bautizo, graduación, empresarial y otro. Lo que cada plan pregunta sale de
+  las secciones que incluye.
+
+**Catálogo público de modelos** (`/modelos`, sin sesión, no indexable): para mandarle al
+cliente. Elige tipo de evento y plan y ve cada diseño en vivo, con datos de ejemplo y las
+secciones que ese plan incluye. Solo usa fotos con licencia verificada
+(`docs/creditos-fotos-muestra.md`). Las plantillas HTML aparecen ahí solo si el equipo
+las **aprobó** (botón «Publicar en el catálogo» de la biblioteca): nacen de la invitación
+de un cliente real y la aprobación confirma que no traen sus datos.
+
 **Seguridad: por qué va aislado.** Ese HTML lo escribe una herramienta externa y
 puede traer JavaScript. Servido tal cual compartiría origen con `/panel`, así que
 un script podría leer la sesión del equipo. Por eso se muestra dentro de un

@@ -1,3 +1,4 @@
+import { sanearCortesias, seccionPorId } from "@/lib/secciones";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
@@ -7,7 +8,7 @@ import { generarInvitacion } from "@/lib/acciones-invitacion";
 import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha, nombreEstado, mensajeWhatsAppFormulario,
 } from "@/lib/planes";
-import { construirFormulario } from "@/config/formularios";
+import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { formatearValor, textoDeBloque } from "@/lib/respuestas";
 import { Cliente, Confirmacion, EstadoPedido, Formulario, Invitacion, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import Confirmaciones from "@/components/panel/Confirmaciones";
@@ -180,7 +181,8 @@ export default async function FichaPedido({
     : "";
 
   // Respuestas organizadas por bloques del formulario
-  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, pedido.plan as Plan);
+  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
+  const cortesias = sanearCortesias((pedido as { cortesias?: unknown }).cortesias);
   const respuestas = (formulario?.respuestas ?? {}) as Record<string, unknown>;
 
   // Archivos subidos. La descarga apunta siempre al ORIGINAL (es lo que
@@ -389,6 +391,17 @@ export default async function FichaPedido({
             {invitacion && (
               <p className="text-xs text-gray-400 mt-1 break-all">
                 {`${urlBase}/i/${invitacion.slug}`}
+              </p>
+            )}
+            {cortesias.length > 0 && (
+              <p className="text-xs text-gray-500 mt-1.5">
+                <span className="font-semibold text-gray-600">Secciones aparte del plan:</span>{" "}
+                {cortesias
+                  .map((c) => {
+                    const nombre = seccionPorId(c.seccion)?.nombre ?? c.seccion;
+                    return c.origen === "cobrada" ? `${nombre} (cobrada, ${formatoDOP(c.monto ?? 0)})` : `${nombre} (regalo)`;
+                  })
+                  .join(" · ")}
               </p>
             )}
           </div>

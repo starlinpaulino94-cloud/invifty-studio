@@ -1,5 +1,9 @@
 "use server";
 
+import { sanearPlantillaHtml } from "./plantilla-html";
+import { cargarContratoDePedido } from "./contrato-pedido";
+import { planMinimoDe, seccionesNoPermitidas } from "./secciones";
+import { CATALOGO } from "./planes";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "./supabase/servidor";
@@ -13,7 +17,7 @@ import { normalizarDominio, dominioValido } from "./dominios";
 import { calcularVencimiento } from "./vencimientos";
 import type { DatosInvitacion, Plan, TipoEvento } from "./tipos";
 import { urlBase as resolverUrlBase } from "./url";
-import { errorDePesoCodigo } from "./codigo";
+import { errorDePesoCodigo, esInvitacionDeCodigo } from "./codigo";
 import { tieneMediosEmbebidos } from "./codigo-medios";
 
 /**
@@ -45,7 +49,9 @@ export async function generarInvitacion(pedidoId: string) {
     respuestas,
     pedido.clientes?.telefono ?? "",
     pedido.fecha_evento,
-    pedido.plan as Plan
+    // El pedido entero: la invitación nace con las secciones de su plan
+    // (y las cortesías que ya tenga), no con todas encendidas.
+    pedido
   );
 
   /**
@@ -134,7 +140,7 @@ async function guardarInvitacionInterno(
   fase.actual = "leer la invitación";
   const { data: previa } = await supabase
     .from("invitaciones")
-    .select("slug, dominio, bloqueada_en")
+    .select("slug, dominio, bloqueada_en, datos, pedido_id")
     .eq("id", invitacionId)
     .single();
 
@@ -146,6 +152,29 @@ async function guardarInvitacionInterno(
       error:
         "El cliente aprobó esta invitación y está bloqueada. Para editarla, desbloquéala desde la tarjeta de revisión (quedará en auditoría).",
     };
+  }
+
+  // EL PLAN SE HACE CUMPLIR AQUÍ, no solo escondiendo interruptores: una
+  // sección que el pedido no tiene (ni por plan ni por cortesía) no se puede
+  // ENCENDER. Lo que ya estaba encendido se respeta: nada retroactivo. Las
+  // invitaciones de código propio llevan sus secciones dentro del HTML.
+  if (previa && !esInvitacionDeCodigo(plantilla)) {
+    fase.actual = "comprobar el plan";
+    const cargado = await cargarContratoDePedido(supabase, previa.pedido_id);
+    if (cargado) {
+      const fuera = seccionesNoPermitidas(
+        cargado.contrato, cargado.cortesias, (previa.datos as DatosInvitacion) ?? null, datos
+      );
+      if (fuera.length) {
+        const nombre = CATALOGO[cargado.contrato.plan]?.nombre ?? cargado.plan;
+        return {
+          ok: false,
+          error:
+            `El plan ${nombre} de este pedido no incluye: ${fuera.map((s) => `«${s.nombre}» (desde ${CATALOGO[planMinimoDe(s)].nombre})`).join(", ")}. ` +
+            "Si se la quieres dar, habilítala como cortesía (regalo o cobrada) en «Secciones del plan» y guarda otra vez.",
+        };
+      }
+    }
   }
 
   // Las preguntas extra del RSVP se sanean también AQUÍ, no solo en el
@@ -169,6 +198,11 @@ async function guardarInvitacionInterno(
       });
     }
     datos = { ...datos, arte };
+  }
+
+  // La plantilla editable del HTML, igual: forma y topes, pase lo que pase en el navegador.
+  if (datos.plantillaHtml !== undefined) {
+    datos = { ...datos, plantillaHtml: sanearPlantillaHtml(datos.plantillaHtml) };
   }
 
   fase.actual = "escribir en la base de datos";

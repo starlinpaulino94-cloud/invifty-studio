@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { limitar } from "@/lib/limite";
-import { construirFormulario } from "@/config/formularios";
+import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { LIMITE_FOTOS, PLANES, TIPOS_EVENTO } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
 import { encolarAvisoEquipo } from "@/lib/avisos";
@@ -47,7 +47,7 @@ export async function GET(
   }
 
   const pedido = formulario.pedidos;
-  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, pedido.plan as Plan);
+  const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
   const limiteFotos = LIMITE_FOTOS[pedido.plan as Plan];
 
   // Fotos ya subidas (sin la subcarpeta de derivados: el cliente solo

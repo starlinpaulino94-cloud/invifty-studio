@@ -205,3 +205,29 @@ test("código propio sin imágenes alojadas cae en la portada del pedido", async
   assert.ok(r);
   assert.deepEqual(descargas, ["P1/a.jpg"]);
 });
+
+test("código propio: una imagen elegida en un campo de la plantilla es la del enlace", async () => {
+  const html = `<img src="{{I_1}}"><p>{{T_1}}</p>`;
+  const { admin, descargas } = fingirAdmin({
+    codigo: { [ID_B]: { mimetype: "image/webp", size: 90_000 } },
+    contenidos: { [`P1/codigo/${ID_B}`]: await imagen(900, 600, "webp") },
+  });
+  const r = await imagenPrincipalDeVista(
+    admin,
+    inv({
+      plantilla: "codigo",
+      codigo_html: html,
+      datos: {
+        plantillaHtml: {
+          campos: [
+            { id: "I_1", tipo: "imagen", etiqueta: "Imagen 1", grupo: "Imágenes", defecto: "https://externa/x.jpg" },
+            { id: "T_1", tipo: "texto", etiqueta: "Texto", grupo: "g", defecto: "Hola" },
+          ],
+          valores: { I_1: `{{MEDIO_${ID_B}}}` },
+        },
+      } as never,
+    })
+  );
+  assert.ok(r);
+  assert.deepEqual(descargas, [`P1/codigo/${ID_B}`]);
+});

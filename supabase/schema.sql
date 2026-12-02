@@ -19,7 +19,7 @@ create unique index clientes_telefono_idx on public.clientes (telefono);
 create table public.pedidos (
   id            uuid primary key default gen_random_uuid(),
   cliente_id    uuid not null references public.clientes(id) on delete cascade,
-  tipo_evento   text not null check (tipo_evento in ('boda','cumpleanos','empresarial','otro')),
+  tipo_evento   text not null check (tipo_evento in ('boda','xv_anos','cumpleanos','baby_shower','bautizo','graduacion','empresarial','otro')),
   plan          text not null check (plan in ('esencial','popular','premium','luxury')),
   extras        text[] not null default '{}',   -- ej: {bilingue, dominio_propio, galeria_post_evento, urgente_24h}
   fecha_evento  date,
@@ -808,6 +808,13 @@ create index miembros_cuenta_usuario_idx
 alter table public.pedidos
   add column capacidades_contratadas jsonb;
 
+-- ---------- CORTESÍAS ----------
+-- Secciones que el plan no incluye y se habilitaron aparte (regalo o
+-- cobrada). No tocan el contrato congelado de arriba.
+
+alter table public.pedidos
+  add column cortesias jsonb not null default '[]'::jsonb;
+
 -- ---------- PERTENENCIA (las tres funciones del portal) ----------
 
 -- ¿De qué cliente es el usuario firmado? null si no es de ninguno o su
@@ -1005,6 +1012,38 @@ create index aportes_invitacion_idx
 alter table public.aportes enable row level security;
 
 create policy "equipo acceso total aportes" on public.aportes
+  for all to authenticated
+  using (public.es_del_equipo()) with check (public.es_del_equipo());
+
+-- ---------- BIBLIOTECA DE PLANTILLAS HTML ----------
+-- Invitaciones de código propio convertidas en plantilla editable
+-- (src/lib/plantilla-html.ts), guardadas para usarlas en otros pedidos.
+-- Sus archivos alojados viven en fotos-pedidos/plantillas/<id>/.
+
+create table public.plantillas_html (
+  id               uuid primary key default gen_random_uuid(),
+  nombre           text not null
+                   check (char_length(btrim(nombre)) between 2 and 80),
+  descripcion      text
+                   check (descripcion is null or char_length(descripcion) <= 300),
+  codigo_html      text not null,
+  campos           jsonb not null,
+  valores          jsonb not null default '{}'::jsonb,
+  creada_por       uuid,
+  creada_por_email text,
+  -- Ficha: para qué eventos sirve, y si el equipo la aprobó para el catálogo público.
+  tipos_evento     text[] not null default '{}',
+  demo_publica     boolean not null default false,
+  creado_en        timestamptz not null default now(),
+  actualizado_en   timestamptz not null default now()
+);
+
+create index plantillas_html_creado_idx
+  on public.plantillas_html (creado_en desc);
+
+alter table public.plantillas_html enable row level security;
+
+create policy "equipo acceso total plantillas_html" on public.plantillas_html
   for all to authenticated
   using (public.es_del_equipo()) with check (public.es_del_equipo());
 

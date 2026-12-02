@@ -2,6 +2,7 @@ import sharp from "sharp";
 import type { crearClienteAdmin } from "./supabase/admin";
 import { esInvitacionDeCodigo } from "./codigo";
 import { rutaDeMedioCodigo } from "./codigo-medios";
+import { aplicarCampos } from "./plantilla-html";
 import {
   BUCKET, listarArchivos, ordenarFotos, rutaOriginal, rutaWeb, type ArchivoPedido,
 } from "./fotos";
@@ -105,7 +106,10 @@ async function rutasCandidatas(
   const rutas: string[] = [];
 
   if (esInvitacionDeCodigo(inv.plantilla)) {
-    const candidatos = candidatosDeImagen(inv.codigo_html);
+    // Con los campos de la plantilla ya puestos: una imagen elegida en un campo cuenta.
+    const candidatos = candidatosDeImagen(
+      aplicarCampos(inv.codigo_html ?? "", inv.datos?.plantillaHtml, inv.datos)
+    );
 
     // Lo alojado aparte no tiene extensión: el tipo y el peso se leen del
     // listado, para no bajar un video de 50 MB solo para descubrir que lo es.

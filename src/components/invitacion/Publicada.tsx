@@ -5,6 +5,9 @@ import { ProveedorInvitacion, type HogarInvitado } from "@/components/invitacion
 import RegistroVisita from "@/components/invitacion/base/RegistroVisita";
 import CodigoPropio from "@/components/invitacion/CodigoPropio";
 import { esInvitacionDeCodigo } from "@/lib/codigo";
+import { cargarContratoDePedido } from "@/lib/contrato-pedido";
+import { seccionesDelPedido } from "@/lib/secciones";
+import { aplicarCampos } from "@/lib/plantilla-html";
 import { urlsDeMedios } from "@/lib/codigo-medios-servidor";
 import { urlFuentes } from "@/config/diseno";
 import { fechaLarga, fechaSinDiaSemana } from "@/lib/fechas";
@@ -143,8 +146,21 @@ export default async function Publicada({
   // Imágenes, videos y tipografías que el HTML de código propio lleva
   // alojados aparte (marcadores {{MEDIO_…}}), con dirección fresca.
   const archivosCodigo = esInvitacionDeCodigo(invitacion.plantilla)
-    ? await urlsDeMedios(admin, invitacion.pedido_id, invitacion.codigo_html)
+    ? await urlsDeMedios(
+        admin,
+        invitacion.pedido_id,
+        // Una imagen puesta en un campo de la plantilla vive en los datos, no en el HTML.
+        aplicarCampos(invitacion.codigo_html ?? "", datos.plantillaHtml, datos)
+      )
     : {};
+
+  // El plan manda también en el código propio: las partes del HTML ligadas a
+  // una sección que el pedido no tiene (ni por plan ni por cortesía) se ocultan.
+  let seccionesDisponibles: string[] | undefined;
+  if (esInvitacionDeCodigo(invitacion.plantilla)) {
+    const cargado = await cargarContratoDePedido(admin, invitacion.pedido_id);
+    if (cargado) seccionesDisponibles = seccionesDelPedido(cargado.contrato, cargado.cortesias).map((s) => s.id);
+  }
 
   return (
     <>
@@ -166,6 +182,7 @@ export default async function Publicada({
             datos={datos}
             fotos={medios}
             archivos={archivosCodigo}
+            seccionesDisponibles={seccionesDisponibles}
           />
         ) : (
           <Renderizador
