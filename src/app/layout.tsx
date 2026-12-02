@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { urlBase } from "@/lib/url";
+import ReportadorDeErrores from "@/components/ReportadorDeErrores";
 
 /**
  * Fuentes del panel y del formulario del cliente. next/font las descarga en
@@ -41,7 +42,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className={`h-full antialiased ${serif.variable} ${sans.variable}`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ReportadorDeErrores />
+      </body>
     </html>
   );
 }

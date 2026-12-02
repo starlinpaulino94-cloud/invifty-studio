@@ -57,6 +57,7 @@ de cada migración que toque políticas del portal.
 | `20261203090000_tipos-evento-y-cortesias` | Cuatro tipos de evento nuevos (XV años, baby shower, bautizo, graduación) en la restricción de `pedidos.tipo_evento`, y `pedidos.cortesias`: las secciones habilitadas aparte del plan (regalo o cobrada), sin tocar el contrato congelado |
 | `20261204090000_plantillas-html-ficha` | Ficha de las plantillas HTML: `tipos_evento` (para qué eventos sirve) y `demo_publica` (aprobada por el equipo para el catálogo público `/modelos`) |
 | `20261205090000_comunion-y-aniversario` | Dos tipos de evento más (primera comunión y aniversario) en la restricción de `pedidos.tipo_evento`. Sin ella, crear un pedido de esos tipos falla en la base |
+| `20261206090000_errores-y-latidos` | Monitoreo de errores: `errores_app` (errores del servidor y del navegador, agrupados) con `registrar_error_app()`, y `latidos` (la última vez que corrió el repaso diario). Sin ella, `/panel/errores` avisa que falta y no se guarda nada |
 
 Los archivos se movieron aquí con `git mv` desde `supabase/migracion-*.sql`:
 el historial de cada uno se conserva completo (`git log --follow`).

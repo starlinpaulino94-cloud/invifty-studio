@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { avisoDeDominio } from "@/lib/url";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { esDelEquipo } from "@/lib/sesion";
+import { isoDesdeHace } from "@/lib/errores";
 import { cerrarSesion } from "@/lib/acciones";
 import {
-  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search,
+  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search, AlertTriangle,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/panel/vencimientos", etiqueta: "Vencimientos", Icono: CalendarClock },
   { href: "/panel/metricas", etiqueta: "Métricas", Icono: BarChart3 },
   { href: "/panel/mantenimiento", etiqueta: "Mantenimiento", Icono: Wrench },
+  { href: "/panel/errores", etiqueta: "Errores", Icono: AlertTriangle },
 ];
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -73,6 +75,20 @@ export default async function PanelLayout({ children }: { children: React.ReactN
    */
   const avisoDominio = avisoDeDominio((await headers()).get("host"));
 
+  // Cuántos errores abiertos con actividad reciente: la insignia del menú.
+  // Si la migración del monitor aún no corrió, simplemente no hay insignia.
+  let erroresAbiertos = 0;
+  try {
+    const { count } = await supabase
+      .from("errores_app")
+      .select("id", { count: "exact", head: true })
+      .is("resuelto_en", null)
+      .gt("ultima_vez", isoDesdeHace(7));
+    erroresAbiertos = count ?? 0;
+  } catch {
+    erroresAbiertos = 0;
+  }
+
   return (
     <div className="min-h-dvh bg-gray-50 flex flex-col lg:flex-row">
       {/* Barra lateral / superior
@@ -105,6 +121,14 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             >
               <Icono className="w-4 h-4 text-[#D4AF37]" />
               {etiqueta}
+              {href === "/panel/errores" && erroresAbiertos > 0 && (
+                <span
+                  aria-label={`${erroresAbiertos} errores abiertos`}
+                  className="ml-auto rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 min-w-[18px] text-center py-0.5"
+                >
+                  {erroresAbiertos > 99 ? "99+" : erroresAbiertos}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

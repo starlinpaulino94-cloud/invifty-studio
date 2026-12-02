@@ -22,7 +22,8 @@ cliente; ante las contradicciones **manda el catálogo** (el formulario se deriv
 | §7 QR por invitación y revisiones por plan | ✅ QR activo y reservado a Premium y Luxury (validado en pantalla, hoja de QR y API de la puerta); revisiones sin tope anunciado, pero contadas por pedido |
 | §7 Cuentas de cobro vacías, pago en línea | ⏳ Pendiente (datos tuyos: las llenas tú en `src/config/cobro.ts`) |
 | §7 Respaldos | ✅ Automático semanal y cifrado de la base (a un repositorio privado) + copia incremental de fotos; **falta que lo actives** (secretos, ver `docs/backups-y-recuperacion.md`) |
-| §7 Entorno de pruebas, monitoreo | ⏳ Pendiente |
+| §7 Monitoreo de errores | ✅ Monitor propio en `/panel/errores` (servidor y navegador, agrupado, con aviso por correo), latido del repaso diario y `/api/salud`; **falta** el vigilante externo de `/api/salud` y correr la migración (`docs/observabilidad.md`) |
+| §7 Entorno de pruebas (staging) | ⏳ Pendiente |
 
 Hallazgos nuevos al construirlo:
 
