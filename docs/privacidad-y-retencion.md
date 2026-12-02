@@ -66,12 +66,14 @@ y claves antes de escribir un log).
 
 ## Backups
 
-Los backups (cuando existan — ver `docs/backups-y-recuperacion.md`)
-retienen lo que retiene la base en el momento de la copia. Una
-eliminación a petición del cliente NO reescribe backups pasados: caduca
-con ellos según su propia rotación. Esto hay que decírselo al cliente
-que pida borrar: "desaparece del sistema ya; de las copias de seguridad,
-en N días".
+Los backups (ver `docs/backups-y-recuperacion.md`) retienen lo que
+retiene la base en el momento de la copia: se hacen cada domingo, van
+cifrados y se conservan las últimas 12 (unas 12 semanas). Una eliminación
+a petición del cliente NO reescribe backups pasados: caduca con ellos según
+su propia rotación. Esto hay que decírselo al cliente que pida borrar:
+"desaparece del sistema ya; de las copias de seguridad, en unas 12
+semanas". La copia de fotos (`npm run respaldo:fotos`) nunca borra sola:
+lo que el cliente pidió eliminar hay que quitarlo también de esa carpeta.
 
 ## Qué falta para activar esta política
 

@@ -1,0 +1,107 @@
+name: Respaldo
+
+# Copia semanal de la base de datos de Supabase, CIFRADA, a un repositorio
+# PRIVADO aparte. Docs: docs/backups-y-recuperacion.md (ahí están los pasos
+# para dejarlo funcionando y para restaurar).
+#
+# POR QUÉ NO SE USAN «ARTEFACTOS» DE GITHUB: este repositorio es público y
+# los artefactos de un repositorio público los puede descargar cualquiera
+# con una cuenta de GitHub. Aunque el archivo vaya cifrado, los datos de los
+# clientes no se publican. El respaldo cifrado va a otro repositorio, privado.
+#
+# Solo se dispara solo (domingos) o a mano. Nunca en un pull request: un PR
+# de un fork no debe poder tocar estos secretos.
+#
+# Secretos necesarios (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL       cadena «Session pooler» de Supabase (la directa
+#                         solo funciona con IPv6, y GitHub no la tiene)
+#   BACKUP_AGE_PUBLIC_KEY tu clave PÚBLICA de age («age1…»). La privada se
+#                         queda en tu computadora: sin ella nadie lee el respaldo
+#   BACKUP_REPO           «dueño/repositorio-privado», p. ej. dueño/invifty-respaldos
+#   BACKUP_REPO_TOKEN     token fino con permiso «Contents: Read and write»
+#                         SOLO sobre ese repositorio privado
+on:
+  schedule:
+    - cron: "17 7 * * 0" # domingos 07:17 UTC (3:17 a. m. en República Dominicana)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  base-de-datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Cuántos respaldos semanales se conservan (12 ≈ 3 meses).
+      COPIAS_A_CONSERVAR: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar que el respaldo está configurado
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          BACKUP_REPO: ${{ secrets.BACKUP_REPO }}
+          BACKUP_REPO_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+        run: |
+          faltan=""
+          [ -z "$SUPABASE_DB_URL" ] && faltan="$faltan SUPABASE_DB_URL"
+          [ -z "$BACKUP_AGE_PUBLIC_KEY" ] && faltan="$faltan BACKUP_AGE_PUBLIC_KEY"
+          [ -z "$BACKUP_REPO" ] && faltan="$faltan BACKUP_REPO"
+          [ -z "$BACKUP_REPO_TOKEN" ] && faltan="$faltan BACKUP_REPO_TOKEN"
+          if [ -n "$faltan" ]; then
+            echo "::error title=Respaldo sin configurar::Faltan los secretos:$faltan. Los pasos están en docs/backups-y-recuperacion.md"
+            exit 1
+          fi
+
+      - name: Instalar el cliente de PostgreSQL de la MISMA versión que la base, y age
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          # pg_dump se niega a copiar una base más nueva que él: se instala la
+          # versión que tenga Supabase en este momento, no una fija.
+          mayor="$(psql "$SUPABASE_DB_URL" -Atqc 'show server_version_num' | cut -c1-2)"
+          echo "La base es PostgreSQL $mayor"
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-$mayor" age
+          echo "/usr/lib/postgresql/$mayor/bin" >> "$GITHUB_PATH"
+
+      - name: Respaldar, comprobar y cifrar
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: scripts/respaldo-bd.sh "$RUNNER_TEMP/respaldo"
+
+      - name: Guardar en el repositorio privado y quitar las copias viejas
+        env:
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
+          BACKUP_REPO: ${{ secrets.BACKUP_REPO }}
+        run: |
+          set -euo pipefail
+          archivo="$(ls "$RUNNER_TEMP"/respaldo/respaldo-bd-*.sql.gz.age)"
+          etiqueta="$(basename "$archivo" .sql.gz.age)"
+
+          gh release create "$etiqueta" "$archivo" \
+            --repo "$BACKUP_REPO" \
+            --title "$etiqueta" \
+            --notes "Respaldo semanal de la base de datos, cifrado con age. Para restaurarlo: docs/backups-y-recuperacion.md del repositorio de Studio."
+
+          # Se conservan las últimas $COPIAS_A_CONSERVAR; el resto se borra de verdad
+          # (con su etiqueta), no solo se esconde.
+          gh release list --repo "$BACKUP_REPO" --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("respaldo-bd-"))] | sort_by(.createdAt) | reverse | .['"$COPIAS_A_CONSERVAR"':] | .[].tagName' \
+            | while read -r vieja; do
+                [ -z "$vieja" ] && continue
+                echo "Borrando la copia vieja $vieja"
+                gh release delete "$vieja" --repo "$BACKUP_REPO" --cleanup-tag --yes
+              done
+
+          echo "✅ Guardado $etiqueta en el repositorio privado."

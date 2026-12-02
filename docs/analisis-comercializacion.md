@@ -21,7 +21,8 @@ cliente; ante las contradicciones **manda el catálogo** (el formulario se deriv
 | §5 Plantillas HTML sin ficha ni demo | ✅ Ficha (tipos de evento), secciones ligadas al plan y publicación en el catálogo público con datos de ejemplo |
 | §7 QR por invitación y revisiones por plan | ✅ QR activo y reservado a Premium y Luxury (validado en pantalla, hoja de QR y API de la puerta); revisiones sin tope anunciado, pero contadas por pedido |
 | §7 Cuentas de cobro vacías, pago en línea | ⏳ Pendiente (datos tuyos: las llenas tú en `src/config/cobro.ts`) |
-| §7 Respaldos, entorno de pruebas, monitoreo | ⏳ Pendiente |
+| §7 Respaldos | ✅ Automático semanal y cifrado de la base (a un repositorio privado) + copia incremental de fotos; **falta que lo actives** (secretos, ver `docs/backups-y-recuperacion.md`) |
+| §7 Entorno de pruebas, monitoreo | ⏳ Pendiente |
 
 Hallazgos nuevos al construirlo:
 
