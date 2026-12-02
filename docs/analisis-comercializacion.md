@@ -16,7 +16,7 @@ cliente; ante las contradicciones **manda el catálogo** (el formulario se deriv
 | §2 El plan no gobernaba la invitación | ✅ Catálogo de secciones (`src/lib/secciones.ts`); la invitación nace con las de su plan; el servidor rechaza encender lo que el pedido no tiene |
 | §2 Cortesías | ✅ Regalo o cobrada, con monto, nota, auditoría y permiso; se encienden al momento |
 | §4 Nueve contradicciones formulario ↔ catálogo | ✅ Resueltas: el formulario se deriva de las secciones. Prueba automática que las separa si vuelven a divergir |
-| §4 Solo cuatro tipos de evento | ✅ Ocho, cada uno con su formulario |
+| §4 Solo cuatro tipos de evento | ✅ Diez, cada uno con su formulario (se sumaron primera comunión y aniversario) |
 | §3 Cuatro bloques por debajo del diseño que se vende (mapa, vestimenta, regalos, cierre) | ✅ Hechos para las 12 plantillas; la mesa de regalos la elige el cliente (lista, cuenta o las dos) |
 | §5 Plantillas HTML sin ficha ni demo | ✅ Ficha (tipos de evento), secciones ligadas al plan y publicación en el catálogo público con datos de ejemplo |
 | §7 QR por invitación y revisiones por plan | ✅ QR activo y reservado a Premium y Luxury (validado en pantalla, hoja de QR y API de la puerta); revisiones sin tope anunciado, pero contadas por pedido |

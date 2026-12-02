@@ -6,7 +6,7 @@ import { PALETAS } from "@/config/diseno";
 import { PLANTILLAS } from "@/config/plantillas";
 import { snapshotDeContrato } from "@/lib/capacidades";
 import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
-import { derivarDatosInvitacion, sugerirPlantilla } from "@/lib/invitacion";
+import { derivarDatosInvitacion, sugerirPlantilla, subtituloDeAniversario } from "@/lib/invitacion";
 import { SECCIONES_CONMUTABLES, seccionDisponible } from "@/lib/secciones";
 import type { Cortesia, Plan, TipoEvento } from "@/lib/tipos";
 import { analizarRegalo } from "@/lib/bancos";
@@ -34,7 +34,7 @@ const regalo = (seccion: string): Cortesia => ({ seccion, origen: "regalo", mont
 test("hay un formulario por cada tipo de evento y todos tienen nombre", () => {
   assert.deepEqual([...TIPOS].sort(), [...ORDEN_TIPOS_EVENTO].sort());
   for (const t of TIPOS) assert.ok(TIPOS_EVENTO[t], t);
-  assert.equal(TIPOS.length, 8);
+  assert.equal(TIPOS.length, 10);
 });
 
 test("los formularios de cada evento son distintos entre sí", () => {
@@ -46,7 +46,7 @@ test("los formularios de cada evento son distintos entre sí", () => {
 test("cada evento pregunta por su protagonista con sus propias palabras", () => {
   const protagonista: Record<TipoEvento, string> = {
     boda: "nombres_novios", xv_anos: "nombre_festejada", cumpleanos: "nombre_festejado",
-    baby_shower: "nombre_mama", bautizo: "nombre_bautizado", graduacion: "nombre_graduado",
+    baby_shower: "nombre_mama", bautizo: "nombre_bautizado", comunion: "nombre_comulgante", aniversario: "nombres_pareja", graduacion: "nombre_graduado",
     empresarial: "nombre_empresa", otro: "nombre_evento",
   };
   for (const t of TIPOS) {
@@ -207,6 +207,8 @@ const MINIMAS: Record<TipoEvento, Record<string, unknown>> = {
   cumpleanos: { nombre_festejado: "Andrés", edad_festejado: "30", fecha_fiesta: "2027-03-20", hora_fiesta: "20:00", lugar_fiesta: "Terraza Naco" },
   baby_shower: { nombre_mama: "Camila y Lucas", nombre_bebe: "Mateo", fecha_fiesta: "2027-03-20", hora_fiesta: "15:00", lugar_fiesta: "Club Naco" },
   bautizo: { nombre_bautizado: "Sofía", fecha_bautizo: "2027-03-20", hora_ceremonia: "11:00", lugar_ceremonia: "Catedral Primada", hora_celebracion: "13:00", lugar_celebracion: "Salón de la familia" },
+  comunion: { nombre_comulgante: "Mateo", fecha_comunion: "2027-03-20", hora_ceremonia: "10:00", lugar_ceremonia: "Parroquia Santa Teresita", hora_celebracion: "12:30", lugar_celebracion: "Salón de la familia" },
+  aniversario: { nombres_pareja: "Carmen & José", anios_juntos: "25", fecha_aniversario: "2027-03-20", hora_celebracion: "19:00", lugar_celebracion: "Salón Los Almendros" },
   graduacion: { nombre_graduado: "Dra. Camila Rodríguez", titulo_obtenido: "Licenciatura en Medicina", institucion: "UNIBE", fecha_graduacion: "2027-03-20", hora_ceremonia: "10:00", lugar_ceremonia: "Teatro Nacional", lugar_celebracion: "mismo lugar" },
   empresarial: { nombre_empresa: "Vitrexi", nombre_evento: "Gala de Innovación", fecha_evento_corp: "2027-03-20", hora_evento_corp: "19:00", lugar_evento_corp: "Hotel Embajador" },
   otro: { nombre_evento: "Aniversario de Rosa y Pedro", fecha_fiesta: "2027-03-20", hora_fiesta: "19:00", lugar_fiesta: "Casa Familiar" },
@@ -397,4 +399,71 @@ test("un enlace puede ir solo o con su nombre: sin nombre no se inventa ninguno"
       { titulo: "", detalle: "https://c.com/3" },
     ]
   );
+});
+
+// ---- Primera comunión y aniversario
+
+const derivar = (t: TipoEvento, r: Record<string, unknown>) => derivarDatosInvitacion(t, { ...MINIMAS[t], ...r }, "18095550101", null).datos;
+
+test("la comunión nombra a quien comulga, la misa y la celebración, cada una con su hora", () => {
+  const d = derivar("comunion", { anfitriones: "Sus papás, Ana y Luis" });
+  assert.equal(d.titulo, "Mateo");
+  assert.equal(d.subtitulo, "Su primera comunión");
+  assert.equal(d.frase, "Te invitan Sus papás, Ana y Luis");
+  assert.match(d.lugares[0].nombre, /^Misa · 10:00/);
+  assert.match(d.lugares[1].nombre, /^Celebración · 12:30/);
+  assert.equal(d.lugares.length, 2);
+  assert.equal(d.fechaEvento, "2027-03-20");
+  assert.equal(d.mensajeFinal, "Gracias por acompañarnos en este día tan especial");
+});
+
+test("la comunión con celebración en el mismo lugar muestra un solo lugar", () => {
+  const d = derivar("comunion", { lugar_celebracion: "mismo lugar" });
+  assert.deepEqual(d.lugares.map((l) => l.nombre), ["Misa"]);
+});
+
+test("el aniversario dice «Bodas de Plata» en los clásicos y «N años juntos» en el resto", () => {
+  assert.equal(subtituloDeAniversario("25"), "Bodas de Plata · 25 años");
+  assert.equal(subtituloDeAniversario("50"), "Bodas de Oro · 50 años");
+  assert.equal(subtituloDeAniversario("30 años"), "Bodas de Perla · 30 años");
+  assert.equal(subtituloDeAniversario("12"), "12 años juntos");
+  assert.equal(subtituloDeAniversario("1"), "1 año juntos");
+  // Lo que no es un número razonable no se inventa.
+  for (const raro of ["", "muchos", "0", "150", "-5"]) {
+    assert.equal(subtituloDeAniversario(raro), raro === "-5" ? "5 años juntos" : "Nuestro aniversario", `«${raro}»`);
+  }
+});
+
+test("el aniversario lleva a la pareja, su subtítulo y la ceremonia solo si la hay", () => {
+  const solo = derivar("aniversario", {});
+  assert.equal(solo.titulo, "Carmen & José");
+  assert.equal(solo.subtitulo, "Bodas de Plata · 25 años");
+  assert.deepEqual(solo.lugares.map((l) => l.nombre), ["Celebración"]);
+  assert.equal(solo.horaEvento, "19:00");
+
+  const conMisa = derivar("aniversario", { hora_ceremonia: "17:00", lugar_ceremonia: "Iglesia San Estanislao" });
+  assert.match(conMisa.lugares[0].nombre, /^Ceremonia · 5:00/);
+  assert.match(conMisa.lugares[1].nombre, /^Celebración · 7:00/);
+  assert.equal(conMisa.lugares.length, 2);
+  assert.equal(conMisa.horaEvento, "17:00");
+  assert.equal(conMisa.mensajeFinal, "Gracias por ser parte de nuestra historia");
+});
+
+test("la historia del aniversario llega a la invitación (Popular en adelante)", () => {
+  const d = derivarDatosInvitacion("aniversario", { ...MINIMAS.aniversario, historia_pareja: "Nos conocimos hace años." }, "1", null, { plan: "popular" }).datos;
+  assert.equal(d.historia, "Nos conocimos hace años.");
+  assert.equal(d.secciones.historia, true);
+});
+
+test("la comunión y el aniversario respetan el plan igual que el resto: Esencial no pregunta lo que no incluye", () => {
+  for (const t of ["comunion", "aniversario"] as TipoEvento[]) {
+    const esencial = new Set(construirFormulario(t, "esencial").flatMap((b) => b.preguntas.map((p) => p.id)));
+    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "hitos_dia", "personas_especiales", "avisos_invitados"]) {
+      assert.ok(!esencial.has(prohibida), `${t}/esencial pregunta ${prohibida}`);
+    }
+    const premium = new Set(construirFormulario(t, "premium").flatMap((b) => b.preguntas.map((p) => p.id)));
+    for (const esperada of ["config_rsvp", "mesa_regalos", "hitos_dia", "personas_especiales", "vestimenta_colores"]) {
+      assert.ok(premium.has(esperada), `${t}/premium no pregunta ${esperada}`);
+    }
+  }
 });

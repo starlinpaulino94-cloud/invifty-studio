@@ -185,6 +185,8 @@ export const TIPOS_EVENTO: Record<TipoEvento, string> = {
   cumpleanos: "Cumpleaños",
   baby_shower: "Baby shower",
   bautizo: "Bautizo",
+  comunion: "Primera comunión",
+  aniversario: "Aniversario",
   graduacion: "Graduación",
   empresarial: "Empresarial",
   otro: "Otro",
@@ -192,7 +194,7 @@ export const TIPOS_EVENTO: Record<TipoEvento, string> = {
 
 /** El orden en que se ofrecen (selectores, catálogo público). */
 export const ORDEN_TIPOS_EVENTO: TipoEvento[] = [
-  "boda", "xv_anos", "cumpleanos", "baby_shower", "bautizo", "graduacion", "empresarial", "otro",
+  "boda", "aniversario", "xv_anos", "cumpleanos", "baby_shower", "bautizo", "comunion", "graduacion", "empresarial", "otro",
 ];
 
 export const ESTADOS: { id: EstadoPedido; nombre: string; color: string }[] = [

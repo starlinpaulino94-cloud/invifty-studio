@@ -5,7 +5,7 @@
  * para lo que no encaja en los demás: despedidas, aniversarios, reuniones…
  */
 export type TipoEvento =
-  | "boda" | "xv_anos" | "cumpleanos" | "baby_shower" | "bautizo" | "graduacion" | "empresarial" | "otro";
+  | "boda" | "xv_anos" | "cumpleanos" | "baby_shower" | "bautizo" | "comunion" | "aniversario" | "graduacion" | "empresarial" | "otro";
 export type Plan = "esencial" | "popular" | "premium" | "luxury";
 
 /**

@@ -19,7 +19,7 @@ create unique index clientes_telefono_idx on public.clientes (telefono);
 create table public.pedidos (
   id            uuid primary key default gen_random_uuid(),
   cliente_id    uuid not null references public.clientes(id) on delete cascade,
-  tipo_evento   text not null check (tipo_evento in ('boda','xv_anos','cumpleanos','baby_shower','bautizo','graduacion','empresarial','otro')),
+  tipo_evento   text not null check (tipo_evento in ('boda','xv_anos','cumpleanos','baby_shower','bautizo','comunion','aniversario','graduacion','empresarial','otro')),
   plan          text not null check (plan in ('esencial','popular','premium','luxury')),
   extras        text[] not null default '{}',   -- ej: {bilingue, dominio_propio, galeria_post_evento, urgente_24h}
   fecha_evento  date,
