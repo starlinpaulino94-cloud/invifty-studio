@@ -371,8 +371,8 @@ itinerario y mesa de regalos; desde Luxury: video de portada.
 - **Las invitaciones HTML también obedecen al plan**: cada parte del diseño se liga a
   una sección (se sugiere sola por su id o título, o se declara con `data-seccion`) y,
   si el pedido no la tiene, se oculta.
-- **8 tipos de evento, cada uno con su formulario**: boda, XV años, cumpleaños, baby
-  shower, bautizo, graduación, empresarial y otro. Lo que cada plan pregunta sale de
+- **10 tipos de evento, cada uno con su formulario**: boda, aniversario, XV años,
+  cumpleaños, baby shower, bautizo, primera comunión, graduación, empresarial y otro. Lo que cada plan pregunta sale de
   las secciones que incluye.
 
 **Catálogo público de modelos** (`/modelos`, sin sesión, no indexable): para mandarle al

@@ -34,6 +34,9 @@ export const FOTOS_PUBLICAS: Record<TipoEvento, string[]> = {
   cumpleanos: ["quince-6-celebracion"],
   baby_shower: ["baby-3-recien-nacido"],
   bautizo: ["baby-3-recien-nacido"],
+  // Sin fotos verificadas de un niño ni de una pareja mayor: el diseño se muestra sin foto.
+  comunion: [],
+  aniversario: [],
   graduacion: [],
   empresarial: [],
   otro: ["quince-6-celebracion"],
@@ -165,6 +168,36 @@ function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
           { hora: "11:00", actividad: "Ceremonia" }, { hora: "13:00", actividad: "Almuerzo" }, { hora: "14:30", actividad: "Pastel y brindis" },
         ],
         avisos_invitados: [{ titulo: "Niños", texto: "Habrá un espacio de juegos para los más pequeños." }],
+        ...rsvp,
+      };
+    case "comunion":
+      return {
+        nombre_comulgante: "Mateo Andrés", anfitriones: "Sus papás, Ana y Luis", fecha_comunion: evento,
+        hora_ceremonia: "10:00", lugar_ceremonia: "Parroquia Santa Teresita, Santo Domingo",
+        hora_celebracion: "12:30", lugar_celebracion: "Salón de la familia, Los Prados", tema_fiesta: "tierno",
+        dress_code: "semiformal", frase_portada: "Hoy Jesús viene a mi corazón por primera vez",
+        mensaje_papas: "Hoy nuestro hijo recibe por primera vez a Jesús y queremos compartir este día tan especial contigo.",
+        personas_especiales: [{ rol: "Padrino de comunión", nombre: "Luis Herrera" }, { rol: "Catequista", nombre: "Carmen Rodríguez" }],
+        hashtag: "#ComunionDeMateo", mesa_regalos: regalos,
+        hitos_dia: [
+          { hora: "10:00", actividad: "Misa de primera comunión" }, { hora: "12:30", actividad: "Almuerzo" }, { hora: "14:00", actividad: "Pastel y brindis" },
+        ],
+        avisos_invitados: [{ titulo: "Niños", texto: "Habrá un espacio de juegos para los más pequeños." }],
+        ...rsvp,
+      };
+    case "aniversario":
+      return {
+        nombres_pareja: "Carmen & José", anios_juntos: "25", anfitriones: "Sus hijos, Ana y Luis", fecha_aniversario: evento,
+        hora_ceremonia: "17:00", lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana",
+        hora_celebracion: "19:00", lugar_celebracion: "Salón Los Almendros, Casa de Campo, La Romana",
+        tema_fiesta: "clasico_elegante", dress_code: "formal", frase_portada: "Y seguimos eligiéndonos cada día",
+        historia_pareja: "Nos conocimos hace más de veinticinco años y desde entonces cada día ha sido una razón para elegirnos de nuevo. Queremos celebrarlo con quienes nos han acompañado en el camino.",
+        personas_especiales: [{ rol: "Hijos", nombre: "Ana y Luis Herrera" }], hashtag: "#CarmenYJose25",
+        mesa_regalos: regalos,
+        hitos_dia: [
+          { hora: "17:00", actividad: "Renovación de votos" }, { hora: "19:00", actividad: "Cena" }, { hora: "21:00", actividad: "Brindis y vals" },
+        ],
+        avisos_invitados: [{ titulo: "Parqueo", texto: "Hay parqueo gratuito frente al salón." }],
         ...rsvp,
       };
     case "graduacion":

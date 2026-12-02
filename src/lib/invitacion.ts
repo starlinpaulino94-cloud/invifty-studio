@@ -155,6 +155,8 @@ export function sugerirPlantilla(tipoEvento: TipoEvento, respuestas: Record<stri
     cumpleanos: "deco",
     baby_shower: "acuarela",
     bautizo: "arco",
+    comunion: "arco",
+    aniversario: "editorial",
     graduacion: "editorial",
     empresarial: "moderna",
     otro: "botanica",
@@ -170,6 +172,8 @@ export function plantillasSugeridasPara(tipoEvento: TipoEvento): string[] {
     cumpleanos: ["deco", "barroco", "celestial", "cinema", "jardin", "boho", "moderna", "acuarela"],
     baby_shower: ["acuarela", "botanica", "jardin", "arco", "boho", "moderna", "celestial"],
     bautizo: ["arco", "acuarela", "celestial", "editorial", "jardin", "botanica", "moderna"],
+    comunion: ["arco", "celestial", "acuarela", "editorial", "jardin", "botanica", "moderna"],
+    aniversario: ["editorial", "jardin", "barroco", "arco", "botanica", "celestial", "boho", "moderna"],
     graduacion: ["editorial", "moderna", "cinema", "deco", "barroco", "boho", "arco"],
     empresarial: ["moderna", "cinema", "editorial", "deco", "barroco"],
     otro: ["botanica", "jardin", "acuarela", "arco", "boho", "tropical", "celestial"],
@@ -190,7 +194,10 @@ function mensajeFinalPorEvento(tipoEvento: TipoEvento): string {
     case "baby_shower":
       return "Gracias por ser parte de esta dulce espera";
     case "bautizo":
+    case "comunion":
       return "Gracias por acompañarnos en este día tan especial";
+    case "aniversario":
+      return "Gracias por ser parte de nuestra historia";
     case "empresarial":
       return "Será un honor contar con su presencia";
     default:
@@ -211,6 +218,23 @@ function esMismoLugar(valor: string): boolean {
 }
 
 /** «Te invitan Ana y Luis», si el cliente dijo quién invita. */
+/**
+ * El nombre de las bodas por años cumplidos (Plata, Oro…). Solo los que se
+ * dicen así de verdad; el resto es «N años juntos». Lo que no es un número
+ * razonable no se inventa: queda el genérico.
+ */
+const NOMBRES_ANIVERSARIO: Record<number, string> = {
+  10: "Estaño", 15: "Cristal", 20: "Porcelana", 25: "Plata", 30: "Perla",
+  35: "Coral", 40: "Rubí", 45: "Zafiro", 50: "Oro", 55: "Esmeralda", 60: "Diamante",
+};
+
+export function subtituloDeAniversario(aniosTexto: string): string {
+  const n = Number.parseInt(aniosTexto.replace(/\D/g, ""), 10);
+  if (!Number.isFinite(n) || n < 1 || n > 99) return "Nuestro aniversario";
+  const nombre = NOMBRES_ANIVERSARIO[n];
+  return nombre ? `Bodas de ${nombre} · ${n} años` : `${n} ${n === 1 ? "año" : "años"} juntos`;
+}
+
 function invitan(anfitriones: string): string {
   return anfitriones ? `Te invitan ${anfitriones}` : "";
 }
@@ -365,6 +389,42 @@ export function derivarDatosInvitacion(
         datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
       }
       datos.horaEvento = horaCeremonia;
+      break;
+    }
+
+    case "comunion": {
+      datos.titulo = texto(r, "nombre_comulgante") || "Su Primera Comunión";
+      datos.subtitulo = "Su primera comunión";
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_comunion") || datos.fechaEvento;
+      const horaMisa = texto(r, "hora_ceremonia");
+      const horaCelebracion = texto(r, "hora_celebracion");
+      const misa = texto(r, "lugar_ceremonia");
+      const celebracion = texto(r, "lugar_celebracion");
+      const dos = !!misa && !!celebracion && !esMismoLugar(celebracion);
+      if (misa) datos.lugares.push({ nombre: dos ? conHora("Misa", horaMisa) : "Misa", detalle: misa });
+      if (celebracion && !esMismoLugar(celebracion)) {
+        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+      }
+      datos.horaEvento = horaMisa || horaCelebracion;
+      break;
+    }
+
+    case "aniversario": {
+      datos.titulo = texto(r, "nombres_pareja") || "Nuestro Aniversario";
+      datos.subtitulo = subtituloDeAniversario(texto(r, "anios_juntos"));
+      datos.frase = datos.frase || invitan(texto(r, "anfitriones"));
+      datos.fechaEvento = texto(r, "fecha_aniversario") || datos.fechaEvento;
+      const horaCeremonia = texto(r, "hora_ceremonia");
+      const horaCelebracion = texto(r, "hora_celebracion");
+      const ceremonia = texto(r, "lugar_ceremonia");
+      const celebracion = texto(r, "lugar_celebracion");
+      const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
+      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (celebracion && !esMismoLugar(celebracion)) {
+        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+      }
+      datos.horaEvento = horaCeremonia || horaCelebracion;
       break;
     }
 

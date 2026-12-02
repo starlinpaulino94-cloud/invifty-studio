@@ -1194,6 +1194,264 @@ const BLOQUES_BAUTIZO: Bloque[] = [
 ];
 
 // ============================================================
+// PRIMERA COMUNIÓN
+// ============================================================
+
+const BLOQUES_COMUNION: Bloque[] = [
+  {
+    id: "comulgante",
+    titulo: "Quién hace la comunión",
+    preguntas: [
+      {
+        id: "nombre_comulgante",
+        tipo: "texto",
+        titulo: "¿Cómo se llama quien hace su primera comunión?",
+        subtitulo: "Nombre tal como aparecerá en la invitación.",
+        placeholder: "Ej. Mateo Andrés",
+        requerida: true,
+      },
+      { id: "anfitriones", tipo: "texto", titulo: "¿Quiénes invitan?", subtitulo: "Aparece como «Te invitan…».", placeholder: "Ej. Sus papás, Ana y Luis" },
+    ],
+  },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugares",
+    descripcion: "Los datos clave para que nadie se pierda la misa.",
+    preguntas: [
+      { id: "fecha_comunion", tipo: "fecha", titulo: "¿Qué día es la primera comunión?", requerida: true },
+      { id: "hora_ceremonia", tipo: "hora", titulo: "¿A qué hora es la misa?", requerida: true },
+      {
+        id: "lugar_ceremonia",
+        tipo: "textarea",
+        titulo: "¿Dónde será la misa?",
+        subtitulo: "Nombre de la iglesia y dirección para el mapa.",
+        placeholder: "Ej. Parroquia Santa Teresita, Santo Domingo",
+        requerida: true,
+      },
+      { id: "hora_celebracion", tipo: "hora", titulo: "¿A qué hora es la celebración? (si hay)" },
+      {
+        id: "lugar_celebracion",
+        tipo: "textarea",
+        titulo: "¿Y la celebración?",
+        subtitulo: "Si es en el mismo lugar, escribe «mismo lugar». Si no hay, continúa.",
+        placeholder: "Ej. Salón de la familia, Los Prados",
+      },
+    ],
+  },
+  {
+    id: "estilo",
+    titulo: "El estilo de la invitación",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo imaginan?",
+        opciones: [
+          { valor: "tierno", etiqueta: "Tierno y delicado", emoji: "🕊️", descripcion: "Acuarela y colores suaves" },
+          { valor: "elegante", etiqueta: "Elegante", emoji: "✨", descripcion: "Sobrio y fino" },
+          { valor: "romantico_floral", etiqueta: "Floral", emoji: "🌸", descripcion: "Flores y follaje" },
+          { valor: "minimalista", etiqueta: "Minimalista", emoji: "◻️", descripcion: "Limpio y sereno" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefieren?",
+        subtitulo: "Los círculos muestran los colores exactos de su invitación.",
+        opciones: PALETAS_SUAVES,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: DRESS_CODES_LIBRES },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escribe la suya.",
+        opciones: frases([
+          ["Dejen que los niños vengan a mí — Mateo 19:14", "Dejen que los niños vengan a mí (Mt. 19:14)", "🕊️"],
+          ["Yo soy el pan de vida — Juan 6:35", "Yo soy el pan de vida (Jn. 6:35)", "🍞"],
+          ["Hoy Jesús viene a mi corazón por primera vez", "Hoy Jesús viene a mi corazón por primera vez", "✝️"],
+          ["Con el corazón agradecido, te invitamos a compartir este día", "Con el corazón agradecido, te invitamos…", "💛"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "mensaje_papas",
+    titulo: "Un mensaje de la familia",
+    pregunta: "¿Qué quieren contarles a sus invitados?",
+    subtitulo: "Qué significa este día para ustedes, cómo se preparó, lo que le desean.",
+    placeholder: "Hoy nuestro hijo recibe por primera vez a Jesús y queremos...",
+  }),
+  bPersonas({
+    titulo: "Quién acompaña",
+    descripcion: "Quienes acompañan en la comunión tienen su propia sección.",
+    pregunta: "¿A quiénes quieren nombrar en la invitación?",
+    subtitulo: "Padrinos, catequista, abuelos… Agrega los que quieras. Si prefieren no incluir esta sección, continúen sin llenar nada.",
+    rol: "Ej. Padrino de comunión",
+    nombre: "Ej. Luis Herrera",
+  }),
+  bFotos({
+    titulo: "Fotos",
+    pregunta: "Suban sus fotos favoritas",
+    hashtag: { titulo: "¿Tienen un hashtag para la comunión?", subtitulo: "Si no tienen, continúen.", placeholder: "Ej. #ComunionDeMateo" },
+  }),
+  bMusica([
+    { valor: "instrumental_romantico", etiqueta: "Instrumental suave", emoji: "🎻", descripcion: "Piano y cuerdas" },
+    { valor: "acustico", etiqueta: "Acústico", emoji: "🎸", descripcion: "Guitarra y voz, íntimo" },
+    { valor: "balada", etiqueta: "Alabanza / balada", emoji: "🎤", descripcion: "Emotiva y cálida" },
+    { valor: "cancion_propia", etiqueta: "Su canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+  ]),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Niños", texto: "Ej. Habrá un espacio de juegos para los más pequeños." }),
+  bCronograma({
+    titulo: "Programa de la comunión",
+    pregunta: "Arma el programa del día",
+    ejemplo: "Ej.: 10:00 AM Misa · 12:00 PM Almuerzo · 2:00 PM Pastel y brindis",
+    actividad: "Ej. Misa de primera comunión",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Una lista de regalos, una cuenta bancaria o las dos." }),
+  bRecordatorio("¡Falta poco! Te esperamos este sábado en la primera comunión de Mateo. 🕊️"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
+// ANIVERSARIO
+// ============================================================
+
+const BLOQUES_ANIVERSARIO: Bloque[] = [
+  {
+    id: "pareja",
+    titulo: "La pareja",
+    preguntas: [
+      {
+        id: "nombres_pareja",
+        tipo: "texto",
+        titulo: "¿Cómo se llaman?",
+        subtitulo: "Los nombres tal como aparecerán en la invitación.",
+        placeholder: "Ej. Carmen & José",
+        requerida: true,
+      },
+      {
+        id: "anios_juntos",
+        tipo: "texto",
+        titulo: "¿Cuántos años cumplen juntos?",
+        subtitulo: "Solo el número. Si es uno de los clásicos (25, 50…) la invitación dice «Bodas de Plata», «Bodas de Oro».",
+        placeholder: "Ej. 25",
+      },
+      { id: "anfitriones", tipo: "texto", titulo: "¿Quiénes invitan?", subtitulo: "Aparece como «Te invitan…». Si son ustedes, continúen.", placeholder: "Ej. Sus hijos, Ana y Luis" },
+    ],
+  },
+  {
+    id: "fecha_lugar",
+    titulo: "Fecha y lugares",
+    descripcion: "Los datos clave para que nadie se pierda la celebración.",
+    preguntas: [
+      { id: "fecha_aniversario", tipo: "fecha", titulo: "¿Qué día es la celebración?", requerida: true },
+      { id: "hora_ceremonia", tipo: "hora", titulo: "¿A qué hora es la misa o renovación de votos? (si hay)" },
+      {
+        id: "lugar_ceremonia",
+        tipo: "textarea",
+        titulo: "¿Dónde será la misa o renovación de votos?",
+        subtitulo: "Si no hay ceremonia, continúen.",
+        placeholder: "Ej. Iglesia San Estanislao, Altos de Chavón",
+      },
+      { id: "hora_celebracion", tipo: "hora", titulo: "¿A qué hora es la celebración?", requerida: true },
+      {
+        id: "lugar_celebracion",
+        tipo: "textarea",
+        titulo: "¿Dónde será la celebración?",
+        subtitulo: "Nombre del lugar y dirección para el mapa. Si es el mismo de la ceremonia, escribe «mismo lugar».",
+        placeholder: "Ej. Salón Los Almendros, Casa de Campo",
+        requerida: true,
+      },
+    ],
+  },
+  {
+    id: "estilo",
+    titulo: "El estilo de la invitación",
+    preguntas: [
+      {
+        id: "tema_fiesta",
+        tipo: "seleccion",
+        titulo: "¿Qué estilo imaginan?",
+        opciones: [
+          { valor: "clasico_elegante", etiqueta: "Clásico elegante", emoji: "🥂", descripcion: "Atemporal, sobrio y fino" },
+          { valor: "romantico_floral", etiqueta: "Romántico floral", emoji: "🌸", descripcion: "Flores, suavidad y detalle" },
+          { valor: "minimalista", etiqueta: "Minimalista moderno", emoji: "◻️", descripcion: "Limpio, tipografía protagonista" },
+          { valor: "tropical", etiqueta: "Tropical", emoji: "🌴", descripcion: "Verde, caribeño y fresco" },
+        ],
+        requerida: true,
+      },
+      {
+        id: "paleta_colores",
+        tipo: "seleccion",
+        titulo: "¿Qué paleta de colores prefieren?",
+        subtitulo: "Los círculos muestran los colores exactos de su invitación.",
+        opciones: PALETAS_BODA,
+        requerida: true,
+      },
+      PREGUNTA_ADORNO,
+      { id: "dress_code", tipo: "seleccion", titulo: "¿Hay código de vestimenta?", opciones: DRESS_CODES_LIBRES },
+      {
+        id: "frase_portada",
+        tipo: "seleccion",
+        titulo: "La frase de portada",
+        subtitulo: "Aparece al abrir la invitación. Elige una o escriban la suya.",
+        opciones: frases([
+          ["Y seguimos eligiéndonos cada día", "Y seguimos eligiéndonos cada día", "💍"],
+          ["Años de historia, toda una vida de amor", "Años de historia, toda una vida de amor", "❤️"],
+          ["Gracias por caminar juntos todos estos años", "Gracias por caminar juntos todos estos años", "🥂"],
+          ["El amor que se cuida, perdura", "El amor que se cuida, perdura", "🌿"],
+        ]),
+      },
+    ],
+  },
+  bHistoria({
+    preguntaId: "historia_pareja",
+    titulo: "Su historia",
+    pregunta: "Cuéntennos su historia",
+    subtitulo: "Cómo se conocieron, lo que han vivido, lo que significa celebrar estos años. Un par de párrafos bastan.",
+    placeholder: "Nos conocimos hace muchos años y desde entonces...",
+  }),
+  bPersonas({
+    titulo: "Quién acompaña",
+    descripcion: "La familia y quienes los acompañan tienen su propia sección.",
+    pregunta: "¿A quiénes quieren nombrar en la invitación?",
+    subtitulo: "Hijos, nietos, padrinos de boda… Agreguen los que quieran. Si prefieren no incluir esta sección, continúen sin llenar nada.",
+    rol: "Ej. Hijos",
+    nombre: "Ej. Ana y Luis Herrera",
+  }),
+  bFotos({
+    titulo: "Fotos",
+    pregunta: "Suban sus fotos favoritas",
+    subtitulo: "Una foto de la boda y las de estos años quedan muy bien juntas. La primera será la portada.",
+    hashtag: { titulo: "¿Tienen un hashtag para el aniversario?", subtitulo: "Si no tienen, continúen.", placeholder: "Ej. #CarmenYJose25" },
+  }),
+  bMusica([
+    { valor: "instrumental_romantico", etiqueta: "Instrumental romántico", emoji: "🎻", descripcion: "Piano y cuerdas" },
+    { valor: "acustico", etiqueta: "Acústico", emoji: "🎸", descripcion: "Guitarra y voz, íntimo" },
+    { valor: "balada", etiqueta: "Balada", emoji: "🎤", descripcion: "Emotiva y cálida" },
+    { valor: "cancion_propia", etiqueta: "Nuestra canción", emoji: "🎧", descripcion: "Indícanos cuál en el siguiente paso" },
+  ]),
+  bRsvp(),
+  bPreguntasRsvp(),
+  bAvisos({ titulo: "Ej. Parqueo", texto: "Ej. Hay parqueo gratuito frente al salón." }),
+  bCronograma({
+    titulo: "Programa de la celebración",
+    pregunta: "Arma el programa del día",
+    ejemplo: "Ej.: 5:00 PM Misa · 7:00 PM Cena · 9:00 PM Brindis y vals",
+    actividad: "Ej. Renovación de votos",
+  }),
+  bRegalos({ titulo: "Regalos", pregunta: "¿Dónde pueden aportar o comprar regalos tus invitados?", subtitulo: "Una lista de regalos, una cuenta bancaria o las dos." }),
+  bRecordatorio("¡Falta poco! Te esperamos este sábado para celebrar juntos. 🥂"),
+  ...bPersonalizacion(),
+];
+
+// ============================================================
 // GRADUACIÓN
 // ============================================================
 
@@ -1608,6 +1866,8 @@ export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
   cumpleanos: conVestimenta(BLOQUES_CUMPLEANOS),
   baby_shower: conVestimenta(BLOQUES_BABY_SHOWER),
   bautizo: conVestimenta(BLOQUES_BAUTIZO),
+  comunion: conVestimenta(BLOQUES_COMUNION),
+  aniversario: conVestimenta(BLOQUES_ANIVERSARIO),
   graduacion: conVestimenta(BLOQUES_GRADUACION),
   empresarial: conVestimenta(BLOQUES_EMPRESARIAL),
   otro: conVestimenta(BLOQUES_OTRO),

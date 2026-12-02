@@ -201,6 +201,71 @@ const ARQUETIPOS: Record<TipoEvento, [Arquetipo, Arquetipo, Arquetipo]> = {
       densidad: "equilibrado",
     },
   ],
+  comunion: [
+    {
+      nombre: "Luz y sencillez",
+      idea: "Blancos, marfiles y un toque de oro: la solemnidad de la primera comunión, con calidez.",
+      combos: [
+        { plantilla: "editorial", paleta: "marfil_oro", tipografia: "clasica_real" },
+        { plantilla: "arco", paleta: "champan_perla", tipografia: "delicada" },
+        { plantilla: "celestial", paleta: "azul_plata", tipografia: "celeste" },
+      ],
+      densidad: "sobrio",
+    },
+    {
+      nombre: "Ternura floral",
+      idea: "Flores discretas y pasteles: tierno para quien comulga y elegante para los invitados.",
+      combos: [
+        { plantilla: "acuarela", paleta: "lavanda_perla", tipografia: "romantica" },
+        { plantilla: "jardin", paleta: "blanco_verde", tipografia: "romantica" },
+        { plantilla: "botanica", paleta: "durazno_crema", tipografia: "delicada" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Cielo y estrellas",
+      idea: "Azules serenos y puntos de luz: la ceremonia contada como una bendición.",
+      combos: [
+        { plantilla: "celestial", paleta: "celeste_nube", tipografia: "celeste" },
+        { plantilla: "celestial", paleta: "azul_rey_oro", tipografia: "celeste" },
+        { plantilla: "moderna", paleta: "azul_plata", tipografia: "moderna" },
+      ],
+      densidad: "equilibrado",
+    },
+  ],
+  aniversario: [
+    {
+      nombre: "Bodas de oro",
+      idea: "Dorados medidos sobre fondo oscuro y serif romana: la solemnidad de los años cumplidos, hecha con oficio.",
+      combos: [
+        { plantilla: "editorial", paleta: "dorado_negro", tipografia: "clasica_real" },
+        { plantilla: "barroco", paleta: "marfil_oro", tipografia: "editorial" },
+        { plantilla: "arco", paleta: "champan_perla", tipografia: "clasica_real" },
+      ],
+      densidad: "equilibrado",
+    },
+    {
+      nombre: "Jardín de siempre",
+      idea: "Verdes y flores discretas: la historia de la pareja contada como un paseo por el jardín que cuidaron.",
+      combos: [
+        { plantilla: "jardin", paleta: "bosque_crema", tipografia: "romantica" },
+        { plantilla: "botanica", paleta: "blanco_verde", tipografia: "delicada" },
+        { plantilla: "acuarela", paleta: "rosa_dorado", tipografia: "romantica" },
+      ],
+      densidad: "extravagante",
+      riesgo: "Pide fotos con naturaleza; con fotos de estudio pierde parte del encanto.",
+    },
+    {
+      nombre: "Moderno y sereno",
+      idea: "Líneas limpias y tipografía protagonista: celebrar los años sin nostalgia de más.",
+      combos: [
+        { plantilla: "moderna", paleta: "blanco_negro", tipografia: "moderna" },
+        { plantilla: "editorial", paleta: "azul_plata", tipografia: "editorial" },
+        { plantilla: "arco", paleta: "durazno_crema", tipografia: "delicada" },
+      ],
+      densidad: "sobrio",
+    },
+  ],
   graduacion: [
     {
       nombre: "Gala académica",
@@ -386,6 +451,40 @@ const COPY: Record<TipoEvento, { subtitulo: string; frase: string; mensajeFinal:
       subtitulo: "Te invitamos a su bautizo",
       frase: "Con el corazón agradecido, queremos compartir este día contigo.",
       mensajeFinal: "Tu presencia es una bendición.",
+    },
+  ],
+  comunion: [
+    {
+      subtitulo: "Su primera comunión",
+      frase: "Hoy Jesús viene a su corazón por primera vez.",
+      mensajeFinal: "Gracias por acompañarnos en este día tan especial.",
+    },
+    {
+      subtitulo: "Celebramos su primera comunión",
+      frase: "Dejen que los niños vengan a mí.",
+      mensajeFinal: "Nos hará felices compartirlo contigo.",
+    },
+    {
+      subtitulo: "Te invitamos a su primera comunión",
+      frase: "Con el corazón agradecido, queremos compartir este día contigo.",
+      mensajeFinal: "Tu presencia es una bendición.",
+    },
+  ],
+  aniversario: [
+    {
+      subtitulo: "Celebramos nuestro aniversario",
+      frase: "Y seguimos eligiéndonos cada día.",
+      mensajeFinal: "Gracias por ser parte de nuestra historia.",
+    },
+    {
+      subtitulo: "Años de historia",
+      frase: "Toda una vida de amor.",
+      mensajeFinal: "Nos hará muy felices contar contigo.",
+    },
+    {
+      subtitulo: "Brindemos por estos años",
+      frase: "Gracias por caminar juntos.",
+      mensajeFinal: "Te esperamos para celebrar juntos.",
     },
   ],
   graduacion: [
