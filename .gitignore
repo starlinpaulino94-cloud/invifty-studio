@@ -40,3 +40,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Respaldos: contienen datos de clientes. Nunca al repositorio.
+/respaldo-fotos/
+/respaldos/
+respaldo-*.sql
+respaldo-*.sql.gz
+*.age
+# Clave PRIVADA de age (la que descifra los respaldos): jamás aquí.
+age-clave*.txt
+clave-age*.txt

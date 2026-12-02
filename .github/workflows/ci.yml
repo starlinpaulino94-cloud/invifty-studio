@@ -26,7 +26,7 @@ jobs:
         run: |
           set +e
           HALLAZGOS=$(git grep -nIE \
-            'eyJ[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{20,}|sb_(secret|publishable)_[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9-]{20,}|re_[A-Za-z0-9]{24,}|postgres(ql)?://[^:]+:[^@/]{8,}@' \
+            'eyJ[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{20,}|sb_(secret|publishable)_[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9-]{20,}|re_[A-Za-z0-9]{24,}|AGE-SECRET-KEY-1[A-Z0-9]{50,}|postgres(ql)?://[^:]+:[^@/]{8,}@' \
             -- ':!package-lock.json')
           if [ -n "$HALLAZGOS" ]; then
             echo "❌ Hay algo con forma de credencial en el repositorio:"
