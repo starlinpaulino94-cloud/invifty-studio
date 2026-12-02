@@ -169,6 +169,26 @@ export function Contador({
    BOTONES DE UBICACIÓN Y CALENDARIO
    ============================================================ */
 
+/**
+ * El mapa del lugar dentro de la invitación, sin pedir nada a nadie: el
+ * embed de Google Maps por dirección no necesita clave. Carga solo cuando el
+ * invitado llega hasta él (lazy) y no manda el origen (referrerPolicy).
+ */
+export function MapaIncrustado({ direccion }: { direccion: string }) {
+  const q = encodeURIComponent(direccion.replace(/\s*\n\s*/g, ", ").trim());
+  return (
+    <div className="rounded-lg overflow-hidden mb-5" style={{ border: "1px solid var(--inv-linea)" }}>
+      <iframe
+        title={`Mapa: ${direccion.split(/[,\n]/)[0]}`}
+        src={`https://www.google.com/maps?q=${q}&output=embed`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="block w-full h-44 border-0"
+      />
+    </div>
+  );
+}
+
 export function BotonesMapa({ direccion }: { direccion: string }) {
   const q = encodeURIComponent(direccion);
   return (

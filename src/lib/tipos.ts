@@ -228,6 +228,13 @@ export interface DatosInvitacion {
   mensajeFinal?: string;
   /** Enlace directo a un audio (mp3) para la música de fondo */
   musicaUrl?: string;
+  /**
+   * Detalle de la vestimenta: muestras de color sugeridas, el color que se
+   * prefiere evitar y una nota. Todo opcional; sin esto solo sale el código.
+   */
+  dressCodeDetalle?: { colores: string[]; evitar: string; nota: string };
+  /** Enseñar el mapa de cada lugar dentro de la invitación. Por defecto sí. */
+  mapaIncrustado?: boolean;
   /** Corte de honor, padrinos, damas, ponentes… */
   padrinos?: { rol: string; nombre: string }[];
   /** Avisos para los invitados: parqueo, niños, hospedaje, etc. */

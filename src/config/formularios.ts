@@ -1,5 +1,6 @@
 import type { Cortesia, Plan, TipoEvento } from "@/lib/tipos";
 import { PALETAS, muestraDePaleta, DENSIDADES } from "@/config/diseno";
+import { COLORES_VESTIMENTA } from "@/config/vestimenta";
 import { contratoDePedido, estadoDeCapacidad, type ContratoCapacidades } from "@/lib/capacidades";
 import { sanearCortesias, seccionDisponible, type SeccionId } from "@/lib/secciones";
 
@@ -392,6 +393,39 @@ const bRegalos = (o: { titulo?: string; pregunta: string; subtitulo: string }): 
     ],
     textoAgregar: "Agregar opción de regalo",
   }],
+});
+
+/**
+ * El detalle de la vestimenta: de qué colores y cuál evitar. Va justo después
+ * del bloque de estilo en los eventos que preguntan el código de vestimenta.
+ */
+const bVestimenta = (): Bloque => ({
+  id: "vestimenta",
+  titulo: "Qué ponerse",
+  descripcion: "«Formal» no dice de qué colores. Esto lo aclara en la invitación.",
+  requiere: sec("dress_code"),
+  preguntas: [
+    {
+      id: "vestimenta_colores",
+      tipo: "seleccion",
+      multiple: true,
+      titulo: "¿Qué colores sugieres a tus invitados?",
+      subtitulo: "Marca los que quieras, hasta 10. Si no hay paleta, continúa.",
+      opciones: COLORES_VESTIMENTA.map((c) => ({ valor: c.hex, etiqueta: c.nombre, colores: [c.hex] })),
+    },
+    {
+      id: "vestimenta_evitar",
+      tipo: "texto",
+      titulo: "¿Hay algún color que prefieras que no usen?",
+      placeholder: "Ej. blanco (es de la novia)",
+    },
+    {
+      id: "vestimenta_nota",
+      tipo: "textarea",
+      titulo: "¿Algo más sobre la vestimenta?",
+      placeholder: "Ej. Calzado cómodo, el jardín es de grama.",
+    },
+  ],
 });
 
 const bRecordatorio = (placeholder: string): Bloque => ({
@@ -1516,13 +1550,20 @@ const BLOQUES_OTRO: Bloque[] = [
   ...bPersonalizacion(),
 ];
 
+/** Añade «Qué ponerse» después del estilo, si el evento pregunta la vestimenta. */
+function conVestimenta(bloques: Bloque[]): Bloque[] {
+  const i = bloques.findIndex((b) => b.preguntas.some((p) => p.id === "dress_code"));
+  if (i < 0) return bloques;
+  return [...bloques.slice(0, i + 1), bVestimenta(), ...bloques.slice(i + 1)];
+}
+
 export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
-  boda: BLOQUES_BODA,
-  xv_anos: BLOQUES_XV,
-  cumpleanos: BLOQUES_CUMPLEANOS,
-  baby_shower: BLOQUES_BABY_SHOWER,
-  bautizo: BLOQUES_BAUTIZO,
-  graduacion: BLOQUES_GRADUACION,
-  empresarial: BLOQUES_EMPRESARIAL,
-  otro: BLOQUES_OTRO,
+  boda: conVestimenta(BLOQUES_BODA),
+  xv_anos: conVestimenta(BLOQUES_XV),
+  cumpleanos: conVestimenta(BLOQUES_CUMPLEANOS),
+  baby_shower: conVestimenta(BLOQUES_BABY_SHOWER),
+  bautizo: conVestimenta(BLOQUES_BAUTIZO),
+  graduacion: conVestimenta(BLOQUES_GRADUACION),
+  empresarial: conVestimenta(BLOQUES_EMPRESARIAL),
+  otro: conVestimenta(BLOQUES_OTRO),
 };
