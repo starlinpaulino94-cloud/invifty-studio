@@ -29,13 +29,17 @@ test("los derivados legados salen del catálogo: una sola fuente de verdad", () 
   }
 });
 
-test("lo vendido-sin-implementar NO sale por la API pública", () => {
-  // El QR individual se anuncia en la web pero el sistema no lo tiene.
-  // Hasta que exista, la API no puede prometerlo.
+test("lo vendido-sin-implementar NO sale por la API pública; lo real sí", () => {
+  // Lo que el sistema no tiene no se promete por la API. Hoy no queda nada
+  // vendido sin implementar: el QR por invitación existe desde 2026-12-03.
   const publico = catalogoPublico();
   const ids = publico.planes.flatMap((p) => p.capacidades.map((c) => c.id));
-  assert.ok(!ids.includes("qr_individual"), "salió el QR sin existir");
-  // Y lo real sí sale — incluidas las dos promesas que YA se cumplieron
+  assert.ok(ids.includes("qr_individual"), "el QR ya existe y debe anunciarse");
+  const premium = publico.planes.find((p) => p.id === "premium");
+  assert.ok(premium?.capacidades.some((c) => c.id === "qr_individual"));
+  const popular = publico.planes.find((p) => p.id === "popular");
+  assert.ok(!popular?.capacidades.some((c) => c.id === "qr_individual"), "Popular no incluye el QR");
+  // Y lo real sale — incluidas las dos promesas que YA se cumplieron
   // (2026-08-26): recordatorios y galería colaborativa.
   assert.ok(ids.includes("recordatorios"), "los recordatorios ya existen y deben anunciarse");
   assert.ok(ids.includes("galeria_post_evento"), "la galería ya existe y debe anunciarse");

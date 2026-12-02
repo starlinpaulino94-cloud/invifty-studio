@@ -1324,9 +1324,9 @@ const BLOQUES_GRADUACION: Bloque[] = [
 // EMPRESARIAL
 // ============================================================
 // La agenda, el registro y los ponentes son secciones del plan como las de
-// cualquier evento. El control de acceso con QR NO se pregunta mientras el
-// QR individual siga sin existir (planes.ts: «vendida_sin_implementar»): no
-// se le promete al cliente un pase que el sistema no genera.
+// cualquier evento. El control de acceso con QR NO se pregunta: el QR del
+// sistema es por invitación (hogar) y lo usa el anfitrión en la puerta; no es
+// un pase por asistente con registro, que es lo que pediría un congreso.
 
 const BLOQUES_EMPRESARIAL: Bloque[] = [
   {

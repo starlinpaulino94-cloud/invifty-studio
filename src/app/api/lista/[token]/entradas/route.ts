@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { limitar } from "@/lib/limite";
-import { personasValidas } from "@/lib/checkin";
+import { personasValidas, tieneQr } from "@/lib/checkin";
+import { contratoDePedido } from "@/lib/capacidades";
 import { registrarError } from "@/lib/registro";
 
 /**
@@ -22,11 +23,17 @@ async function invitacionDelToken(token: string) {
   const supabase = crearClienteAdmin();
   const { data } = await supabase
     .from("invitaciones")
-    .select("id")
+    .select("id, pedidos(plan, capacidades_contratadas)")
     .eq("token_lista", token)
     .maybeSingle();
-  return data;
+  if (!data) return null;
+  // La puerta es parte del QR: solo los planes que lo incluyen la usan,
+  // aunque alguien llame a la API sin pasar por el panel.
+  const pedido = data.pedidos as unknown as { plan: string; capacidades_contratadas: unknown } | null;
+  return { id: data.id as string, incluido: Boolean(pedido && tieneQr(contratoDePedido(pedido))) };
 }
+
+const SIN_QR = "El registro de entrada viene con los planes Premium y Luxury.";
 
 /* ---------- Registrar una entrada ---------- */
 
@@ -48,6 +55,7 @@ export async function POST(
 
   const invitacion = await invitacionDelToken(token);
   if (!invitacion) return NextResponse.json({ error: "Lista no encontrada" }, { status: 404 });
+  if (!invitacion.incluido) return NextResponse.json({ error: SIN_QR }, { status: 403 });
 
   const body = await req.json().catch(() => null);
   const nombre = String(body?.nombre ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
@@ -114,6 +122,7 @@ export async function DELETE(
 
   const invitacion = await invitacionDelToken(token);
   if (!invitacion) return NextResponse.json({ error: "Lista no encontrada" }, { status: 404 });
+  if (!invitacion.incluido) return NextResponse.json({ error: SIN_QR }, { status: 403 });
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body.id !== "string") {

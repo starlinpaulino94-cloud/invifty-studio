@@ -4,6 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import EditorInvitacion from "@/components/panel/EditorInvitacion";
+import { contratoDePedido, limite } from "@/lib/capacidades";
+import { resumenDeRondas, rondasDeCambios } from "@/lib/revision";
 import RevisionCliente, {
   type ComentarioPanel, type RevisionPanel,
 } from "@/components/panel/RevisionCliente";
@@ -178,6 +180,10 @@ export default async function PaginaEditorInvitacion({
         bloqueadaEn={invitacion.bloqueada_en ?? null}
         revisiones={revisiones}
         urlBase={urlBase}
+        rondas={resumenDeRondas(
+          rondasDeCambios(revisiones),
+          limite(contratoDePedido(pedido as { plan: string; capacidades_contratadas?: unknown }), "revisiones")
+        )}
       />
 
       <EditorInvitacion

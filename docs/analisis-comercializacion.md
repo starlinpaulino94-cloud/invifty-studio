@@ -17,9 +17,10 @@ cliente; ante las contradicciones **manda el catálogo** (el formulario se deriv
 | §2 Cortesías | ✅ Regalo o cobrada, con monto, nota, auditoría y permiso; se encienden al momento |
 | §4 Nueve contradicciones formulario ↔ catálogo | ✅ Resueltas: el formulario se deriva de las secciones. Prueba automática que las separa si vuelven a divergir |
 | §4 Solo cuatro tipos de evento | ✅ Ocho, cada uno con su formulario |
-| §3 Cuatro bloques por debajo del diseño que se vende (mapa, vestimenta, regalos, cierre) | ⏳ Pendiente |
+| §3 Cuatro bloques por debajo del diseño que se vende (mapa, vestimenta, regalos, cierre) | ✅ Hechos para las 12 plantillas; la mesa de regalos la elige el cliente (lista, cuenta o las dos) |
 | §5 Plantillas HTML sin ficha ni demo | ✅ Ficha (tipos de evento), secciones ligadas al plan y publicación en el catálogo público con datos de ejemplo |
-| §7 Cuentas de cobro vacías, QR individual, revisiones por plan, pago en línea | ⏳ Pendiente (decisiones y datos tuyos) |
+| §7 QR por invitación y revisiones por plan | ✅ QR activo y reservado a Premium y Luxury (validado en pantalla, hoja de QR y API de la puerta); revisiones sin tope anunciado, pero contadas por pedido |
+| §7 Cuentas de cobro vacías, pago en línea | ⏳ Pendiente (datos tuyos: las llenas tú en `src/config/cobro.ts`) |
 | §7 Respaldos, entorno de pruebas, monitoreo | ⏳ Pendiente |
 
 Hallazgos nuevos al construirlo:
@@ -92,9 +93,10 @@ aquí: son decisión del negocio.
 - Preguntas extra en el RSVP («¿Eres invitado de la novia o del novio?»)
 - Enlaces personales por hogar
 
-Siguen abiertas además dos que ya estaban anotadas: **revisiones incluidas por plan**
-(`revisiones: null` en los cuatro) y el **QR individual**, que Premium anuncia y el
-sistema no tiene (`vendida_sin_implementar`).
+Las dos que seguían abiertas se resolvieron el 2026-12-03: el **QR** pasó a ser real
+(un QR por invitación u hogar, con registro de entrada en la puerta; solo Premium y Luxury)
+y las **revisiones** quedan sin tope anunciado (`revisiones: null`), pero el panel cuenta las
+rondas de cambios que pide el cliente en cada pedido.
 
 ## 3. Las secciones de las capturas frente a los bloques del sistema
 
@@ -208,8 +210,8 @@ fuera de su plan no se apagan solas; ver la decisión B.
 | 1 | Secciones gobernadas por el plan + cortesías | No existe (§2, §6) |
 | 1b | Formulario y catálogo se contradicen en 9 puntos | El cliente llena datos que su plan no incluye, o no se le pide lo que sí pagó (§4) |
 | 2 | Cuentas de cobro | `src/config/cobro.ts` está **vacío**: la página de pago no enseña cuentas |
-| 3 | QR individual por invitado | Premium lo anuncia; no está hecho |
-| 4 | Revisiones incluidas por plan | Sin decidir en los cuatro planes |
+| 3 | QR por invitación | ✅ Real desde 2026-12-03: hoja imprimible por hogar y registro de entrada. Premium y Luxury. No es un QR por persona |
+| 4 | Revisiones incluidas por plan | ✅ Sin tope anunciado; el panel cuenta las rondas de cambios por pedido. Si más adelante pones un tope, `revisiones` en `planes.ts` y el aviso ya funcionan |
 | 5 | Plantillas editables | Subidas a la rama, **sin fusionar**; requiere la migración `20261202090000_plantillas-html.sql` |
 | 6 | Pasos manuales de `docs/informe-final.md` | Rotar la clave histórica, correr migraciones, `CRON_SECRET`. No puedo comprobar desde aquí cuáles ya hiciste |
 
@@ -262,4 +264,4 @@ fuera de su plan no se apagan solas; ver la decisión B.
 3. Plantillas HTML con secciones declaradas, ficha y demo automática (§6, 6–8).
 4. Subir los cuatro bloques propios al nivel de las capturas (§3).
 5. Cobro: llenar las cuentas ya; evaluar pago en línea después.
-6. QR individual, o quitarlo de la venta.
+6. ~~QR individual, o quitarlo de la venta.~~ Hecho: activo para Premium y Luxury.

@@ -105,12 +105,11 @@ test("un plan desconocido no revienta: cae a popular", () => {
 });
 
 test("puede() solo dice sí con capacidades activas", () => {
-  // Premium vende qr_individual como "vendida_sin_implementar" y Luxury
-  // tiene diseño "manual": el sistema NO puede ejecutarlas, y decir que
-  // sí sería mentir.
+  // El QR por invitación es real desde 2026-12-03; el diseño de Luxury es
+  // "manual": el sistema NO puede ejecutarlo, y decir que sí sería mentir.
   const premium = contratoDePedido({ plan: "premium" });
-  assert.equal(estadoDeCapacidad(premium, "qr_individual"), "vendida_sin_implementar");
-  assert.equal(puede(premium, "qr_individual"), false);
+  assert.equal(estadoDeCapacidad(premium, "qr_individual"), "activa");
+  assert.equal(puede(premium, "qr_individual"), true);
   assert.equal(puede(premium, "cronograma"), true);
 
   const luxury = contratoDePedido({ plan: "luxury" });
@@ -136,9 +135,13 @@ test("exigirCapacidad distingue los tres fracasos", () => {
     "manual debe decir que el equipo la cumple"
   );
 
-  // Vendida sin implementar: pagada, honestidad sobre el estado.
+  // Vendida sin implementar: pagada, honestidad sobre el estado. (Un contrato
+  // viejo congeló el QR como promesa.)
+  const foto = JSON.parse(JSON.stringify(snapshotDeContrato("premium", new Date("2026-08-20T12:00:00Z"))));
+  for (const c of foto.capacidades) if (c.id === "qr_individual") c.estado = "vendida_sin_implementar";
+  const conPromesa = contratoDePedido({ plan: "premium", capacidades_contratadas: foto });
   assert.throws(
-    () => exigirCapacidad(premium, "qr_individual"),
+    () => exigirCapacidad(conPromesa, "qr_individual"),
     /disponible pronto/,
     "vendida_sin_implementar debe prometer sin mentir"
   );

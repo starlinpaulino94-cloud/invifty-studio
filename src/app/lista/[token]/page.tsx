@@ -10,6 +10,7 @@ import { tieneGaleria } from "@/lib/galeria";
 import { tieneRecordatorios } from "@/lib/recordatorios";
 import { tieneMesaRegalos } from "@/lib/regalos";
 import { contratoDePedido } from "@/lib/capacidades";
+import { tieneQr } from "@/lib/checkin";
 
 /**
  * EL PANEL DEL ANFITRIÓN
@@ -148,6 +149,9 @@ export default async function PaginaLista({
     pedidoDeLista && tieneRecordatorios(contratoDePedido(pedidoDeLista))
   );
 
+  // El QR por invitación y la puerta: solo Premium y Luxury.
+  const qrIncluido = Boolean(pedidoDeLista && tieneQr(contratoDePedido(pedidoDeLista)));
+
   // Mesa de regalos: la incluye el contrato, y la columna de cuentas
   // existe (consulta aparte, a prueba de migración sin correr).
   const { data: cuentasRegaloProbe } = await supabase
@@ -188,6 +192,7 @@ export default async function PaginaLista({
       token={token}
       galeria={galeriaIncluida ? { abierta: Boolean(invitacion.galeria_abierta) } : null}
       mesaRegalos={regalosIncluidos}
+      qrIncluido={qrIncluido}
       mesas={
         mesasData
           ? {

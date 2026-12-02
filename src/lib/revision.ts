@@ -133,3 +133,37 @@ export const MAX_REFERENCIAS_POR_REVISION = 10;
 export function comentarioValido(texto: string, tieneImagen: boolean): boolean {
   return texto.trim().length >= 2 || tieneImagen;
 }
+
+/**
+ * RONDAS DE CAMBIOS
+ * ==================
+ * Una ronda es una revisión en la que el cliente PIDIÓ cambios (no una que
+ * solo se envió, ni una aprobada a la primera). Se cuenta aunque el equipo
+ * revocara el enlace después: el cliente ya había pedido los cambios.
+ *
+ * Los planes no anuncian un tope de revisiones (`revisiones: null`), pero
+ * contarlas deja ver, pedido por pedido, cuándo una invitación se está
+ * alargando para decidir si se cobra. Puro: sin base de datos.
+ */
+export function rondasDeCambios(revisiones: { estado: string }[]): number {
+  return revisiones.filter((r) => r.estado === "cambios_solicitados").length;
+}
+
+/**
+ * Cómo se dice la cuenta en el panel. `incluidas` es el tope del plan:
+ * null o Infinity = sin tope anunciado (solo se cuenta). Con tope finito
+ * avisa cuando se llega o se pasa, para que el equipo decida.
+ */
+export function resumenDeRondas(
+  rondas: number,
+  incluidas: number | null
+): { texto: string; aviso: boolean } {
+  const plural = rondas === 1 ? "ronda" : "rondas";
+  if (incluidas === null || !Number.isFinite(incluidas)) {
+    return { texto: `${rondas} ${plural} de cambios pedida${rondas === 1 ? "" : "s"} por el cliente`, aviso: false };
+  }
+  return {
+    texto: `${rondas} de ${incluidas} ${incluidas === 1 ? "ronda incluida" : "rondas incluidas"}`,
+    aviso: rondas >= incluidas,
+  };
+}

@@ -46,6 +46,7 @@ export default function PanelInvitados({
   etiquetasRsvp = {},
   galeria = null,
   recordatorios = null,
+  qrIncluido = false,
   mesas = null,
   mesaRegalos = false,
 }: {
@@ -67,6 +68,8 @@ export default function PanelInvitados({
   galeria?: { abierta: boolean } | null;
   /** Recordatorios, si el contrato los incluye. null = sin sección. */
   recordatorios?: { fechaLimite: string | null; hogaresQueRespondieron: string[] } | null;
+  /** El plan incluye el QR por invitación y el registro de entrada. */
+  qrIncluido?: boolean;
   /** Mesas (seating). null = migración sin correr: la sección no sale. */
   mesas?: { lista: MesaBase[]; asignaciones: Record<string, string | null> } | null;
   /** Mesa de regalos, si el contrato la incluye y la migración corrió. */
@@ -312,6 +315,7 @@ export default function PanelInvitados({
             slug={slug}
             hogares={hogares}
             confirmadosPorHogar={confirmadosPorHogar}
+            qrIncluido={qrIncluido}
           />
           {mesas && hogares.length > 0 && (
             <Mesas
@@ -328,7 +332,7 @@ export default function PanelInvitados({
               respondieron={recordatorios?.hogaresQueRespondieron ?? Object.keys(confirmadosPorHogar)}
             />
           )}
-          {hogares.length + entradas.length > 0 && (
+          {qrIncluido && hogares.length + entradas.length > 0 && (
             <Recepcion
               token={token}
               hogares={hogares}
