@@ -1,3 +1,4 @@
+import { sanearCortesias } from "@/lib/secciones";
 import MiniaturaInvitacion from "@/components/MiniaturaInvitacion";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -190,6 +191,10 @@ export default async function PaginaEditorInvitacion({
         fotos={fotos}
         video={video}
         codigoInicial={invitacion.codigo_html}
+        pedidoId={pedido.id}
+        pedidoPlan={pedido.plan}
+        capacidadesContratadas={(pedido as { capacidades_contratadas?: unknown }).capacidades_contratadas}
+        cortesiasIniciales={sanearCortesias((pedido as { cortesias?: unknown }).cortesias)}
         archivosCodigoIniciales={archivosCodigo}
       />
     </div>
