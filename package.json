@@ -12,7 +12,8 @@
     "vencimientos:aplicar": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local --import ./scripts/resolver-imports.mjs scripts/recalcular-vencimientos.mts --aplicar",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/resolver-imports.mjs --test 'pruebas/**/*.prueba.ts'",
     "respaldo:fotos": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local --import ./scripts/resolver-imports.mjs scripts/respaldo-fotos.mts",
-    "respaldo:fotos:simular": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local --import ./scripts/resolver-imports.mjs scripts/respaldo-fotos.mts --simular"
+    "respaldo:fotos:simular": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local --import ./scripts/resolver-imports.mjs scripts/respaldo-fotos.mts --simular",
+    "datos-de-prueba": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/resolver-imports.mjs scripts/generar-datos-de-prueba.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

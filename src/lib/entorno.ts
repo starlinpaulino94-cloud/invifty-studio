@@ -26,9 +26,50 @@ function faltante(nombre: string, pista: string): Error {
 
 /* ---------- Públicas (seguras en el navegador) ---------- */
 
+/* ---------- El entorno de pruebas ---------- */
+
+/**
+ * ¿Esto es el entorno de PRUEBAS (staging)? Se activa con
+ * NEXT_PUBLIC_ENTORNO=pruebas. Pública a propósito: la etiqueta «ENTORNO DE
+ * PRUEBAS» se pinta también en el navegador, para que nadie confunda este
+ * sitio con el de verdad.
+ */
+export function esEntornoDePruebas(): boolean {
+  return process.env.NEXT_PUBLIC_ENTORNO?.trim().toLowerCase() === "pruebas";
+}
+
+/**
+ * La red de seguridad del entorno de pruebas: si se declara de PRUEBAS pero
+ * la URL de Supabase es la de PRODUCCIÓN, es el error más caro de cometer
+ * (probar contra los clientes de verdad). Con SUPABASE_PROYECTO_PRODUCCION
+ * puesta (el identificador del proyecto de producción, p. ej. «abcdefgh»),
+ * ese caso se rechaza. Pura, para poder probarla.
+ */
+export function urlApuntaAProduccion(
+  url: string,
+  entorno: string | undefined,
+  proyectoProduccion: string | undefined
+): boolean {
+  if (entorno?.trim().toLowerCase() !== "pruebas") return false;
+  const produccion = proyectoProduccion?.trim().toLowerCase();
+  if (!produccion) return false;
+  return url.toLowerCase().includes(produccion);
+}
+
 export function supabaseUrl(): string {
   const valor = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   if (!valor) throw faltante("NEXT_PUBLIC_SUPABASE_URL", "Es la URL del proyecto de Supabase.");
+  // La comprobación solo corre en el servidor: la variable de producción no es pública.
+  if (
+    typeof window === "undefined" &&
+    urlApuntaAProduccion(valor, process.env.NEXT_PUBLIC_ENTORNO, process.env.SUPABASE_PROYECTO_PRODUCCION)
+  ) {
+    throw new Error(
+      "Este entorno está declarado como de PRUEBAS (NEXT_PUBLIC_ENTORNO=pruebas) pero " +
+        "NEXT_PUBLIC_SUPABASE_URL apunta al proyecto de PRODUCCIÓN. Se detiene para no probar " +
+        "contra los clientes de verdad. Pon la URL del proyecto de pruebas."
+    );
+  }
   return valor;
 }
 
