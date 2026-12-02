@@ -39,15 +39,13 @@ function regalosDeRespuestas(r: Record<string, unknown>): { titulo: string; deta
   const quiereLista = !eligio || formas.includes("lista");
   const quiereCuenta = eligio && formas.includes("cuenta");
 
-  // Una lista sin nombre se llama «Lista de regalos»; si hay varias sin
-  // nombre, se numeran para distinguirlas.
-  const crudas = quiereLista ? lista(r, "mesa_regalos").filter((g) => g.titulo?.trim() || g.detalle?.trim()) : [];
-  const sinNombre = crudas.filter((g) => !g.titulo?.trim()).length;
-  let n = 0;
-  const listas = crudas.map((g) => ({
-    titulo: g.titulo?.trim() || (sinNombre > 1 ? `Lista de regalos ${++n}` : "Lista de regalos"),
-    detalle: g.detalle?.trim() ?? "",
-  }));
+  // Un enlace puede ir solo o con su nombre. Sin nombre queda vacío: la
+  // sección ya se llama «Lista de regalos» y no se repite en cada enlace.
+  const listas = quiereLista
+    ? lista(r, "mesa_regalos")
+        .filter((g) => g.titulo?.trim() || g.detalle?.trim())
+        .map((g) => ({ titulo: g.titulo?.trim() ?? "", detalle: g.detalle?.trim() ?? "" }))
+    : [];
 
   const cuentas = quiereCuenta
     ? lista(r, "cuentas_regalos")

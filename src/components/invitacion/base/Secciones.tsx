@@ -385,10 +385,41 @@ export function BloqueGaleria({
   );
 }
 
+/** «ejemplo.com/lista» en vez de la dirección entera, para leerlo de un vistazo. */
+function etiquetaDeEnlace(url: string): string {
+  try {
+    const u = new URL(url);
+    const texto = u.host.replace(/^www\./, "") + (u.pathname !== "/" ? u.pathname : "");
+    return texto.length > 28 ? `${texto.slice(0, 27)}…` : texto;
+  } catch {
+    return url;
+  }
+}
+
 /** Una opción de regalo como tarjeta: banco, número para copiar y titular. */
 function TarjetaRegalo({ regalo, indice }: { regalo: { titulo: string; detalle: string }; indice: number }) {
   const r = analizarRegalo(regalo);
   const caja = { backgroundColor: "var(--inv-tarjeta)", border: "1px solid var(--inv-linea)" };
+  const nombre = (regalo.titulo ?? "").trim();
+
+  // Un enlace sin nombre es solo el enlace: la sección ya dice que es la lista.
+  if (r.tipo === "enlace" && r.url && !nombre) {
+    return (
+      <div className="rounded-lg px-5 py-4 h-full flex items-center justify-between gap-3" style={caja}>
+        <span className="flex items-center gap-3 min-w-0">
+          <span
+            className="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center"
+            style={{ border: "1px solid var(--inv-linea)", color: "var(--inv-acento)" }}
+            aria-hidden
+          >
+            <Gift className="w-4 h-4" />
+          </span>
+          <span className="text-sm truncate block" style={{ color: "var(--inv-texto)" }}>{etiquetaDeEnlace(r.url)}</span>
+        </span>
+        <CopiarDetalle detalle={r.url} />
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg p-5 h-full" style={caja}>
@@ -411,9 +442,11 @@ function TarjetaRegalo({ regalo, indice }: { regalo: { titulo: string; detalle: 
           </span>
         )}
         <div className="min-w-0">
-          <p className="text-base leading-tight" style={{ fontFamily: "var(--inv-display)", color: "var(--inv-texto)" }}>
-            <Texto ruta={`regalos.${indice}.titulo`}>{regalo.titulo}</Texto>
-          </p>
+          {nombre && (
+            <p className="text-base leading-tight" style={{ fontFamily: "var(--inv-display)", color: "var(--inv-texto)" }}>
+              <Texto ruta={`regalos.${indice}.titulo`}>{regalo.titulo}</Texto>
+            </p>
+          )}
           {r.tipoCuenta && (
             <p className="text-[11px] mt-0.5" style={{ color: "var(--inv-texto-suave)" }}>
               Cuenta de {r.tipoCuenta.toLowerCase()}
@@ -456,11 +489,13 @@ function TarjetaRegalo({ regalo, indice }: { regalo: { titulo: string; detalle: 
 
 export function BloqueRegalos({ datos, variante }: { datos: DatosInvitacion; variante: string }) {
   if (!datos.secciones.regalos || !datos.regalos.length) return null;
+  // Con solo enlaces la sección es la «Lista de regalos»; con cuentas, la mesa completa.
+  const soloEnlaces = datos.regalos.every((g) => analizarRegalo(g).tipo === "enlace");
   return (
     <Seccion campo="regalos">
       <div className="max-w-3xl mx-auto">
         <Revelar>
-          <TituloSeccion titulo="Mesa de regalos" icono={<Gift className="w-4 h-4" />} variante={variante} densidad={datos.densidad} />
+          <TituloSeccion titulo={soloEnlaces ? "Lista de regalos" : "Mesa de regalos"} icono={<Gift className="w-4 h-4" />} variante={variante} densidad={datos.densidad} />
         </Revelar>
         <Revelar retraso={100}>
           <p className="text-center text-sm mb-7 leading-relaxed max-w-lg mx-auto" style={{ color: "var(--inv-texto-suave)" }}>

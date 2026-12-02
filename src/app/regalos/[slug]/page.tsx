@@ -52,7 +52,7 @@ export default async function PaginaRegalos({
   const cuentas = sanearCuentasRegalo(invitacion.cuentas_regalo);
   // Las opciones de regalo en texto que el equipo puso en la invitación
   // (mesa en tienda, lluvia de sobres…) también salen aquí.
-  const opciones = (datos.regalos ?? []).filter((r) => r?.titulo);
+  const opciones = (datos.regalos ?? []).filter((r) => r?.titulo || r?.detalle);
 
   return (
     <div className="min-h-dvh bg-[#0D0D0F] px-4 py-10">
@@ -74,8 +74,16 @@ export default async function PaginaRegalos({
           <div className="bg-white/5 border border-white/10 rounded-3xl p-5 space-y-3">
             {opciones.map((r, i) => (
               <div key={i}>
-                <p className="text-white/80 text-sm font-semibold">{r.titulo}</p>
-                {r.detalle && <p className="text-white/40 text-xs mt-0.5">{r.detalle}</p>}
+                {r.titulo && <p className="text-white/80 text-sm font-semibold">{r.titulo}</p>}
+                {r.detalle && (
+                  /^https?:\/\/\S+$/i.test(r.detalle) ? (
+                    <a href={r.detalle} target="_blank" rel="noopener noreferrer" className="text-[#D4AF37] text-xs mt-0.5 block break-all underline underline-offset-2">
+                      {r.detalle}
+                    </a>
+                  ) : (
+                    <p className="text-white/40 text-xs mt-0.5">{r.detalle}</p>
+                  )
+                )}
               </div>
             ))}
           </div>
