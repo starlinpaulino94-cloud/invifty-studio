@@ -757,5 +757,6 @@ Cada pieza grande del sistema tiene su documento en [`docs/`](./docs):
 | [`docs/observabilidad.md`](./docs/observabilidad.md) | Qué se registra, dónde mirar cuando algo falla |
 | [`docs/privacidad-y-retencion.md`](./docs/privacidad-y-retencion.md) | Cuánto vive cada dato y los derechos del cliente (propuesta) |
 | [`docs/backups-y-recuperacion.md`](./docs/backups-y-recuperacion.md) | La estrategia de copias y cómo restaurar |
+| [`docs/entorno-de-pruebas.md`](./docs/entorno-de-pruebas.md) | El entorno de pruebas (staging): cómo montarlo y el flujo para probar migraciones antes de producción |
 | [`docs/rotacion-credenciales.md`](./docs/rotacion-credenciales.md) | Rotar la clave de Supabase paso a paso |
 | [`docs/informe-final.md`](./docs/informe-final.md) | El informe completo de la mejora integral (etapas A–F) |

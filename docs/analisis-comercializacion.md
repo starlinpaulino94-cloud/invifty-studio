@@ -23,7 +23,7 @@ cliente; ante las contradicciones **manda el catálogo** (el formulario se deriv
 | §7 Cuentas de cobro vacías, pago en línea | ⏳ Pendiente (datos tuyos: las llenas tú en `src/config/cobro.ts`) |
 | §7 Respaldos | ✅ Automático semanal y cifrado de la base (a un repositorio privado) + copia incremental de fotos; **falta que lo actives** (secretos, ver `docs/backups-y-recuperacion.md`) |
 | §7 Monitoreo de errores | ✅ Monitor propio en `/panel/errores` (servidor y navegador, agrupado, con aviso por correo), latido del repaso diario y `/api/salud`; **falta** el vigilante externo de `/api/salud` y correr la migración (`docs/observabilidad.md`) |
-| §7 Entorno de pruebas (staging) | ⏳ Pendiente |
+| §7 Entorno de pruebas (staging) | ✅ El código está: CI que prueba esquema y migraciones en una base limpia, datos de prueba inventados, etiqueta y freno contra producción; **falta montarlo** (segundo proyecto de Supabase y variables de Preview en Vercel: `docs/entorno-de-pruebas.md`) |
 
 Hallazgos nuevos al construirlo:
 

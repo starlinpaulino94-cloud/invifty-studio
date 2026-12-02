@@ -77,7 +77,7 @@ function fechaEn(dias: number, hoy: Date): string {
 }
 
 /** Respuestas inventadas, completas: así la demo enseña TODAS las secciones que el plan permita. */
-function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
+export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unknown> {
   const evento = fechaEn(150, hoy);
   const limite = fechaEn(120, hoy);
   const rsvp = { config_rsvp: { fecha_limite: limite, acompanantes: "si" }, preguntas_rsvp: ["menu", "alergias"] };

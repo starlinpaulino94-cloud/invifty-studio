@@ -9,9 +9,14 @@ migraciones no te hacen falta.
 **Instalación que ya existe:** ejecuta las migraciones de
 `supabase/migrations/` que te falten, **en orden de nombre**. Empiezan por su
 fecha (`AAAAMMDDHHMMSS_`), así que el orden alfabético ES el orden
-cronológico. Todas son repetibles: correr una que ya corriste no rompe nada
-(usan `if not exists` / `drop policy if exists` donde toca), y cada una
-termina con una consulta de comprobación cuyas filas deben decir OK.
+cronológico. Las migraciones son repetibles: correr una que ya corriste no
+rompe nada (usan `if not exists` / `drop policy if exists` donde toca), y cada
+una termina con una consulta de comprobación cuyas filas deben decir OK.
+**La excepción son las tres primeras** (`…_invitaciones`,
+`…_rsvp-confirmaciones` y `…_visitas`): fueron los pasos originales de
+instalación, crean tablas sin «si no existen» y solo valen una vez. Toda
+migración NUEVA debe ser repetible, y el CI lo exige corriéndola dos veces
+(`supabase/ci/probar-esquema.sh`, ver `docs/entorno-de-pruebas.md`).
 
 Después de migrar, ejecuta `supabase/verificar-instalacion.sql`: compara
 tablas, columnas, índices, RLS y políticas contra lo esperado y señala

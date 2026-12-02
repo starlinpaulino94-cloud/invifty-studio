@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# PROBAR EL ESQUEMA EN UNA BASE LIMPIA
+# =====================================
+# Hasta ahora las migraciones «se probaban en producción»: la primera vez que
+# se corrían de verdad era en la base con los clientes dentro. Esto las prueba
+# antes, en una base desechable:
+#
+#   1. Imita lo mínimo de Supabase (roles, auth, storage).
+#   2. Aplica `schema.sql` — la instalación nueva.
+#   3. Aplica TODAS las migraciones, dos veces: cada una debe ser repetible.
+#      (Las tres primeras son los pasos originales de instalación y solo
+#      sirven una vez: se saltan, y se dice cuáles.)
+#   4. Corre `verificar-instalacion.sql`: todas las tablas con sus columnas,
+#      índices y políticas de seguridad.
+#   5. Carga los datos de prueba, dos veces.
+#
+# Si una migración nueva no es repetible, o `schema.sql` y las migraciones se
+# contradicen, aquí se rompe el CI en vez de romperse una migración a las 11
+# de la noche en producción.
+#
+# Uso (en un PostgreSQL VACÍO y desechable; nunca contra Supabase):
+#   DB_URL=postgresql://postgres:clave@localhost:5432/prueba supabase/ci/probar-esquema.sh
+set -euo pipefail
+set +x
+
+if [ -z "${DB_URL:-}" ]; then echo "❌ Falta DB_URL (la base desechable)." >&2; exit 2; fi
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+# Los pasos originales de instalación: crean tablas sin «if not exists», así
+# que solo valen una vez. `schema.sql` ya las incluye. Toda migración NUEVA
+# debe ser repetible, y este script lo exige.
+ORIGINALES=(
+  20260725151900_invitaciones.sql
+  20260725215600_rsvp-confirmaciones.sql
+  20260726013400_visitas.sql
+)
+
+sql() { psql "$DB_URL" -v ON_ERROR_STOP=1 -q "$@"; }
+
+# Protección: esto crea tablas y roles. Solo en una base vacía.
+existentes="$(psql "$DB_URL" -Atqc "select count(*) from information_schema.tables where table_schema = 'public'")"
+if [ "$existentes" != "0" ]; then
+  echo "❌ La base no está vacía ($existentes tablas en «public»). Esto es para una base desechable." >&2
+  exit 1
+fi
+
+echo "▶ 1/5 Imitando lo mínimo de Supabase…"
+sql -f supabase/ci/stubs-supabase.sql -o /dev/null
+
+echo "▶ 2/5 Instalación nueva: schema.sql…"
+sql -f supabase/schema.sql -o /dev/null
+
+echo "▶ 3/5 Migraciones, dos veces cada una (deben ser repetibles)…"
+fallos=0
+for pasada in 1 2; do
+  for f in supabase/migrations/*.sql; do
+    nombre="$(basename "$f")"
+    omitir=0
+    for o in "${ORIGINALES[@]}"; do [ "$nombre" = "$o" ] && omitir=1; done
+    [ "$omitir" = 1 ] && continue
+    if ! salida="$(sql -f "$f" -o /dev/null 2>&1)"; then
+      echo "  ✗ $nombre (pasada $pasada): $(grep -m1 ERROR <<<"$salida")" >&2
+      fallos=$((fallos + 1))
+    fi
+  done
+done
+if [ "$fallos" != "0" ]; then
+  echo "❌ $fallos migración(es) fallaron. Toda migración debe poder correrse dos veces sin error." >&2
+  exit 1
+fi
+echo "  ✓ $(ls supabase/migrations/*.sql | wc -l | tr -d ' ') migraciones, $(( ${#ORIGINALES[@]} )) originales omitidas"
+
+echo "▶ 4/5 Verificando la instalación…"
+# Cada tabla es una fila de 7 columnas; la última dice OK o qué falla. (Las filas
+# del final —la lista del equipo vacía— son de una base con datos reales: aquí no aplican.)
+verificacion="$(psql "$DB_URL" -At -F '|' -f supabase/verificar-instalacion.sql)"
+tablas="$(awk -F'|' 'NF == 7' <<<"$verificacion")"
+mal="$(awk -F'|' 'NF == 7 && $7 != "OK"' <<<"$verificacion")"
+if [ -n "$mal" ]; then
+  echo "❌ El esquema no coincide con lo esperado:" >&2
+  echo "$mal" | sed 's/^/   /' >&2
+  exit 1
+fi
+echo "  ✓ $(wc -l <<<"$tablas" | tr -d ' ') tablas con sus columnas, índices y políticas"
+
+echo "▶ 5/5 Datos de prueba, dos veces…"
+for pasada in 1 2; do
+  resultado="$(sql -At -f supabase/datos-de-prueba.sql 2>&1)" || { echo "❌ Los datos de prueba fallaron (pasada $pasada):" >&2; echo "$resultado" >&2; exit 1; }
+  if grep -q '❌' <<<"$resultado"; then echo "❌ Los datos de prueba no quedaron completos:" >&2; echo "$resultado" >&2; exit 1; fi
+done
+echo "  ✓ $(grep -c '✅' <<<"$resultado") comprobaciones de los datos de prueba, repetibles"
+
+echo "✅ El esquema y las migraciones encajan en una base limpia."

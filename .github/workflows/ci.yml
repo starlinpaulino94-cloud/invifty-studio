@@ -56,6 +56,36 @@ jobs:
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
+  # El esquema de la base de datos, probado en una base desechable. Antes las
+  # migraciones «se probaban en producción»: la primera vez que corrían de
+  # verdad era donde están los clientes. Aquí se aplica schema.sql, todas las
+  # migraciones DOS veces (deben ser repetibles) y se verifica que cada tabla
+  # tenga sus columnas, índices y políticas. También carga los datos de prueba
+  # del entorno de pruebas. No toca Supabase: es un PostgreSQL que nace y muere
+  # dentro del job (supabase/ci/probar-esquema.sh).
+  base-de-datos:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # La misma versión mayor que usa Supabase.
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: prueba
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar el esquema y las migraciones en una base limpia
+        run: supabase/ci/probar-esquema.sh
+        env:
+          DB_URL: postgresql://postgres:prueba@localhost:5432/prueba
+
   verificar:
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { configuracionEnvio, enviarCorreo, escaparHtml, plantillaCorreo } from "./notificaciones";
 import { registrarError } from "./registro";
+import { esEntornoDePruebas } from "./entorno";
 
 /**
  * LA BANDEJA DE SALIDA (outbox de avisos)
@@ -162,7 +163,11 @@ export async function encolarAvisoEquipo(
   const config = configuracionEnvio();
   if (!config) return;
 
-  const { asunto, cuerpo_html } = construirAviso(tipo, ctx);
+  const construido = construirAviso(tipo, ctx);
+  // En el entorno de pruebas el correo lo dice en el asunto: que nadie
+  // confunda un aviso de prueba con uno de un cliente de verdad.
+  const asunto = esEntornoDePruebas() ? `[PRUEBAS] ${construido.asunto}` : construido.asunto;
+  const cuerpo_html = construido.cuerpo_html;
   const filas = config.destinatarios.map((destinatario) => ({
     tipo,
     canal: "email",

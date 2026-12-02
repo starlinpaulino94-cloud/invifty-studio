@@ -3,6 +3,7 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { urlBase } from "@/lib/url";
 import ReportadorDeErrores from "@/components/ReportadorDeErrores";
+import EtiquetaDePruebas from "@/components/EtiquetaDePruebas";
 
 /**
  * Fuentes del panel y del formulario del cliente. next/font las descarga en
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {children}
         <ReportadorDeErrores />
+        <EtiquetaDePruebas />
       </body>
     </html>
   );

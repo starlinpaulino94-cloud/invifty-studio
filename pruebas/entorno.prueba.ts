@@ -118,3 +118,53 @@ test("el aviso de dominio salta cuando los enlaces salen por otro host", () => {
     else process.env.NEXT_PUBLIC_APP_URL = previa;
   }
 });
+
+/* ---------- El entorno de pruebas ---------- */
+
+import { esEntornoDePruebas, urlApuntaAProduccion } from "@/lib/entorno";
+
+test("el entorno de pruebas se declara con NEXT_PUBLIC_ENTORNO=pruebas", () => {
+  assert.equal(conEntorno({ NEXT_PUBLIC_ENTORNO: "pruebas" }, esEntornoDePruebas), true);
+  assert.equal(conEntorno({ NEXT_PUBLIC_ENTORNO: " Pruebas " }, esEntornoDePruebas), true);
+  assert.equal(conEntorno({ NEXT_PUBLIC_ENTORNO: "produccion" }, esEntornoDePruebas), false);
+  assert.equal(conEntorno({ NEXT_PUBLIC_ENTORNO: undefined }, esEntornoDePruebas), false, "sin declarar es producción");
+});
+
+test("un entorno de pruebas que apunta al proyecto de producción se detecta", () => {
+  assert.equal(urlApuntaAProduccion("https://abcdefgh.supabase.co", "pruebas", "abcdefgh"), true);
+  assert.equal(urlApuntaAProduccion("https://ABCDEFGH.supabase.co", "pruebas", "abcdefgh"), true, "sin importar mayúsculas");
+  assert.equal(urlApuntaAProduccion("https://zzzzpruebas.supabase.co", "pruebas", "abcdefgh"), false, "otro proyecto: bien");
+  assert.equal(urlApuntaAProduccion("https://abcdefgh.supabase.co", "produccion", "abcdefgh"), false, "producción apuntando a producción es lo normal");
+  assert.equal(urlApuntaAProduccion("https://abcdefgh.supabase.co", undefined, "abcdefgh"), false);
+  assert.equal(urlApuntaAProduccion("https://abcdefgh.supabase.co", "pruebas", undefined), false, "sin saber cuál es producción no se puede comparar");
+  assert.equal(urlApuntaAProduccion("https://abcdefgh.supabase.co", "pruebas", "  "), false);
+});
+
+test("supabaseUrl se niega a entregar la URL de producción a un entorno de pruebas, sin enseñar nada", () => {
+  const entorno = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
+    NEXT_PUBLIC_ENTORNO: "pruebas",
+    SUPABASE_PROYECTO_PRODUCCION: "abcdefgh",
+  };
+  assert.throws(() => conEntorno(entorno, supabaseUrl), (e: Error) => {
+    assert.match(e.message, /PRUEBAS/);
+    assert.match(e.message, /PRODUCCIÓN/);
+    assert.ok(!e.message.includes("abcdefgh"), "el error no repite el identificador del proyecto");
+    return true;
+  });
+  // Con la URL del proyecto de pruebas, pasa.
+  assert.equal(conEntorno({ ...entorno, NEXT_PUBLIC_SUPABASE_URL: "https://pruebasxyz.supabase.co" }, supabaseUrl), "https://pruebasxyz.supabase.co");
+  // Y producción, sin declarar entorno, jamás se ve afectada.
+  assert.equal(conEntorno({ ...entorno, NEXT_PUBLIC_ENTORNO: undefined }, supabaseUrl), "https://abcdefgh.supabase.co");
+});
+
+import { urlBase } from "@/lib/url";
+
+test("en pruebas los enlaces salen por este despliegue, no por el dominio de producción que Vercel también inyecta", () => {
+  const vercel = { NEXT_PUBLIC_APP_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: "studio.invifty.com", VERCEL_URL: "studio-git-rama-equipo.vercel.app" };
+  assert.equal(conEntorno({ ...vercel, NEXT_PUBLIC_ENTORNO: "pruebas" }, urlBase), "https://studio-git-rama-equipo.vercel.app");
+  // Producción, sin declarar entorno, sigue usando su dominio.
+  assert.equal(conEntorno({ ...vercel, NEXT_PUBLIC_ENTORNO: undefined }, urlBase), "https://studio.invifty.com");
+  // Si el propietario fija NEXT_PUBLIC_APP_URL, esa gana siempre.
+  assert.equal(conEntorno({ ...vercel, NEXT_PUBLIC_ENTORNO: "pruebas", NEXT_PUBLIC_APP_URL: "https://pruebas.invifty.com/" }, urlBase), "https://pruebas.invifty.com");
+});
