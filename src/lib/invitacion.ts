@@ -27,6 +27,38 @@ function lista(r: Record<string, unknown>, id: string): Record<string, string>[]
   return Array.isArray(v) ? (v as Record<string, string>[]) : [];
 }
 
+/**
+ * La mesa de regalos: listas (tienda y enlace) y cuentas (banco, número y
+ * titular), según lo que el cliente eligió. Las respuestas anteriores a la
+ * elección (solo `mesa_regalos`) se leen como siempre. Lo que el cliente
+ * dejó escrito de una forma que luego desmarcó no se usa.
+ */
+function regalosDeRespuestas(r: Record<string, unknown>): { titulo: string; detalle: string }[] {
+  const formas = r["regalos_formas"];
+  const eligio = Array.isArray(formas);
+  const quiereLista = !eligio || formas.includes("lista");
+  const quiereCuenta = eligio && formas.includes("cuenta");
+
+  // Un enlace puede ir solo o con su nombre. Sin nombre queda vacío: la
+  // sección ya se llama «Lista de regalos» y no se repite en cada enlace.
+  const listas = quiereLista
+    ? lista(r, "mesa_regalos")
+        .filter((g) => g.titulo?.trim() || g.detalle?.trim())
+        .map((g) => ({ titulo: g.titulo?.trim() ?? "", detalle: g.detalle?.trim() ?? "" }))
+    : [];
+
+  const cuentas = quiereCuenta
+    ? lista(r, "cuentas_regalos")
+        .filter((c) => c.numero?.trim())
+        .map((c) => ({
+          titulo: c.banco?.trim() ? `Cuenta ${c.banco.trim()}` : "Cuenta bancaria",
+          detalle: [c.tipo?.trim(), c.numero.trim(), c.titular?.trim()].filter(Boolean).join(" · "),
+        }))
+    : [];
+
+  return [...listas, ...cuentas];
+}
+
 /** Respuesta de una pregunta de selección múltiple. */
 function seleccionMultiple(r: Record<string, unknown>, id: string): string[] {
   const v = r[id];
@@ -232,9 +264,7 @@ export function derivarDatosInvitacion(
     cronograma: lista(r, "hitos_dia")
       .filter((h) => h.actividad)
       .map((h) => ({ hora: h.hora ?? "", actividad: h.actividad ?? "" })),
-    regalos: lista(r, "mesa_regalos")
-      .filter((g) => g.titulo || g.detalle)
-      .map((g) => ({ titulo: g.titulo ?? "", detalle: g.detalle ?? "" })),
+    regalos: regalosDeRespuestas(r),
     padrinos: lista(r, "personas_especiales")
       .filter((p) => p.nombre)
       .map((p) => ({ rol: p.rol ?? "", nombre: p.nombre ?? "" })),

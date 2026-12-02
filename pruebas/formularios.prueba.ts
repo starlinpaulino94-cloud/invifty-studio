@@ -9,6 +9,7 @@ import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
 import { derivarDatosInvitacion, sugerirPlantilla } from "@/lib/invitacion";
 import { SECCIONES_CONMUTABLES, seccionDisponible } from "@/lib/secciones";
 import type { Cortesia, Plan, TipoEvento } from "@/lib/tipos";
+import { analizarRegalo } from "@/lib/bancos";
 import { contratoDePedido } from "@/lib/capacidades";
 
 /**
@@ -95,7 +96,7 @@ test("cada plan pregunta más que el anterior, en todos los eventos", () => {
 test("Esencial pregunta solo lo básico: nada de confirmación, fotos ni regalos", () => {
   for (const tipo of TIPOS) {
     const ids = new Set(construirFormulario(tipo, "esencial").flatMap((b) => b.preguntas.map((p) => p.id)));
-    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "hitos_dia", "personas_especiales", "avisos_invitados", "preguntas_rsvp", "mensaje_recordatorio"]) {
+    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "regalos_formas", "cuentas_regalos", "hitos_dia", "personas_especiales", "avisos_invitados", "preguntas_rsvp", "mensaje_recordatorio"]) {
       assert.ok(!ids.has(prohibida), `${tipo}/esencial pregunta ${prohibida}`);
     }
   }
@@ -311,4 +312,89 @@ test("la invitación nace con las secciones de su plan", () => {
 
   // Con una cortesía, Popular sí lleva el itinerario:
   assert.equal(de("popular", [regalo("cronograma")]).secciones.cronograma, true);
+});
+
+// ---- La mesa de regalos a elección del cliente
+
+import { preguntaVisible } from "@/config/formularios";
+
+const preguntasDeRegalos = (tipo: TipoEvento) =>
+  construirFormulario(tipo, "premium").flatMap((b) => b.preguntas).filter((p) => ["regalos_formas", "mesa_regalos", "cuentas_regalos"].includes(p.id));
+
+test("la mesa de regalos pregunta la forma y abre solo las preguntas de la elegida", () => {
+  for (const tipo of TIPOS) {
+    const [formas, lista, cuentas] = preguntasDeRegalos(tipo);
+    assert.equal(formas?.id, "regalos_formas", `${tipo}: primero la forma`);
+    assert.ok(formas.multiple, `${tipo}: se pueden elegir las dos`);
+    assert.deepEqual(formas.opciones?.map((o) => o.valor), ["lista", "cuenta"]);
+
+    assert.ok(!preguntaVisible(lista, {}) && !preguntaVisible(cuentas, {}), `${tipo}: sin elegir no se pregunta ninguna`);
+    assert.ok(preguntaVisible(lista, { regalos_formas: ["lista"] }) && !preguntaVisible(cuentas, { regalos_formas: ["lista"] }));
+    assert.ok(!preguntaVisible(lista, { regalos_formas: ["cuenta"] }) && preguntaVisible(cuentas, { regalos_formas: ["cuenta"] }));
+    assert.ok(preguntaVisible(lista, { regalos_formas: ["lista", "cuenta"] }) && preguntaVisible(cuentas, { regalos_formas: ["lista", "cuenta"] }));
+    assert.deepEqual(cuentas.campos?.map((c) => c.id), ["banco", "tipo", "numero", "titular"]);
+  }
+});
+
+const regalosDe = (respuestas: Record<string, unknown>) =>
+  derivarDatosInvitacion("boda", { ...MINIMAS.boda, ...respuestas }, "1", null, { plan: "premium" }).datos.regalos;
+
+test("solo lista: la invitación lleva cada enlace", () => {
+  assert.deepEqual(
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }] }),
+    [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }]
+  );
+});
+
+test("solo cuenta: banco, tipo, número y titular se ven como cuenta", () => {
+  const [r] = regalosDe({
+    regalos_formas: ["cuenta"],
+    cuentas_regalos: [{ banco: "Banreservas", tipo: "Ahorros", numero: "9600000000", titular: "María Pérez" }],
+  });
+  assert.equal(r.titulo, "Cuenta Banreservas");
+  const a = analizarRegalo(r);
+  assert.equal(a.tipo, "cuenta");
+  assert.equal(a.banco?.id, "banreservas");
+  assert.equal(a.numero, "9600000000");
+  assert.equal(a.titular, "María Pérez");
+  assert.equal(a.tipoCuenta, "Ahorros");
+});
+
+test("las dos juntas: primero las listas, luego las cuentas", () => {
+  const r = regalosDe({
+    regalos_formas: ["lista", "cuenta"],
+    mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }],
+    cuentas_regalos: [{ banco: "BHD", numero: "31200000000", titular: "Lucas" }],
+  });
+  assert.deepEqual(r.map((x) => x.titulo), ["Para la casa", "Cuenta BHD"]);
+});
+
+test("lo escrito de una forma que luego se desmarcó no llega a la invitación", () => {
+  const r = regalosDe({
+    regalos_formas: ["lista"],
+    mesa_regalos: [{ titulo: "Para la casa", detalle: "https://ejemplo.com/r" }],
+    cuentas_regalos: [{ banco: "BHD", numero: "31200000000", titular: "Lucas" }],
+  });
+  assert.deepEqual(r.map((x) => x.titulo), ["Para la casa"]);
+});
+
+test("una cuenta sin número no se publica; sin banco se llama «Cuenta bancaria»", () => {
+  assert.deepEqual(regalosDe({ regalos_formas: ["cuenta"], cuentas_regalos: [{ banco: "BHD", numero: "  " }] }), []);
+  assert.equal(regalosDe({ regalos_formas: ["cuenta"], cuentas_regalos: [{ numero: "31200000000" }] })[0].titulo, "Cuenta bancaria");
+});
+
+test("elegir ninguna no deja regalos; las respuestas de antes de la elección se leen como siempre", () => {
+  assert.deepEqual(regalosDe({ regalos_formas: [], mesa_regalos: [{ titulo: "X", detalle: "https://x.com" }] }), []);
+  assert.deepEqual(regalosDe({ mesa_regalos: [{ titulo: "Banreservas", detalle: "9600000000" }] }), [{ titulo: "Banreservas", detalle: "9600000000" }]);
+});
+
+test("un enlace puede ir solo o con su nombre: sin nombre no se inventa ninguno", () => {
+  assert.deepEqual(
+    regalosDe({ regalos_formas: ["lista"], mesa_regalos: [{ detalle: "https://a.com/1" }, { titulo: "Para el bebé", detalle: "https://b.com/2" }, { titulo: " ", detalle: " https://c.com/3 " }] }),
+    [
+      { titulo: "", detalle: "https://a.com/1" },
+      { titulo: "Para el bebé", detalle: "https://b.com/2" },
+      { titulo: "", detalle: "https://c.com/3" },
+    ]
+  );
 });

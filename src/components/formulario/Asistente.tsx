@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bloque, Pregunta } from "@/config/formularios";
+import { Bloque, Pregunta, preguntaVisible } from "@/config/formularios";
 import { CampoTexto, CampoSeleccion, CampoLista, CampoRsvp, CampoFotos } from "./Campos";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 
@@ -70,9 +70,11 @@ export default function Asistente({ token }: { token: string }) {
   const pasos: Paso[] = useMemo(() => {
     if (!datos) return [];
     return datos.bloques.flatMap((bloque) =>
-      bloque.preguntas.map((pregunta) => ({ bloque, pregunta }))
+      bloque.preguntas
+        .filter((pregunta) => preguntaVisible(pregunta, respuestas))
+        .map((pregunta) => ({ bloque, pregunta }))
     );
-  }, [datos]);
+  }, [datos, respuestas]);
 
   // Retomar donde quedó: primer paso sin respuesta
   const primerPendiente = useMemo(() => {
