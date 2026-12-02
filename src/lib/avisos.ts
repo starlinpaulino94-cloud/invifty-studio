@@ -37,7 +37,8 @@ export type TipoAviso =
   | "portal_colaborador"
   | "portal_textos"
   | "portal_password"
-  | "pago_reportado";
+  | "pago_reportado"
+  | "error_nuevo";
 
 export interface ContextoAviso {
   /** Nombre del cliente o del evento; se escapa aquí, no en quien llama. */
@@ -112,6 +113,12 @@ export function construirAviso(
       texto: `<strong>${nombre}</strong> dice haber transferido${detalle ? ` <strong>${detalle}</strong>` : ""}. Revisa el comprobante contra el banco y confírmalo o recházalo — el balance no se mueve hasta entonces.`,
       boton: "Revisar en la ficha →",
     },
+    error_nuevo: {
+      asunto: `⚠️ Error en Studio — ${ctx.nombre}`,
+      titulo: "⚠️ Error nuevo en Invifty Studio",
+      texto: `Apareció un error en <strong>${nombre}</strong>${detalle ? `: ${detalle}` : ""}. No lleva datos de clientes. Si se repite mucho, te volveremos a avisar.`,
+      boton: "Ver los errores →",
+    },
     portal_password: {
       asunto: `🔐 ${ctx.nombre} usó su enlace de recuperación`,
       titulo: "🔐 Contraseña restablecida",
@@ -134,7 +141,7 @@ export function construirAviso(
 }
 
 export interface ReferenciaAviso {
-  tipo: "pedido" | "invitacion" | "revision" | "cliente";
+  tipo: "pedido" | "invitacion" | "revision" | "cliente" | "error";
   id: string;
 }
 

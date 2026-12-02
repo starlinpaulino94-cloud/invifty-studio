@@ -4,6 +4,7 @@ import { secretoCron } from "@/lib/entorno";
 import { repasarVencimientos, diasHasta, type PedidoVigencia } from "@/lib/vencimientos";
 import { notificarVencimientosProximos } from "@/lib/notificaciones";
 import { procesarAvisosPendientes } from "@/lib/avisos";
+import { isoDesdeHace } from "@/lib/errores";
 import type { Plan } from "@/lib/tipos";
 
 /**
@@ -102,6 +103,13 @@ export async function GET(req: NextRequest) {
   // 4. Barrer los contadores caducados del freno compartido. Si la tabla
   //    aún no existe, falla en silencio: no es asunto de este repaso.
   await supabase.from("frenos").delete().lt("expira_en", hoy.toISOString());
+
+  // 5. El latido: la prueba de que este repaso corrió. Si deja de latir, el
+  //    panel (/panel/errores) y /api/salud lo dicen. Y se barren los errores
+  //    del monitor sin actividad en 90 días. Ambos fallan en silencio si la
+  //    migración del monitor aún no corrió: no es asunto de este repaso.
+  await supabase.from("latidos").upsert({ nombre: "vencimientos", ultimo: hoy.toISOString() });
+  await supabase.from("errores_app").delete().lt("ultima_vez", isoDesdeHace(90));
 
   return NextResponse.json({
     ok: true,

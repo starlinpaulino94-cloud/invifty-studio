@@ -18,7 +18,7 @@
  */
 
 /** Tapa lo que tenga forma de secreto: JWT, claves sb_*, tokens hex largos. */
-function redactar(texto: string): string {
+export function redactar(texto: string): string {
   return texto
     .replace(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, "[JWT]")
     .replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/g, "[CLAVE]")
@@ -47,4 +47,50 @@ export function registrarError(
     : "";
 
   console.error(redactar(`[${ambito}] ${mensaje}${extras}`));
+
+  guardarEnElMonitor(ambito, error, contexto);
+}
+
+/* ---------- El monitor (panel de errores) ---------- */
+
+type Programar = (tarea: () => unknown) => void;
+let programarDespues: Programar | null | undefined;
+
+/**
+ * Además del log, el error va al monitor del panel (tabla `errores_app`).
+ * Sin bloquear a quien llama: se programa con `after` de Next (después de
+ * responder) y, fuera de una petición, simplemente corre. El módulo del
+ * monitor se carga al vuelo: así `registro.ts` no depende de la base de
+ * datos, de los avisos ni de Next para poder usarse y probarse solo.
+ * Nunca lanza: registrar un error no puede causar otro.
+ */
+function guardarEnElMonitor(
+  ambito: string,
+  error: unknown,
+  contexto?: Record<string, string | number | undefined>
+): void {
+  const tarea = async () => {
+    try {
+      const { guardarError, errorDeServidor } = await import("./errores-servidor");
+      await guardarError(errorDeServidor(ambito, error, contexto));
+    } catch {
+      /* el monitor nunca rompe lo que monitorea */
+    }
+  };
+  const ejecutar = () => {
+    try {
+      if (programarDespues) return programarDespues(tarea);
+    } catch {
+      /* fuera de una petición: se corre directo */
+    }
+    void tarea();
+  };
+  if (programarDespues === undefined) {
+    import("next/server")
+      .then((m) => { programarDespues = (m.after as Programar | undefined) ?? null; })
+      .catch(() => { programarDespues = null; })
+      .finally(ejecutar);
+  } else {
+    ejecutar();
+  }
 }
