@@ -3,6 +3,36 @@
 Fecha: 2026-12-02. Hecho leyendo el código de este repositorio, no de memoria.
 Donde algo no se pudo comprobar desde aquí (producción, Supabase, Vercel), se dice.
 
+## 0. Estado al 2026-12-04: qué se construyó desde este análisis
+
+Decisiones tomadas por el propietario: padrinos, avisos, sobre de apertura y preguntas
+extra de la confirmación van **desde Popular**; las secciones fuera de plan se dan como
+**cortesía (regalo o cobrada)**; el catálogo de modelos es **público** para mandarlo al
+cliente; ante las contradicciones **manda el catálogo** (el formulario se deriva de él);
+**todos los tipos de evento** tienen formulario propio.
+
+| Punto del análisis | Estado |
+|---|---|
+| §2 El plan no gobernaba la invitación | ✅ Catálogo de secciones (`src/lib/secciones.ts`); la invitación nace con las de su plan; el servidor rechaza encender lo que el pedido no tiene |
+| §2 Cortesías | ✅ Regalo o cobrada, con monto, nota, auditoría y permiso; se encienden al momento |
+| §4 Nueve contradicciones formulario ↔ catálogo | ✅ Resueltas: el formulario se deriva de las secciones. Prueba automática que las separa si vuelven a divergir |
+| §4 Solo cuatro tipos de evento | ✅ Ocho, cada uno con su formulario |
+| §3 Cuatro bloques por debajo del diseño que se vende (mapa, vestimenta, regalos, cierre) | ⏳ Pendiente |
+| §5 Plantillas HTML sin ficha ni demo | ✅ Ficha (tipos de evento), secciones ligadas al plan y publicación en el catálogo público con datos de ejemplo |
+| §7 Cuentas de cobro vacías, QR individual, revisiones por plan, pago en línea | ⏳ Pendiente (decisiones y datos tuyos) |
+| §7 Respaldos, entorno de pruebas, monitoreo | ⏳ Pendiente |
+
+Hallazgos nuevos al construirlo:
+
+- **Luxury no incluía los recordatorios ni el QR que Premium sí tiene** (un plan superior
+  con menos que el inferior). Corregido; hay una prueba que impide que se repita.
+- El empresarial ya **no pregunta el QR** (no existe el pase individual) ni la agenda en
+  Esencial (el itinerario es de Premium).
+- Solo **9 de las 25 fotos de muestra** tienen licencia verificada; el catálogo público
+  usa solo esas, así que graduación y empresarial se muestran sin fotos.
+
+---
+
 ## 1. La conclusión en corto
 
 El sistema **ya sabe qué incluye cada plan** (`src/lib/planes.ts`) y **congela ese

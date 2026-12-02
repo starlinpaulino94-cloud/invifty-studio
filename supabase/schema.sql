@@ -1031,6 +1031,9 @@ create table public.plantillas_html (
   valores          jsonb not null default '{}'::jsonb,
   creada_por       uuid,
   creada_por_email text,
+  -- Ficha: para qué eventos sirve, y si el equipo la aprobó para el catálogo público.
+  tipos_evento     text[] not null default '{}',
+  demo_publica     boolean not null default false,
   creado_en        timestamptz not null default now(),
   actualizado_en   timestamptz not null default now()
 );

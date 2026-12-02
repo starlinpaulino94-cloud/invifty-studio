@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { tokenizar, decodificarEntidades } from "@/lib/html-tokens";
 import {
   analizar, aplicarCampos, leerColor, valorDeCampo, sanearPlantillaHtml, idsDeMediosDePlantilla, VINCULOS,
+  sugerirSeccionDelPlan,
   type PlantillaHtml, type Campo,
 } from "@/lib/plantilla-html";
 import { aplicarMarcadores } from "@/lib/codigo";
@@ -379,4 +380,92 @@ test("una plantilla sabe qué archivos alojados necesita: los del HTML, los orig
     valores: { I_1: `{{MEDIO_${C}}}` },
   });
   assert.deepEqual([...ids].sort(), [A, B, C]);
+});
+
+/* ---------- El plan manda también en el HTML ---------- */
+
+const CON_PLAN = `<body>
+<section id="portada"><h1>Mia</h1></section>
+<section id="confirmacion"><h2>¿Nos acompañas?</h2><p>Confirma tu asistencia.</p></section>
+<section><h2>Programa del día</h2><p>3:00 PM Ceremonia</p></section>
+<section><h2>Lluvia de Regalos</h2><p>Cuenta de ejemplo</p></section>
+<div data-seccion="galeria"><p>Fotos</p></div>
+</body>`;
+
+test("a cada parte del diseño se le sugiere la sección del plan que parece ser", () => {
+  assert.equal(sugerirSeccionDelPlan("¿Nos acompañas?"), "rsvp");
+  assert.equal(sugerirSeccionDelPlan(undefined, "Confirmación"), "rsvp");
+  assert.equal(sugerirSeccionDelPlan("Programa del día"), "cronograma");
+  assert.equal(sugerirSeccionDelPlan("Lluvia de Regalos"), "regalos");
+  assert.equal(sugerirSeccionDelPlan("Galería de recuerdos"), "galeria");
+  assert.equal(sugerirSeccionDelPlan("Nuestra historia"), "historia");
+  assert.equal(sugerirSeccionDelPlan("Avisos importantes"), "notas");
+  assert.equal(sugerirSeccionDelPlan("Cuándo y dónde"), undefined, "lo base va en todos los planes");
+  assert.equal(sugerirSeccionDelPlan("Dress code"), undefined);
+  assert.equal(sugerirSeccionDelPlan(undefined, ""), undefined);
+});
+
+test("al convertir, cada sección queda ligada a la del plan que parece ser", () => {
+  const { campos } = analizar(CON_PLAN);
+  const secciones = campos.filter((c) => c.tipo === "seccion");
+  const ligadas = Object.fromEntries(secciones.map((c) => [c.etiqueta, c.seccion]));
+  assert.equal(ligadas["¿Nos acompañas?"] ?? ligadas["confirmacion"], "rsvp");
+  assert.equal(secciones.find((c) => c.etiqueta.includes("Programa"))?.seccion, "cronograma");
+  assert.equal(secciones.find((c) => c.etiqueta.includes("Regalos"))?.seccion, "regalos");
+  assert.equal(secciones.find((c) => c.etiqueta === "Galería de fotos")?.seccion, "galeria", "data-seccion declarada a mano");
+  assert.equal(secciones.find((c) => c.etiqueta.includes("Mia") || c.etiqueta === "portada")?.seccion, undefined, "la portada va en todos los planes");
+});
+
+test("el plan oculta las partes ligadas a lo que el pedido no tiene", () => {
+  const { html, campos } = analizar(CON_PLAN);
+  const pl = { campos, valores: {} };
+  const popular = new Set(["rsvp", "galeria", "historia", "padrinos", "notas", "musica", "sobre", "rsvp_preguntas"]);
+  const salida = aplicarCampos(html, pl, undefined, { seccionDisponible: (id) => popular.has(id) });
+
+  // Programa y regalos son de Premium: con Popular se ocultan. Lo demás se ve.
+  assert.ok(salida.includes("<section hidden><h2>Programa del día"), "el programa queda oculto en Popular");
+  assert.ok(salida.includes("<section hidden><h2>Lluvia de Regalos"), "los regalos quedan ocultos en Popular");
+  assert.ok(salida.includes('<section id="confirmacion"><h2>¿Nos acompañas?'), "la confirmación se ve en Popular");
+  assert.ok(salida.includes('<div data-seccion="galeria"><p>Fotos'), "la galería se ve en Popular");
+  assert.ok(salida.includes('<section id="portada">'), "la portada va en todos los planes");
+  assert.ok(salida.includes("[hidden]{display:none!important}"));
+});
+
+test("con una cortesía (la sección disponible) la parte se ve", () => {
+  const { html, campos } = analizar(CON_PLAN);
+  const todo = aplicarCampos(html, { campos, valores: {} }, undefined, { seccionDisponible: () => true });
+  assert.ok(!/<[a-z]+ hidden/.test(todo));
+});
+
+test("sin información del plan no se oculta nada (las vistas sin pedido)", () => {
+  const { html, campos } = analizar(CON_PLAN);
+  assert.ok(!/<[a-z]+ hidden/.test(aplicarCampos(html, { campos, valores: {} })));
+});
+
+test("lo que el equipo apagó a mano sigue apagado aunque el plan lo incluya", () => {
+  const { html, campos } = analizar(CON_PLAN);
+  const rsvp = campos.find((c) => c.seccion === "rsvp")!;
+  const salida = aplicarCampos(html, { campos, valores: { [rsvp.id]: "0" } }, undefined, { seccionDisponible: () => true });
+  assert.ok(salida.includes('<section hidden id="confirmacion">'), "apagada a mano, sigue apagada");
+});
+
+test("una sola parte ligada a una sección del plan se ofrece, aunque sea la única", () => {
+  const { campos } = analizar(`<section id="rsvp"><h2>Confirma</h2></section>`);
+  assert.equal(campos.filter((c) => c.tipo === "seccion").length, 1);
+  assert.equal(campos[0].seccion, "rsvp");
+});
+
+test("el saneador conserva solo secciones del plan que existen y se pueden ligar", () => {
+  const limpia = sanearPlantillaHtml({
+    campos: [
+      { id: "S_1", tipo: "seccion", etiqueta: "a", grupo: "g", defecto: "1", seccion: "regalos" },
+      { id: "S_2", tipo: "seccion", etiqueta: "b", grupo: "g", defecto: "1", seccion: "portada" },     // fija: no se liga
+      { id: "S_3", tipo: "seccion", etiqueta: "c", grupo: "g", defecto: "1", seccion: "inventada" },
+      { id: "T_1", tipo: "texto", etiqueta: "d", grupo: "g", defecto: "x", seccion: "regalos" },        // no es sección
+    ],
+  });
+  assert.equal(limpia?.campos.find((c) => c.id === "S_1")?.seccion, "regalos");
+  assert.equal(limpia?.campos.find((c) => c.id === "S_2")?.seccion, undefined);
+  assert.equal(limpia?.campos.find((c) => c.id === "S_3")?.seccion, undefined);
+  assert.equal(limpia?.campos.find((c) => c.id === "T_1")?.seccion, undefined);
 });

@@ -36,7 +36,7 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('fotos_galeria',   7, 2, 2),
     ('pagos_reportados', 11, 3, 2),
     ('aportes',         7, 2, 2),
-    ('plantillas_html', 10, 2, 1)
+    ('plantillas_html', 12, 2, 1)
 )
 select
   e.tabla,

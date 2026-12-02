@@ -353,6 +353,35 @@ para otros pedidos (requiere la migración `20261202090000_plantillas-html`); lo
 archivos alojados se copian a `plantillas/<id>/`, así que no dependen del pedido
 de origen. Lógica en `src/lib/plantilla-html.ts`.
 
+**Secciones, planes y cortesías.** Qué lleva una invitación lo decide el plan del
+pedido, no el editor. `src/lib/secciones.ts` es el catálogo único: cada sección dice
+qué capacidad del plan la da, y de ahí salen **el formulario del cliente**, **la
+invitación al generarse** y **el editor** (todos leen del mismo sitio, así no pueden
+contradecirse). Desde Popular: confirmación, preguntas extra de la confirmación,
+historia, padrinos, galería, música, avisos y sobre de apertura; desde Premium:
+itinerario y mesa de regalos; desde Luxury: video de portada.
+
+- **Cortesía** = una sección que el plan no incluye y se habilita aparte, **regalada**
+  o **cobrada** (el monto se suma al precio del pedido). Se otorga desde «Secciones del
+  plan» en el editor, con el permiso de editar fichas, queda en la auditoría y se
+  enciende al momento. No cambia el plan ni el contrato congelado.
+- **El servidor lo hace cumplir**: guardar rechaza encender una sección que el pedido no
+  tiene. Lo que ya estaba encendido en invitaciones anteriores se respeta (nada
+  retroactivo).
+- **Las invitaciones HTML también obedecen al plan**: cada parte del diseño se liga a
+  una sección (se sugiere sola por su id o título, o se declara con `data-seccion`) y,
+  si el pedido no la tiene, se oculta.
+- **8 tipos de evento, cada uno con su formulario**: boda, XV años, cumpleaños, baby
+  shower, bautizo, graduación, empresarial y otro. Lo que cada plan pregunta sale de
+  las secciones que incluye.
+
+**Catálogo público de modelos** (`/modelos`, sin sesión, no indexable): para mandarle al
+cliente. Elige tipo de evento y plan y ve cada diseño en vivo, con datos de ejemplo y las
+secciones que ese plan incluye. Solo usa fotos con licencia verificada
+(`docs/creditos-fotos-muestra.md`). Las plantillas HTML aparecen ahí solo si el equipo
+las **aprobó** (botón «Publicar en el catálogo» de la biblioteca): nacen de la invitación
+de un cliente real y la aprobación confirma que no traen sus datos.
+
 **Seguridad: por qué va aislado.** Ese HTML lo escribe una herramienta externa y
 puede traer JavaScript. Servido tal cual compartiría origen con `/panel`, así que
 un script podría leer la sesión del equipo. Por eso se muestra dentro de un

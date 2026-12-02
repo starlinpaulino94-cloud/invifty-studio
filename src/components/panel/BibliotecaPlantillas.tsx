@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  borrarPlantillaHtml, guardarComoPlantillaHtml, listarPlantillasHtml, usarPlantillaHtml,
+  borrarPlantillaHtml, guardarComoPlantillaHtml, listarPlantillasHtml, publicarPlantillaHtml, usarPlantillaHtml,
   type ResumenPlantillaHtml,
 } from "@/lib/acciones-plantillas-html";
+import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
 import type { PlantillaHtml } from "@/lib/plantilla-html";
-import { Library, Save, Trash2, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Library, Save, Trash2, Loader2, AlertTriangle, CheckCircle2, Globe } from "lucide-react";
 
 /**
  * PLANTILLAS GUARDADAS
@@ -50,6 +51,7 @@ export default function BibliotecaPlantillas({
   const [errorLista, setErrorLista] = useState("");
   const [nombre, setNombre] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [tipos, setTipos] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
 
@@ -85,13 +87,14 @@ export default function BibliotecaPlantillas({
         setAviso({ tipo: "error", texto: guardada.error ?? "No se pudo guardar la invitación antes de crear la plantilla." });
         return;
       }
-      const r = await guardarComoPlantillaHtml(invitacionId, nombre, descripcion);
+      const r = await guardarComoPlantillaHtml(invitacionId, nombre, descripcion, tipos);
       if (!r.ok) {
         setAviso({ tipo: "error", texto: r.error });
         return;
       }
       setNombre("");
       setDescripcion("");
+      setTipos([]);
       setAviso({ tipo: "ok", texto: "Plantilla guardada. Ya está disponible para otros pedidos." });
       await cargar();
     } finally {
@@ -123,6 +126,26 @@ export default function BibliotecaPlantillas({
             : "") +
           "Pulsa «Guardar cambios» para conservarla.",
       });
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const publicar = async (p: ResumenPlantillaHtml) => {
+    if (!p.demoPublica && !window.confirm(
+      `«${p.nombre}» se verá en el catálogo público /modelos, con un enlace que se le puede mandar a cualquier cliente.\n\n` +
+      "Antes de publicarla, confirma que NO contiene nombres, fechas, teléfonos, direcciones ni fotos de ningún cliente: " +
+      "los textos que no están atados a datos del pedido se muestran tal cual se guardaron. ¿La publicas?"
+    )) return;
+    setAviso(null);
+    setOcupado(p.id);
+    try {
+      const r = await publicarPlantillaHtml(p.id, !p.demoPublica);
+      if (!r.ok) setAviso({ tipo: "error", texto: r.error });
+      else {
+        setAviso({ tipo: "ok", texto: p.demoPublica ? "Retirada del catálogo público." : "Publicada en el catálogo público." });
+        await cargar();
+      }
     } finally {
       setOcupado(null);
     }
@@ -202,6 +225,15 @@ export default function BibliotecaPlantillas({
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
+                {p.tiposEvento.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {p.tiposEvento.map((t) => (
+                      <span key={t} className="text-[10px] text-gray-600 bg-gray-100 rounded-full px-2 py-0.5">
+                        {TIPOS_EVENTO[t as keyof typeof TIPOS_EVENTO] ?? t}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <span className="flex">
                     {p.colores.map((c, i) => (
@@ -224,6 +256,19 @@ export default function BibliotecaPlantillas({
                 >
                   {ocupado === p.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Usar esta plantilla
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void publicar(p)}
+                  disabled={ocupado !== null}
+                  className={`inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold rounded-lg px-3 py-1.5 border transition-colors disabled:opacity-50 ${
+                    p.demoPublica
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : "border-gray-200 text-gray-600 hover:border-gray-900"
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  {p.demoPublica ? "En el catálogo público · Retirar" : "Publicar en el catálogo"}
                 </button>
               </li>
             ))}
@@ -249,6 +294,27 @@ export default function BibliotecaPlantillas({
               placeholder="Para qué eventos sirve (opcional)"
               className={input}
             />
+          </div>
+          <div className="mt-3">
+            <p className="text-[11px] font-semibold text-gray-600 mb-1.5">¿Para qué eventos sirve este diseño?</p>
+            <div className="flex flex-wrap gap-2">
+              {ORDEN_TIPOS_EVENTO.map((t) => {
+                const activo = tipos.includes(t);
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTipos((a) => (activo ? a.filter((x) => x !== t) : [...a, t]))}
+                    aria-pressed={activo}
+                    className={`text-[11px] font-semibold rounded-full px-3 py-1.5 border transition-colors ${
+                      activo ? "bg-[#0D0D0F] border-[#0D0D0F] text-white" : "bg-white border-gray-200 text-gray-600 hover:border-gray-900"
+                    }`}
+                  >
+                    {TIPOS_EVENTO[t]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <button
             type="button"

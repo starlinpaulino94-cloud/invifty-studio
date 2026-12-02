@@ -32,20 +32,30 @@ export default function CodigoPropio({
   datos,
   fotos,
   archivos,
+  seccionesDisponibles,
 }: {
   html: string | null;
   datos: DatosInvitacion;
   fotos: FotoInvitacion[];
   /** Archivos alojados aparte (id → dirección firmada); ver lib/codigo-medios.ts. */
   archivos?: Record<string, string>;
+  /**
+   * Las secciones del plan que el pedido tiene (ids de lib/secciones.ts). Las
+   * partes del diseño ligadas a otra se ocultan. Sin esto no se aplica el plan.
+   */
+  seccionesDisponibles?: string[];
 }) {
   const { slug, esBorrador } = useInvitacion();
   const marco = useRef<HTMLIFrameElement>(null);
 
   // Primero los campos de la plantilla editable (colores, textos, imágenes…)
   // y después los marcadores de siempre: un campo puede valer {{FOTO_2}}.
+  const opcionesDePlan = seccionesDisponibles
+    ? { seccionDisponible: (id: string) => seccionesDisponibles.includes(id) }
+    : undefined;
+
   const contenido = inyectarPuente(
-    aplicarMarcadores(aplicarCampos(html ?? "", datos.plantillaHtml, datos), {
+    aplicarMarcadores(aplicarCampos(html ?? "", datos.plantillaHtml, datos, opcionesDePlan), {
       fotos,
       archivos,
       titulo: datos.titulo,

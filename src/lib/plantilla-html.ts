@@ -2,6 +2,7 @@ import type { DatosInvitacion } from "./tipos";
 import { TIPOGRAFIAS } from "@/config/diseno";
 import { fechaCorta, fechaLarga, fechaSinDiaSemana, hora12 } from "./fechas";
 import { idsDeMedios } from "./codigo-medios";
+import { seccionPorId, type SeccionId } from "./secciones";
 import {
   decodificarEntidades, escaparAtributo, escaparTexto, tokenizar, esVacia, type Token,
 } from "./html-tokens";
@@ -51,6 +52,12 @@ export interface Campo {
   vinculo?: string;
   /** Cuántas veces aparece en el diseño (colores, imágenes, enlaces). */
   usos?: number;
+  /**
+   * Solo en las secciones: la sección del PLAN a la que corresponde (ver
+   * lib/secciones.ts). Si el pedido no la tiene —ni por plan ni por cortesía—
+   * esta parte del diseño se oculta sola. Sin valor, siempre se ve.
+   */
+  seccion?: SeccionId;
 }
 
 export interface PlantillaHtml {
@@ -369,6 +376,40 @@ function nombreDeContenedor(c: Contenedor | undefined, indice: number): string {
 }
 
 /* ============================================================
+   QUÉ SECCIÓN DEL PLAN ES UNA PARTE DEL DISEÑO
+   ============================================================ */
+
+const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const PISTAS_DE_SECCION: [SeccionId, RegExp][] = [
+  ["rsvp", /confirm|rsvp|asistencia|nos acompan/],
+  ["cronograma", /programa|itinerario|cronograma|agenda/],
+  ["regalos", /regalo|lluvia|sobres|donacion|aportes/],
+  ["galeria", /galeri|fotos|momentos|recuerdo/],
+  ["padrinos", /padrino|corte de honor|damas|ponentes|agradecimiento/],
+  ["historia", /historia|nuestro camino|mensaje|trayectoria/],
+  ["notas", /aviso|importante|recomendacion|informacion/],
+];
+
+/**
+ * La sección del plan que parece ser, mirando el id, el nombre accesible o el
+ * título de la parte. Es una SUGERENCIA: el equipo la corrige en el panel.
+ * Lo base (lugar, fecha, vestimenta, calendario) no se sugiere: va en todos
+ * los planes.
+ */
+export function sugerirSeccionDelPlan(...pistas: (string | undefined)[]): SeccionId | undefined {
+  const texto = sinAcentos(pistas.filter(Boolean).join(" "));
+  if (!texto.trim()) return undefined;
+  return PISTAS_DE_SECCION.find(([, regex]) => regex.test(texto))?.[0];
+}
+
+/** Una sección declarada a mano en el HTML: <section data-seccion="regalos">. */
+function seccionDeclarada(valor: string | undefined): SeccionId | undefined {
+  const s = valor ? seccionPorId(valor.trim()) : undefined;
+  return s && s.control.tipo !== "fija" ? s.id : undefined;
+}
+
+/* ============================================================
    ANALIZAR
    ============================================================ */
 
@@ -584,23 +625,42 @@ export function analizar(
     for (const o of ocurrencias) reemplazos.push({ ini: o.ini, fin: o.fin, texto: `{{${id}}}` });
   });
 
-  /* ---- Secciones (mostrar u ocultar) ---- */
-  const seccionesVisibles = inicios.filter((i) => {
-    const t = tokens[i];
-    return t.tipo === "abre" && t.nombre === "section";
+  /* ---- Secciones (mostrar u ocultar, y ligar al plan) ---- */
+  // Una parte del diseño es una sección si es un <section> de primer nivel o si
+  // el HTML la declara con data-seccion. A cada una se le sugiere la sección
+  // del plan que parece ser; así un plan que no la incluye la oculta solo.
+  interface CandidataSeccion { ini: number; etiqueta: string; seccion?: SeccionId }
+  const candidatas: CandidataSeccion[] = [];
+
+  tokens.forEach((t, i) => {
+    if (t.tipo !== "abre" || t.autocierra) return;
+    const declarada = seccionDeclarada(t.atributos.find((a) => a.nombre === "data-seccion")?.valor);
+    const esDePrimerNivel = t.nombre === "section" && inicios.includes(i);
+    if (!declarada && !esDePrimerNivel) return;
+
+    const contenedor = esDePrimerNivel ? contenedores[info[i].contenedor] : undefined;
+    const seccion = declarada ?? sugerirSeccionDelPlan(
+      contenedor?.etiqueta, contenedor?.encabezado, t.atributos.find((a) => a.nombre === "id")?.valor
+    );
+    const nombreBase = declarada ? seccionPorId(declarada)?.nombre : undefined;
+    candidatas.push({
+      ini: t.finNombre,
+      etiqueta:
+        nombreBase ??
+        (nombreDeContenedor(contenedor, info[i].contenedor).replace(/^Sección \d+:?\s?/, "") || `Sección ${candidatas.length + 1}`),
+      seccion,
+    });
   });
-  if (seccionesVisibles.length >= 2) {
-    seccionesVisibles.forEach((i, n) => {
-      const t = tokens[i];
-      if (t.tipo !== "abre") return;
+
+  // Con una sola parte y sin ligar al plan no hay nada que ocultar.
+  if (candidatas.length >= 2 || candidatas.some((c) => c.seccion)) {
+    candidatas.forEach((c, n) => {
       const id = `S_${n + 1}`;
-      const contenedor = contenedores[info[i].contenedor];
       campos.push({
-        id, tipo: "seccion",
-        etiqueta: nombreDeContenedor(contenedor, info[i].contenedor).replace(/^Sección \d+:?\s?/, "") || `Sección ${n + 1}`,
-        grupo: "Secciones", defecto: "1",
+        id, tipo: "seccion", etiqueta: c.etiqueta, grupo: "Secciones", defecto: "1",
+        ...(c.seccion ? { seccion: c.seccion } : {}),
       });
-      reemplazos.push({ ini: t.finNombre, fin: t.finNombre, texto: `{{${id}}}` });
+      reemplazos.push({ ini: c.ini, fin: c.ini, texto: `{{${id}}}` });
     });
   }
 
@@ -712,10 +772,20 @@ function renderizarCampo(campo: Campo, valor: string, alfaPct: number | null): s
  * una sección, añade la regla que lo hace efectivo aunque el diseño le
  * ponga su propio `display`.
  */
+export interface OpcionesAplicar {
+  /**
+   * ¿El pedido tiene esta sección del plan? Si se pasa, las partes del diseño
+   * ligadas a una sección que el pedido NO tiene se ocultan (aunque estén
+   * encendidas). Sin esto no se aplica ningún plan.
+   */
+  seccionDisponible?: (id: string) => boolean;
+}
+
 export function aplicarCampos(
   html: string,
   plantilla: PlantillaHtml | undefined | null,
-  datos?: DatosInvitacion
+  datos?: DatosInvitacion,
+  opciones?: OpcionesAplicar
 ): string {
   if (!esPlantillaHtml(plantilla) || !html) return html;
 
@@ -726,7 +796,11 @@ export function aplicarCampos(
   const resultado = html.replace(/\{\{\s*([CTILFS]_\d+)(?:_A(\d{1,3}))?\s*\}\}/g, (todo, id: string, alfa?: string) => {
     const campo = porId.get(id);
     if (!campo) return todo;
-    const valor = valorDeCampo(campo, plantilla.valores ?? {}, datos);
+    let valor = valorDeCampo(campo, plantilla.valores ?? {}, datos);
+    // El plan manda: una parte ligada a una sección que el pedido no tiene, se oculta.
+    if (campo.tipo === "seccion" && campo.seccion && opciones?.seccionDisponible && !opciones.seccionDisponible(campo.seccion)) {
+      valor = "0";
+    }
 
     if (campo.tipo === "fuente" && valor !== campo.defecto && NOMBRE_DE_FUENTE.test(valor)) {
       fuentesNuevas.add(valor);
@@ -817,6 +891,9 @@ export function sanearPlantillaHtml(entrada: unknown): PlantillaHtml | undefined
       defecto: texto(x.defecto, MAXIMO_TEXTO),
       ...(x.tipo === "texto" && vinculo ? { vinculo } : {}),
       ...(typeof x.usos === "number" && Number.isFinite(x.usos) ? { usos: Math.max(0, Math.floor(x.usos)) } : {}),
+      ...(x.tipo === "seccion" && seccionDeclarada(typeof x.seccion === "string" ? x.seccion : undefined)
+        ? { seccion: x.seccion as SeccionId }
+        : {}),
     });
   }
   if (!campos.length) return undefined;

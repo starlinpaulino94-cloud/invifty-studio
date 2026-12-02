@@ -1,13 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Renderizador from "@/components/invitacion/Renderizador";
 import { ProveedorInvitacion } from "@/components/invitacion/base/Contexto";
-import { SelectorPlan } from "@/components/modelos/SelectorEvento";
+import BarraDeModelo from "@/components/modelos/BarraDeModelo";
 import { datosDeModelo, esTipoDeEvento, fotosDeModelo } from "@/config/modelos";
 import { PLANTILLAS } from "@/config/plantillas";
 import { urlFuentes } from "@/config/diseno";
-import { CATALOGO, ORDEN_PLANES, TIPOS_EVENTO } from "@/lib/planes";
+import { ORDEN_PLANES } from "@/lib/planes";
 import type { Plan, TipoEvento } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
@@ -48,20 +47,7 @@ export default async function ModeloEnVivo({
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link rel="stylesheet" href={urlFuentes(datos.tipografia)} />
 
-      <header className="sticky top-0 z-[200] bg-white/95 backdrop-blur border-b border-gray-200 font-sans">
-        <div className="max-w-5xl mx-auto px-5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Link href={`/modelos?evento=${evento}&plan=${plan}`} className="text-xs font-semibold text-gray-700 hover:text-gray-900">
-            ← Modelos
-          </Link>
-          <p className="text-xs text-gray-500 min-w-0 truncate">
-            <span className="font-semibold text-gray-900">{meta.nombre}</span> · Ejemplo: {TIPOS_EVENTO[evento]} · Plan{" "}
-            {CATALOGO[plan].nombre}
-          </p>
-          <div className="ml-auto min-w-0 max-w-full">
-            <SelectorPlan base={`/modelos/${id}`} evento={evento} plan={plan} />
-          </div>
-        </div>
-      </header>
+      <BarraDeModelo nombre={meta.nombre} base={`/modelos/${id}`} evento={evento} plan={plan} />
 
       <ProveedorInvitacion slug="" esBorrador>
         <Renderizador plantilla={id} datos={datos} fotos={fotos} />

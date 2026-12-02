@@ -6,6 +6,7 @@ import { exigirPermiso, registrarAccion } from "./auditoria";
 import { registrarError } from "./registro";
 import { BUCKET } from "./fotos";
 import { esInvitacionDeCodigo } from "./codigo";
+import { TIPOS_EVENTO } from "./planes";
 import { rutaDeMedioCodigo } from "./codigo-medios";
 import { idsYaAlojados, urlsDeMedios } from "./codigo-medios-servidor";
 import {
@@ -41,6 +42,10 @@ export interface ResumenPlantillaHtml {
   colores: string[];
   textos: number;
   imagenes: number;
+  /** Para qué tipos de evento sirve. */
+  tiposEvento: string[];
+  /** Aprobada por el equipo para el catálogo público. */
+  demoPublica: boolean;
 }
 
 export type ResultadoPlantilla<T> = ({ ok: true } & T) | { ok: false; error: string };
@@ -52,6 +57,12 @@ const NO_ENCONTRADO = /not found|does not exist|no such|404/i;
 /** Mensaje claro cuando la migración todavía no se aplicó. */
 function mensajeDeError(e: unknown): string {
   const texto = e instanceof Error ? e.message : String(e ?? "");
+  if (/(tipos_evento|demo_publica)/.test(texto) && /(column|schema cache|could not find|does not exist)/i.test(texto)) {
+    return (
+      "La ficha de las plantillas todavía no está instalada: falta correr la migración " +
+      "20261204090000_plantillas-html-ficha.sql en Supabase (SQL Editor)."
+    );
+  }
   if (/plantillas_html/.test(texto) && /(relation|does not exist|schema cache|could not find)/i.test(texto)) {
     return (
       "La biblioteca de plantillas todavía no está instalada: falta correr la migración " +
@@ -90,7 +101,7 @@ export async function listarPlantillasHtml(): Promise<ResultadoPlantilla<{ plant
 
     const { data, error } = await supabase
       .from("plantillas_html")
-      .select("id, nombre, descripcion, creado_en, campos, valores")
+      .select("id, nombre, descripcion, creado_en, campos, valores, tipos_evento, demo_publica")
       .order("creado_en", { ascending: false })
       .limit(100);
     if (error) return { ok: false, error: mensajeDeError(error.message) };
@@ -109,6 +120,8 @@ export async function listarPlantillasHtml(): Promise<ResultadoPlantilla<{ plant
         colores,
         textos: pl?.campos.filter((c) => c.tipo === "texto").length ?? 0,
         imagenes: pl?.campos.filter((c) => c.tipo === "imagen").length ?? 0,
+        tiposEvento: Array.isArray(fila.tipos_evento) ? (fila.tipos_evento as string[]) : [],
+        demoPublica: fila.demo_publica === true,
       };
     });
     return { ok: true, plantillas };
@@ -125,7 +138,9 @@ export async function listarPlantillasHtml(): Promise<ResultadoPlantilla<{ plant
 export async function guardarComoPlantillaHtml(
   invitacionId: string,
   nombre: string,
-  descripcion: string
+  descripcion: string,
+  /** Para qué tipos de evento sirve el diseño (decide dónde sale en el catálogo). */
+  tiposEvento: string[] = []
 ): Promise<ResultadoPlantilla<{ id: string }>> {
   try {
     const supabase = await crearClienteServidor();
@@ -136,6 +151,7 @@ export async function guardarComoPlantillaHtml(
       return { ok: false, error: "El nombre de la plantilla debe tener entre 2 y 80 letras." };
     }
     const descripcionLimpia = String(descripcion ?? "").trim().slice(0, 300) || null;
+    const tipos = [...new Set((Array.isArray(tiposEvento) ? tiposEvento : []).map(String))].filter((t) => t in TIPOS_EVENTO);
 
     const { data: invitacion } = await supabase
       .from("invitaciones")
@@ -159,6 +175,7 @@ export async function guardarComoPlantillaHtml(
         codigo_html: invitacion.codigo_html,
         campos: pl.campos,
         valores: pl.valores,
+        tipos_evento: tipos,
         creada_por: quien.id,
         creada_por_email: quien.email,
       })
@@ -294,6 +311,46 @@ export async function borrarPlantillaHtml(plantillaId: string): Promise<Resultad
     }
 
     await registrarAccion(supabase, quien, "plantilla_html:borrar", "plantilla_html", plantillaId, {
+      nombre: fila.nombre as string,
+    });
+    return { ok: true };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/**
+ * Aprueba (o retira) una plantilla para el catálogo público /modelos.
+ *
+ * Es una decisión humana a propósito: la plantilla nace de la invitación de
+ * un cliente real y puede traer sus textos. Quien la publica confirma que no
+ * hay datos de nadie. Con el permiso de marcar demos, como las demás demos
+ * públicas.
+ */
+export async function publicarPlantillaHtml(plantillaId: string, publica: boolean): Promise<ResultadoPlantilla<object>> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "marcar_demos");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+
+    const { data: fila } = await supabase
+      .from("plantillas_html")
+      .select("nombre, tipos_evento")
+      .eq("id", plantillaId)
+      .single();
+    if (!fila) return { ok: false, error: "Plantilla no encontrada." };
+    if (publica && !(Array.isArray(fila.tipos_evento) && fila.tipos_evento.length > 0)) {
+      return { ok: false, error: "Indica para qué tipos de evento sirve antes de publicarla en el catálogo." };
+    }
+
+    const { error } = await supabase
+      .from("plantillas_html")
+      .update({ demo_publica: publica === true, actualizado_en: new Date().toISOString() })
+      .eq("id", plantillaId);
+    if (error) return { ok: false, error: mensajeDeError(error.message) };
+
+    await registrarAccion(supabase, quien, publica ? "plantilla_html:publicar" : "plantilla_html:retirar", "plantilla_html", plantillaId, {
       nombre: fila.nombre as string,
     });
     return { ok: true };

@@ -43,6 +43,7 @@ export default function VistaPreviaEnVivo({
   video,
   codigoHtml,
   archivosCodigo,
+  seccionesDisponibles,
   onSenalarCampo,
   onEditarTexto,
 }: {
@@ -56,6 +57,8 @@ export default function VistaPreviaEnVivo({
   codigoHtml?: string | null;
   /** Archivos del código alojados aparte (id → dirección firmada). */
   archivosCodigo?: Record<string, string>;
+  /** Secciones del plan que el pedido tiene: las partes del HTML ligadas a otras se ocultan. */
+  seccionesDisponibles?: string[];
   /** Se llama al señalar un bloque, con el campo del editor que lo controla. */
   onSenalarCampo?: (campo: string) => void;
   /** Se llama al cambiar un texto encima del diseño, con su ruta en los datos. */
@@ -215,6 +218,7 @@ export default function VistaPreviaEnVivo({
                 datos={datosPrevia}
                 fotos={medios}
                 archivos={archivosCodigo}
+                seccionesDisponibles={seccionesDisponibles}
               />
             ) : (
               <Renderizador plantilla={plantilla} datos={datosPrevia} fotos={medios} />

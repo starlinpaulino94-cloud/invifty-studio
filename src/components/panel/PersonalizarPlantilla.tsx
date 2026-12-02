@@ -6,6 +6,7 @@ import {
   type Campo, type PlantillaHtml, type ResultadoAnalisis,
 } from "@/lib/plantilla-html";
 import { conVideoDePortada, ordenarFotos } from "@/lib/fotos";
+import { SECCIONES_CONMUTABLES, seccionPorId } from "@/lib/secciones";
 import type { DatosInvitacion, FotoInvitacion } from "@/lib/tipos";
 import {
   Palette, Type, Image as ImageIcon, Link2, Layers, RotateCcw, Wand2, Upload, Unlink, Search,
@@ -279,6 +280,7 @@ export default function PersonalizarPlantilla({
   video,
   archivos,
   alojarMedios,
+  seccionesDelPlan,
 }: {
   datos: DatosInvitacion;
   setDatos: (f: (d: DatosInvitacion) => DatosInvitacion) => void;
@@ -294,6 +296,8 @@ export default function PersonalizarPlantilla({
    * ya ligero. Quien lo pasa se encarga de registrar los archivos nuevos.
    */
   alojarMedios: (html: string) => Promise<{ ok: true; html: string } | { ok: false; error: string }>;
+  /** Ids de las secciones del plan que el pedido tiene (plan + cortesías). */
+  seccionesDelPlan?: string[];
 }) {
   const plantilla = datos.plantillaHtml;
   const convertida = esPlantillaHtml(plantilla);
@@ -565,20 +569,57 @@ export default function PersonalizarPlantilla({
 
         {secciones.length > 0 && (
           <Bloque titulo="Secciones" Icono={Layers}>
-            <div className="grid sm:grid-cols-2 gap-2">
+            <p className="text-[11px] text-gray-500 mb-3 leading-relaxed">
+              Cada parte del diseño puede ligarse a una sección del plan: si el plan del pedido no la incluye
+              (ni se le dio como cortesía), esa parte se oculta sola. Sin ligar, siempre se ve.
+            </p>
+            <div className="space-y-2">
               {secciones.map((c) => {
                 const visible = valorDeCampo(c, valores, datos) !== "0";
+                const fueraDelPlan = !!c.seccion && !!seccionesDelPlan && !seccionesDelPlan.includes(c.seccion);
                 return (
-                  <label key={c.id} className="flex items-center gap-3 bg-gray-50 rounded-lg px-3 py-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={visible}
-                      onChange={(e) => fijar(c.id, e.target.checked ? "1" : "0")}
-                      className="w-4 h-4 accent-[#D4AF37]"
-                    />
-                    <span className="text-sm text-gray-800">{c.etiqueta}</span>
-                    <span className="ml-auto text-[10px] text-gray-400">{visible ? "Visible" : "Oculta"}</span>
-                  </label>
+                  <div key={c.id} className="bg-gray-50 rounded-lg px-3 py-2.5 space-y-2">
+                    <label className="flex items-center gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={visible}
+                        onChange={(e) => fijar(c.id, e.target.checked ? "1" : "0")}
+                        className="w-4 h-4 accent-[#D4AF37]"
+                      />
+                      <span className="text-sm text-gray-800">{c.etiqueta}</span>
+                      <span className="ml-auto text-[10px] text-gray-400">
+                        {fueraDelPlan ? "Oculta por el plan" : visible ? "Visible" : "Oculta"}
+                      </span>
+                    </label>
+                    <label className="flex items-center gap-2 text-[11px] text-gray-500">
+                      Sección del plan:
+                      <select
+                        value={c.seccion ?? ""}
+                        onChange={(e) =>
+                          poner((p) => ({
+                            ...p,
+                            campos: p.campos.map((x) =>
+                              x.id === c.id
+                                ? { ...x, seccion: (e.target.value || undefined) as Campo["seccion"] }
+                                : x
+                            ),
+                          }))
+                        }
+                        className="bg-white border border-gray-200 rounded px-1.5 py-1 text-[11px] text-gray-700"
+                      >
+                        <option value="">— ninguna (siempre se ve)</option>
+                        {SECCIONES_CONMUTABLES.map((sec) => (
+                          <option key={sec.id} value={sec.id}>{sec.nombre}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {fueraDelPlan && (
+                      <p className="text-[10px] text-amber-700">
+                        El plan de este pedido no incluye «{seccionPorId(c.seccion!)?.nombre}». Habilítala como
+                        cortesía en «Secciones del plan» para que se vea.
+                      </p>
+                    )}
+                  </div>
                 );
               })}
             </div>

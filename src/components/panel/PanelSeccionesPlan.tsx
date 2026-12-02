@@ -27,6 +27,7 @@ const input =
   "w-full bg-white border border-gray-200 focus:border-[#D4AF37] rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none";
 
 export default function PanelSeccionesPlan({
+  soloLista = false,
   pedidoId,
   contrato,
   cortesias,
@@ -34,6 +35,12 @@ export default function PanelSeccionesPlan({
   alCambiarSeccion,
   alCambiarCortesias,
 }: {
+  /**
+   * Para invitaciones de código propio: las secciones las pone el HTML, no
+   * estos interruptores. Aquí solo se ve qué incluye el pedido y se habilitan
+   * cortesías; en «Personalizar» se liga cada parte del diseño a una sección.
+   */
+  soloLista?: boolean;
   pedidoId: string;
   contrato: ContratoCapacidades;
   cortesias: Cortesia[];
@@ -111,8 +118,9 @@ export default function PanelSeccionesPlan({
         <Layers className="w-4 h-4 text-[#D4AF37]" /> Secciones del plan
       </h2>
       <p className="text-[11px] text-gray-400 mt-0.5">
-        Plan {nombrePlan}. Lo que incluye ya viene encendido; lo demás se habilita como cortesía y se
-        enciende al momento. Se guarda con «Guardar cambios».
+        {soloLista
+          ? `Plan ${nombrePlan}. En una invitación de código propio, cada parte del diseño se muestra según esta lista: ligas cada una en «Personalizar». Lo que no esté incluido se oculta; se habilita como cortesía.`
+          : `Plan ${nombrePlan}. Lo que incluye ya viene encendido; lo demás se habilita como cortesía y se enciende al momento. Se guarda con «Guardar cambios».`}
       </p>
 
       {aviso && (
@@ -132,7 +140,7 @@ export default function PanelSeccionesPlan({
         <Grupo titulo={`Incluidas en el plan ${nombrePlan}`} vacio="Este plan no incluye secciones opcionales." filas={incluidas}>
           {(e) => (
             <Fila key={e.seccion.id} seccion={e.seccion}>
-              <Interruptor e={e} alCambiar={alCambiarSeccion} />
+              {!soloLista && <Interruptor e={e} alCambiar={alCambiarSeccion} />}
             </Fila>
           )}
         </Grupo>
@@ -156,7 +164,7 @@ export default function PanelSeccionesPlan({
                 }
                 detalle={e.cortesia?.nota || undefined}
               >
-                <Interruptor e={e} alCambiar={alCambiarSeccion} />
+                {!soloLista && <Interruptor e={e} alCambiar={alCambiarSeccion} />}
                 <button
                   type="button"
                   onClick={() => void quitar(e)}

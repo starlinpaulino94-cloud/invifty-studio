@@ -12,7 +12,7 @@ import BibliotecaPlantillas, { type PlantillaAplicada } from "./BibliotecaPlanti
 import PanelSeccionesPlan from "./PanelSeccionesPlan";
 import { contratoDePedido } from "@/lib/capacidades";
 import { CATALOGO } from "@/lib/planes";
-import { conSeccion, seccionDisponible, seccionPorId, type SeccionId } from "@/lib/secciones";
+import { conSeccion, seccionDisponible, seccionPorId, seccionesDelPedido, type SeccionId } from "@/lib/secciones";
 import { esPlantillaHtml } from "@/lib/plantilla-html";
 import PreguntasRsvp from "./PreguntasRsvp";
 import { PALETAS, TIPOGRAFIAS, DENSIDADES, DENSIDAD_POR_DEFECTO } from "@/config/diseno";
@@ -116,6 +116,10 @@ export default function EditorInvitacion({
   // más las cortesías que se le hayan habilitado.
   const [cortesias, setCortesias] = useState<Cortesia[]>(cortesiasIniciales);
   const contrato = contratoDePedido({ plan: pedidoPlan, capacidades_contratadas: capacidadesContratadas });
+
+  // Las secciones del plan que el pedido tiene (plan + cortesías): rige también
+  // lo que enseña un HTML de código propio.
+  const idsDisponibles = seccionesDelPedido(contrato, cortesias).map((s) => s.id);
 
   /**
    * Encender algo que el pedido no tiene se frena aquí con un mensaje que
@@ -435,8 +439,9 @@ export default function EditorInvitacion({
           Qué lleva esta invitación y por qué: incluidas, cortesías y no
           incluidas. Las invitaciones de código propio llevan sus secciones
           dentro del HTML. */}
-      {!esCodigo && (
+      {(
         <PanelSeccionesPlan
+          soloLista={esCodigo}
           pedidoId={pedidoId}
           contrato={contrato}
           cortesias={cortesias}
@@ -659,6 +664,7 @@ export default function EditorInvitacion({
           video={video}
           archivos={archivosCodigo}
           alojarMedios={alojarParaCampo}
+          seccionesDelPlan={idsDisponibles}
         />
       )}
 
@@ -1098,6 +1104,7 @@ export default function EditorInvitacion({
           video={video}
           codigoHtml={codigoHtml}
           archivosCodigo={archivosCodigo}
+          seccionesDisponibles={idsDisponibles}
           onSenalarCampo={irACampo}
           onEditarTexto={editarTexto}
         />
