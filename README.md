@@ -353,6 +353,20 @@ para otros pedidos (requiere la migración `20261202090000_plantillas-html`); lo
 archivos alojados se copian a `plantillas/<id>/`, así que no dependen del pedido
 de origen. Lógica en `src/lib/plantilla-html.ts`.
 
+**El módulo de Plantillas (`/panel/plantillas`).** Las plantillas HTML se agregan
+**directo desde aquí, sin necesitar un pedido**: «Nueva plantilla HTML» pide nombre
+y para qué eventos sirve y abre su editor, donde se pega o se sube el `.html`, se
+convierte en plantilla editable, se prueba con datos de muestra de un evento y un
+plan, y se guarda. Cada plantilla es un **borrador** hasta que se convierte, y
+queda **lista** al guardarla convertida. Desde su tarjeta se puede **duplicar**,
+**eliminar**, **publicar en el catálogo público** (decisión humana; si después
+cambia lo que se ve, se retira sola) y **usar en una invitación**: «Elegir una
+invitación» abre su editor con la plantilla ya aplicada (`?plantilla=<id>`), sin
+guardar nada hasta que el equipo revise y pulse «Guardar cambios». Las tarjetas
+muestran cuántas veces se usó (cuenta de `plantilla_html:usar` en la auditoría).
+No requiere migración nueva. Lógica pura en `src/lib/plantillas-biblioteca.ts`;
+acciones en `src/lib/acciones-plantillas-html.ts`.
+
 **Secciones, planes y cortesías.** Qué lleva una invitación lo decide el plan del
 pedido, no el editor. `src/lib/secciones.ts` es el catálogo único: cada sección dice
 qué capacidad del plan la da, y de ahí salen **el formulario del cliente**, **la
