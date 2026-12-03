@@ -106,6 +106,19 @@ export function rutaDeMedioCodigo(pedidoId: string, id: string): string {
   return `${pedidoId}/codigo/${id}`;
 }
 
+/**
+ * Dónde viven los archivos de una PLANTILLA de la biblioteca: una carpeta
+ * propia que no depende de ningún pedido, para que borrar un pedido no rompa
+ * las plantillas que se hicieron con él.
+ */
+export function carpetaDePlantilla(plantillaId: string): string {
+  return `plantillas/${plantillaId}`;
+}
+
+export function rutaDeMedioDePlantilla(plantillaId: string, id: string): string {
+  return `${carpetaDePlantilla(plantillaId)}/${id}`;
+}
+
 /* ============================================================
    EXTRACCIÓN
    ============================================================ */

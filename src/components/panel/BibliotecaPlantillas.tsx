@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   borrarPlantillaHtml, guardarComoPlantillaHtml, listarPlantillasHtml, publicarPlantillaHtml, usarPlantillaHtml,
   type ResumenPlantillaHtml,
@@ -65,12 +66,13 @@ export default function BibliotecaPlantillas({
     }
   }, []);
 
-  const cargar = useCallback(async () => mostrar(await listarPlantillasHtml()), [mostrar]);
+  // Aquí solo sirven las ya convertidas: los borradores se terminan en el módulo de Plantillas.
+  const cargar = useCallback(async () => mostrar(await listarPlantillasHtml({ soloListas: true })), [mostrar]);
 
   // La primera carga: el resultado llega después de la petición, no durante el render.
   useEffect(() => {
     let vigente = true;
-    void listarPlantillasHtml().then((r) => {
+    void listarPlantillasHtml({ soloListas: true }).then((r) => {
       if (vigente) mostrar(r);
     });
     return () => {
@@ -172,7 +174,10 @@ export default function BibliotecaPlantillas({
         <Library className="w-4 h-4 text-[#D4AF37]" /> Plantillas guardadas
       </h2>
       <p className="text-[11px] text-gray-400 mt-0.5">
-        Parte de un diseño que ya hiciste: elígelo, cambia lo que haga falta y es la invitación de este pedido.
+        Parte de un diseño que ya hiciste: elígelo, cambia lo que haga falta y es la invitación de este pedido.{" "}
+        <Link href="/panel/plantillas" className="text-[#B08D2A] font-medium hover:underline">
+          Agregar o editar plantillas
+        </Link>
       </p>
 
       {aviso && (
@@ -202,7 +207,7 @@ export default function BibliotecaPlantillas({
           </p>
         ) : lista.length === 0 ? (
           <p className="text-xs text-gray-400">
-            Todavía no hay ninguna. Convierte un código en plantilla editable y guárdalo aquí abajo.
+            Todavía no hay ninguna lista. Agrégala en el módulo de Plantillas, o convierte un código en plantilla editable y guárdalo aquí abajo.
           </p>
         ) : (
           <ul className="grid sm:grid-cols-2 gap-3">
