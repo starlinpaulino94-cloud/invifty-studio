@@ -13,6 +13,7 @@ import { desglosePorPlan, estadoDeCuenta, estadoDeCupoDePedido, esPlan, saldosPo
 import { FormularioPaquete, FormularioAbono, FormularioAjuste, FormularioModelo } from "@/components/panel/FormulariosDeCupos";
 import BotonAnularCupo from "@/components/panel/BotonAnularCupo";
 import AccesoAgencia from "@/components/panel/AccesoAgencia";
+import { todasLasFilas } from "@/lib/paginar";
 import SolicitudesCupos, { type SolicitudFila } from "@/components/panel/SolicitudesCupos";
 import { urlBase } from "@/lib/url";
 import SelectorPeriodo from "@/components/panel/SelectorPeriodo";
@@ -60,8 +61,9 @@ export default async function FichaDeAgencia({
   const [rPaq, rAbo, rMov, rPed] = await Promise.all([
     supabase.from("agencia_paquetes").select("id, plan, cantidad, precio_unitario, total, estado, nota, creado_en, motivo_anulacion").eq("agencia_id", id).order("creado_en", { ascending: false }).limit(200),
     supabase.from("agencia_pagos").select("id, monto, metodo, referencia, fecha_efectiva, creado_en, anulado_en, motivo_anulacion").eq("agencia_id", id).order("creado_en", { ascending: false }).limit(200),
-    supabase.from("agencia_movimientos").select("plan, delta, motivo, nota, pedido_id, autorizado, creado_en").eq("agencia_id", id).order("creado_en", { ascending: false }).limit(20000),
-    supabase.from("pedidos").select("id, plan, estado, cupo_plan, costo_cupo, precio_venta_agencia").eq("agencia_id", id).limit(2000),
+    // El libro se lee COMPLETO (de mil en mil): sus saldos son sumas y no pueden salir de una lista recortada.
+    todasLasFilas<FilaMov>(() => supabase.from("agencia_movimientos").select("plan, delta, motivo, nota, pedido_id, autorizado, creado_en").eq("agencia_id", id).order("creado_en", { ascending: false }).order("id")),
+    todasLasFilas<FilaPedidoCupo>(() => supabase.from("pedidos").select("id, plan, estado, cupo_plan, costo_cupo, precio_venta_agencia").eq("agencia_id", id).order("creado_en", { ascending: false }).order("id"), 5000),
   ]);
   const { data: solicitudesData } = await supabase
     .from("solicitudes_cupos").select("id, plan, cantidad, nota, estado, motivo_rechazo, creado_en, resuelta_en")
@@ -118,6 +120,9 @@ export default async function FichaDeAgencia({
         {ag.notas && <p className="text-xs text-gray-500 mt-1">Notas: {ag.notas as string}</p>}
       </div>
 
+      <Link href={`/panel/agencias/${id}/historial`} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-gray-800 text-sm font-semibold ml-2">
+        🕑 Historial y saldo a una fecha
+      </Link>
       <Link href={`/agencia/ver/${id}`} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-sm font-semibold">
         👁 Entrar como la agencia (solo lectura)
       </Link>

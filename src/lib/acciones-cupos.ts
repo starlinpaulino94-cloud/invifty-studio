@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "./supabase/servidor";
 import { exigirPermiso, registrarAccion } from "./auditoria";
 import { registrarError } from "./registro";
+import { todasLasFilas } from "./paginar";
 import { crearPaqueteConCupos } from "./cupos-servidor";
 import { registrarCambioPrecioVenta } from "./precio-venta-servidor";
 import { validarRechazo } from "./venta-agencia";
@@ -29,8 +30,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const motivoTexto = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 300) : "");
 
 async function saldoDelPlan(supabase: Awaited<ReturnType<typeof crearClienteServidor>>, agenciaId: string, plan: string): Promise<number> {
-  const { data } = await supabase.from("agencia_movimientos").select("plan, delta").eq("agencia_id", agenciaId).eq("plan", plan).limit(20000);
-  const movs = ((data as { plan: string; delta: number }[] | null) ?? []).filter((m) => esPlan(m.plan)) as Movimiento[];
+  const { data } = await todasLasFilas<{ plan: string; delta: number }>(() =>
+    supabase.from("agencia_movimientos").select("plan, delta").eq("agencia_id", agenciaId).eq("plan", plan).order("creado_en").order("id")
+  );
+  const movs = data.filter((m) => esPlan(m.plan)) as Movimiento[];
   return esPlan(plan) ? saldosPorPlan(movs)[plan] : 0;
 }
 
@@ -208,6 +211,7 @@ export async function guardarModeloDeAgencia(agenciaId: string, formData: FormDa
     const limite = numero(String(formData.get("limite_credito") ?? "0")) ?? 0;
     if (!Number.isInteger(limite) || limite < 0 || limite > 10000) return { ok: false, error: "El límite de crédito debe ser un entero entre 0 y 10000." };
 
+    const { data: antes } = await supabase.from("agencias").select("modelo, comision_pct, credito_permitido, limite_credito").eq("id", agenciaId).maybeSingle();
     const { error } = await supabase
       .from("agencias")
       .update({ modelo, comision_pct: modelo === "cupos" ? null : comision, credito_permitido: credito, limite_credito: credito ? limite : 0 })
@@ -216,7 +220,11 @@ export async function guardarModeloDeAgencia(agenciaId: string, formData: FormDa
       registrarError("cupos", error, { paso: "modelo" });
       return { ok: false, error: SIN_MIGRAR };
     }
-    await registrarAccion(supabase, quien, "agencia:modelo", "agencia", agenciaId, { modelo, comision_pct: comision, credito, limite });
+    await registrarAccion(supabase, quien, "agencia:modelo", "agencia", agenciaId, {
+      modelo_anterior: (antes?.modelo as string | undefined) ?? null, comision_anterior: antes?.comision_pct == null ? null : Number(antes.comision_pct),
+      credito_anterior: antes?.credito_permitido ?? null, limite_anterior: antes?.limite_credito == null ? null : Number(antes.limite_credito),
+      modelo, comision_pct: comision, credito, limite: credito ? limite : 0,
+    });
     revalidatePath(`/panel/agencias/${agenciaId}`);
     return { ok: true };
   } catch (err) {
@@ -245,7 +253,9 @@ export async function guardarPrecioDeVentaAgencia(pedidoId: string, valor: strin
       pedidoId, agenciaId: pedido.agencia_id as string, anterior: pedido.precio_venta_agencia == null ? null : Number(pedido.precio_venta_agencia),
       nuevo: v.precio, origen: "equipo", usuarioId: quien.id, usuarioEmail: quien.email,
     });
-    await registrarAccion(supabase, quien, "pedido:precio_venta_agencia", "pedido", pedidoId, { precio: v.precio });
+    await registrarAccion(supabase, quien, "pedido:precio_venta_agencia", "pedido", pedidoId, {
+      anterior: pedido.precio_venta_agencia == null ? null : Number(pedido.precio_venta_agencia), precio: v.precio, origen: "equipo",
+    });
     revalidatePath(`/panel/pedidos/${pedidoId}`);
     revalidatePath(`/panel/agencias/${pedido.agencia_id}`);
     return { ok: true };

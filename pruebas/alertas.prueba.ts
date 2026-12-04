@@ -225,6 +225,11 @@ function baseSimulada(tablas: Tablas, ausentes: string[] = []) {
     };
     const q: Record<string, unknown> = {
       select: () => q, order: () => q, limit: () => q,
+      // Paginado (lib/paginar.ts): el falso devuelve todo en la primera página y una página corta termina la lectura.
+      range: (desde: number, hasta: number) => Promise.resolve(resultado()).then((r) => {
+        const x = r as { data: unknown[] | null; error: unknown };
+        return { ...x, data: x.data ? x.data.slice(desde, hasta + 1) : x.data };
+      }),
       eq: (c: string, v: unknown) => (filtros.push((f) => f[c] === v), q),
       like: (c: string, v: string) => (filtros.push((f) => String(f[c]).startsWith(v.replace("%", ""))), q),
       insert: (f: Record<string, unknown> | Record<string, unknown>[]) => ((modo = "insertar"), (carga = f), q),

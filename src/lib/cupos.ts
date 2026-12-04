@@ -405,3 +405,16 @@ export function saldosParaAlertas(
   }
   return salida;
 }
+
+/* ---------- SALDO A UNA FECHA (reconstruir el libro) ---------- */
+
+/**
+ * Cuántos cupos tenía la agencia al final de un día: la suma del libro hasta ese
+ * momento. El libro solo se agrega, así que cualquier saldo del pasado se puede
+ * reconstruir; la auditoría explica el «por qué» de cada movimiento. `corte` es una
+ * fecha AAAA-MM-DD (se incluye ese día entero, en UTC como todos los reportes).
+ */
+export function saldosAlCorte(movs: (Pick<Movimiento, "plan" | "delta"> & { creadoEn: string })[], corte: string): Saldos {
+  const fin = Date.parse(`${corte}T00:00:00Z`) + 86_400_000;
+  return saldosPorPlan(movs.filter((m) => Date.parse(m.creadoEn) < fin));
+}

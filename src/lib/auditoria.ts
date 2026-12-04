@@ -42,12 +42,19 @@ export async function firmante(supabase: SupabaseClient): Promise<Firmante> {
     .maybeSingle();
 
   // La columna `rol` llega con la migración de operaciones. Si aún no se
-  // corrió, el sistema no puede quedarse mudo: se asume el reparto de
-  // siempre (todo el equipo era admin) y se deja constancia en el log.
+  // corrió (tabla o columna inexistente), el sistema no puede quedarse mudo:
+  // se asume el reparto de siempre (todo el equipo era admin) y se deja
+  // constancia en el log. Pero cualquier OTRO error, o no estar en `equipo`,
+  // NO da permisos: cualquier persona con sesión (una agencia, alguien que se
+  // registró) llega aquí, y «admin por defecto» le abriría las acciones.
   let rol: RolEquipo = "admin";
   if (error) {
+    // Solo «la tabla o la columna aún no existen» (migraciones sin correr) cede; cualquier otro fallo es un no.
+    if (error.code !== "42703" && error.code !== "42P01") throw new Error("No se pudo comprobar tu rol");
     registrarError("roles", error, { nota: "sin columna rol; se asume admin" });
-  } else if (rolValido(data?.rol)) {
+  } else if (!data) {
+    throw new Error("Esta cuenta no pertenece al equipo");
+  } else if (rolValido(data.rol)) {
     rol = data.rol;
   }
 

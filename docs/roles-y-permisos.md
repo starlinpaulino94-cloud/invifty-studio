@@ -83,3 +83,12 @@ El código no se cae: `firmante()` asume el reparto de siempre (todos
 `admin`) y lo anota en el log del servidor. Las tablas de historial ausentes
 hacen que el registro se pierda con nota en el log, sin tumbar la operación.
 Corre `supabase/migrations/20260805150000_operaciones.sql` cuanto antes.
+
+## Quién NO es del equipo (Fase 8)
+
+Tener sesión no es ser del equipo: una agencia con sesión, o cualquiera que se registre contra el
+proyecto, **no tiene rol**. `firmante()` (`src/lib/auditoria.ts`) lanza un error si la cuenta no está
+en `equipo`; solo «la tabla o la columna aún no existen» (migraciones sin correr) cede el paso, igual
+que `decidirAcceso`. Antes, esa cuenta quedaba como «admin» y los permisos no frenaban nada (la RLS
+frenaba casi todo). Detalle en `docs/revision-de-seguridad-agencias.md`. Desactiva además el registro
+público en Supabase Auth.

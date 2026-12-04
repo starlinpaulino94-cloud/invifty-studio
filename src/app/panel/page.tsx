@@ -1,4 +1,5 @@
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
+import { todasLasFilas } from "@/lib/paginar";
 import { gananciasPorCanal } from "@/lib/ganancias";
 import { canalesDestacados } from "@/lib/reporte-canales";
 import { resolverPeriodo } from "@/lib/periodos";
@@ -72,11 +73,9 @@ export default async function Tablero({
       .eq("estado", "borrador")
       .limit(20),
     supabase.from("avisos").select("id", { count: "exact", head: true }).eq("estado", "fallido"),
-    supabase
-      .from("pagos")
-      .select("pedido_id, monto, tipo, anulado_en, fecha")
-      .order("fecha", { ascending: false })
-      .limit(5000),
+    todasLasFilas<Record<string, unknown>>(() =>
+      supabase.from("pagos").select("pedido_id, monto, tipo, anulado_en, fecha").order("fecha", { ascending: false }).order("id")
+    ),
     // Lo que los clientes hicieron solos en su portal. La lista de
     // acciones viene de lib/portal.ts: una acción nueva se agrega allí.
     supabase
@@ -91,7 +90,7 @@ export default async function Tablero({
       .select("id", { count: "exact", head: true })
       .eq("estado", "pendiente"),
     // Gasto por canal, para la tarjeta «Canales». Si la migración no corrió, queda vacío.
-    supabase.from("gastos_canal").select("canal, desde, hasta, monto_dop, anulado_en").limit(2000),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("gastos_canal").select("canal, desde, hasta, monto_dop, anulado_en").order("desde", { ascending: false }).order("id")),
   ]);
 
   const pedidos = (data ?? []) as PedidoConCliente[];
@@ -125,8 +124,8 @@ export default async function Tablero({
   const mesCanales = resolverPeriodo("mes", ahoraEnMs());
   const canalesMes = gananciasPorCanal({
     pedidos: pedidos.map((p) => ({ id: p.id, clienteId: p.cliente_id, canal: p.canal ?? null, creadoEn: p.creado_en, primerContactoEn: p.primer_contacto_en ?? null })),
-    pagos: ((pagosData ?? []) as Pago[]).map((p) => ({ pedidoId: p.pedido_id, monto: Number(p.monto), tipo: p.tipo, anuladoEn: p.anulado_en, fecha: p.fecha })),
-    gastos: ((gastosData ?? []) as { canal: string; desde: string; hasta: string; monto_dop: number; anulado_en: string | null }[]).map((g) => ({
+    pagos: ((pagosData ?? []) as unknown as Pago[]).map((p) => ({ pedidoId: p.pedido_id, monto: Number(p.monto), tipo: p.tipo, anuladoEn: p.anulado_en, fecha: p.fecha })),
+    gastos: ((gastosData ?? []) as unknown as { canal: string; desde: string; hasta: string; monto_dop: number; anulado_en: string | null }[]).map((g) => ({
       canal: g.canal, desde: g.desde, hasta: g.hasta, montoDop: Number(g.monto_dop), anulado: !!g.anulado_en,
     })),
     desde: mesCanales.desde, hasta: mesCanales.hasta,
@@ -139,7 +138,7 @@ export default async function Tablero({
   // Cobros pendientes: pedidos vivos (ni cancelados ni vencidos) que aún
   // deben dinero, con el saldo total. El mismo desglose de la ficha.
   const pagosPorPedido = new Map<string, Pick<Pago, "monto" | "tipo" | "anulado_en">[]>();
-  for (const pago of (pagosData ?? []) as Pago[]) {
+  for (const pago of (pagosData ?? []) as unknown as Pago[]) {
     const lista = pagosPorPedido.get(pago.pedido_id) ?? [];
     lista.push(pago);
     pagosPorPedido.set(pago.pedido_id, lista);

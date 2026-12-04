@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { todasLasFilas } from "@/lib/paginar";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { haySesion } from "@/lib/sesion";
 import { aCsv, nombreArchivo, type ColumnaCsv } from "@/lib/exportar";
@@ -23,11 +24,13 @@ export async function GET(req: NextRequest) {
   let csv: string;
 
   if (tipo === "pagos") {
-    const { data } = await supabase
-      .from("pagos")
-      .select("fecha, fecha_efectiva, monto, tipo, metodo, referencia, anulado_en, usuario_email, pedidos(clientes(nombre))")
-      .order("fecha", { ascending: false })
-      .limit(10000);
+    const { data } = await todasLasFilas<Record<string, unknown>>(() =>
+      supabase
+        .from("pagos")
+        .select("fecha, fecha_efectiva, monto, tipo, metodo, referencia, anulado_en, usuario_email, pedidos(clientes(nombre))")
+        .order("fecha", { ascending: false })
+        .order("id")
+    );
     type Fila = {
       fecha: string; fecha_efectiva: string | null; monto: number; tipo: string;
       metodo: string | null; referencia: string | null; anulado_en: string | null;
@@ -47,11 +50,13 @@ export async function GET(req: NextRequest) {
     ];
     csv = aCsv(((data ?? []) as unknown as Fila[]), columnas);
   } else if (tipo === "clientes") {
-    const { data } = await supabase
-      .from("clientes")
-      .select("nombre, telefono, email, como_nos_conocio, creado_en")
-      .order("creado_en", { ascending: false })
-      .limit(10000);
+    const { data } = await todasLasFilas<Record<string, unknown>>(() =>
+      supabase
+        .from("clientes")
+        .select("nombre, telefono, email, como_nos_conocio, creado_en")
+        .order("creado_en", { ascending: false })
+        .order("id")
+    );
     type Fila = {
       nombre: string; telefono: string; email: string | null;
       como_nos_conocio: string | null; creado_en: string;
@@ -63,13 +68,15 @@ export async function GET(req: NextRequest) {
       { titulo: "Cómo nos conoció", valor: (c) => c.como_nos_conocio },
       { titulo: "Registrado", valor: (c) => c.creado_en?.slice(0, 10) },
     ];
-    csv = aCsv(((data ?? []) as Fila[]), columnas);
+    csv = aCsv(((data ?? []) as unknown as Fila[]), columnas);
   } else {
-    const { data } = await supabase
-      .from("pedidos")
-      .select("creado_en, tipo_evento, plan, estado, precio, fecha_evento, fecha_entrega, fecha_vencimiento, clientes(nombre, telefono)")
-      .order("creado_en", { ascending: false })
-      .limit(10000);
+    const { data } = await todasLasFilas<Record<string, unknown>>(() =>
+      supabase
+        .from("pedidos")
+        .select("creado_en, tipo_evento, plan, estado, precio, fecha_evento, fecha_entrega, fecha_vencimiento, clientes(nombre, telefono)")
+        .order("creado_en", { ascending: false })
+        .order("id")
+    );
     type Fila = {
       creado_en: string; tipo_evento: string; plan: string; estado: string;
       precio: number; fecha_evento: string | null; fecha_entrega: string | null;

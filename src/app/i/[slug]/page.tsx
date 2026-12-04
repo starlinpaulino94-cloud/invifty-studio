@@ -1,3 +1,4 @@
+import { esDelEquipo } from "@/lib/sesion";
 import { notFound } from "next/navigation";
 import type { Metadata, Viewport } from "next";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -76,6 +77,8 @@ export default async function PaginaInvitacion({
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) notFound();
+    // Con sesión no basta: una agencia o cualquiera que se registre también tiene sesión.
+    if (!(await esDelEquipo(supabase, user.id))) notFound();
   }
 
   // ?h=<token>: el enlace personal de un hogar (ver lib/hogares.ts).

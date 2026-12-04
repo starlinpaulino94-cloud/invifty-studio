@@ -1,3 +1,4 @@
+import { todasLasFilas } from "./paginar";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { esCanal } from "./canales";
 import type { GastoConCampana, LeadParaReporte, PedidoConUtm } from "./reporte-canales";
@@ -49,18 +50,20 @@ type FilaPedido = {
 };
 
 export async function cargarDatosDeReporte(supabase: SupabaseClient): Promise<DatosDeReporte> {
+  // De mil en mil: Supabase recorta en silencio a su «Max rows» (1000 por defecto) aunque se pida más,
+  // y un reporte de dinero con las filas recortadas da números equivocados que parecen correctos.
   const [pedidosR, pagosR, gastosR, leadsR] = await Promise.all([
-    supabase
-      .from("pedidos")
-      .select("id, cliente_id, canal, agencia_id, estado, plan, tipo_evento, plantilla_elegida, origen, precio, utm, creado_en, primer_contacto_en, canal_corregido_en")
-      .order("creado_en", { ascending: false })
-      .limit(TOPE),
-    supabase.from("pagos").select("pedido_id, monto, tipo, anulado_en, fecha").order("fecha", { ascending: false }).limit(TOPE),
-    supabase.from("gastos_canal").select("canal, campana, desde, hasta, monto_dop, anulado_en").limit(TOPE),
-    supabase.from("leads").select("fuente, estado, creado_en").order("creado_en", { ascending: false }).limit(TOPE),
+    todasLasFilas<Record<string, unknown>>(() =>
+      supabase
+        .from("pedidos")
+        .select("id, cliente_id, canal, agencia_id, estado, plan, tipo_evento, plantilla_elegida, origen, precio, utm, creado_en, primer_contacto_en, canal_corregido_en")
+        .order("creado_en", { ascending: false }).order("id"), TOPE),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pagos").select("pedido_id, monto, tipo, anulado_en, fecha").order("fecha", { ascending: false }).order("id"), TOPE),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("gastos_canal").select("canal, campana, desde, hasta, monto_dop, anulado_en").order("desde", { ascending: false }).order("id"), TOPE),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("leads").select("fuente, estado, creado_en").order("creado_en", { ascending: false }).order("id"), TOPE),
   ]);
 
-  const filas = (pedidosR.error ? [] : (pedidosR.data ?? [])) as unknown as FilaPedido[];
+  const filas = (pedidosR.error ? [] : pedidosR.data) as unknown as FilaPedido[];
   return {
     sinMigracionCanal: !!pedidosR.error,
     sinMigracionGastos: !!gastosR.error,

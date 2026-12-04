@@ -85,6 +85,14 @@ jobs:
         run: supabase/ci/probar-esquema.sh
         env:
           DB_URL: postgresql://postgres:prueba@localhost:5432/prueba
+      # Lo mismo, pero sobre una base que YA TIENE datos (como producción): las migraciones no pueden
+      # perder ni alterar nada, y cada una tiene su vuelta atrás probada (supabase/ci/ensayo-migracion.sh).
+      - name: Ensayar las migraciones sobre datos existentes, con vuelta atrás
+        run: |
+          psql postgresql://postgres:prueba@localhost:5432/prueba -c "create database ensayo"
+          supabase/ci/ensayo-migracion.sh
+        env:
+          DB_URL: postgresql://postgres:prueba@localhost:5432/ensayo
 
   verificar:
     runs-on: ubuntu-latest

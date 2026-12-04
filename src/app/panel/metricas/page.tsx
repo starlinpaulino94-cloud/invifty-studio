@@ -1,4 +1,5 @@
 import { crearClienteServidor } from "@/lib/supabase/servidor";
+import { todasLasFilas } from "@/lib/paginar";
 import { PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP } from "@/lib/planes";
 import { pagoActivo, cobradoNeto, antiguedadSaldos } from "@/lib/pagos";
 import { Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
@@ -28,17 +29,16 @@ function BarraHorizontal({ etiqueta, valor, maximo, sufijo = "" }: {
 
 export default async function PaginaMetricas() {
   const supabase = await crearClienteServidor();
-  // Acotado a 5.000 filas: años de negocio para un estudio. Si algún día
-  // se queda corto, el paso honesto es calcular estos números en SQL
-  // (agregados en la base), no subir el tope.
+  // De mil en mil: Supabase recorta en silencio a «Max rows», y una suma con filas perdidas parece correcta.
+  // Con decenas de miles de filas el paso honesto es calcular esto en SQL (agregados), no subir el tope.
   const [{ data: pedidosData }, { data: pagosData }] = await Promise.all([
-    supabase.from("pedidos").select("*").order("creado_en", { ascending: false }).limit(5000),
-    supabase.from("pagos").select("*").order("fecha", { ascending: false }).limit(5000),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pedidos").select("*").order("creado_en", { ascending: false }).order("id")),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pagos").select("*").order("fecha", { ascending: false }).order("id")),
   ]);
 
-  const pedidos = (pedidosData ?? []) as Pedido[];
+  const pedidos = (pedidosData ?? []) as unknown as Pedido[];
   // Los pagos anulados están tachados, no borrados: aquí no cuentan.
-  const pagos = ((pagosData ?? []) as Pago[]).filter(pagoActivo);
+  const pagos = ((pagosData ?? []) as unknown as Pago[]).filter(pagoActivo);
 
   const ahora = new Date();
   const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
