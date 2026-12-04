@@ -7,7 +7,7 @@ import { esDelEquipo } from "@/lib/sesion";
 import { isoDesdeHace } from "@/lib/errores";
 import { cerrarSesion } from "@/lib/acciones";
 import {
-  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search, AlertTriangle, BellRing, Handshake, Link2, Tags,
+  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search, AlertTriangle, BellRing, Handshake, Link2, Tags, Filter,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,7 @@ const NAV = [
   { href: "/panel/leads", etiqueta: "Leads", Icono: Inbox },
   { href: "/panel/demos", etiqueta: "Demos", Icono: Globe },
   { href: "/panel/agencias", etiqueta: "Agencias", Icono: Handshake },
+  { href: "/panel/canales/embudo", etiqueta: "Embudo por canal", Icono: Filter },
   { href: "/panel/canales/enlaces", etiqueta: "Enlaces de campaña", Icono: Link2 },
   { href: "/panel/canales/sin-clasificar", etiqueta: "Sin clasificar", Icono: Tags },
   { href: "/panel/vencimientos", etiqueta: "Vencimientos", Icono: CalendarClock },

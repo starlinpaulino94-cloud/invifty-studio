@@ -27,6 +27,7 @@ y claves antes de escribir un log).
 | Lista de invitados y hogares | `invitados`, `hogares` | 6 meses después del evento | Ídem — datos de terceros que no son clientes |
 | Entradas (recepción) | `entradas` | 6 meses después del evento | Historial operativo del día del evento |
 | Visitas | `visitas` | 12 meses | Ya son anónimas (hash irreversible por invitación, sin IP) |
+| Visitas al espacio de plantillas | `visitas_espacio` | 13 meses crudas; después solo el resumen diario por canal y agencia (`visitas_espacio_resumen`) | Medir qué canal trae gente; sin IP ni cookie: hash que cambia cada día. Lo purga el repaso diario con `purgar_visitas_espacio()` |
 | Versiones y revisiones | `versiones`, `revisiones`, `comentarios` | Mientras exista la invitación | Evidencia de qué se aprobó; se va con la invitación (cascade) |
 | Auditoría e historial | `auditoria`, `historial_estados` | 5 años | Trazabilidad de acciones sensibles; inmutables por diseño |
 | Generaciones de IA | `generaciones` | 24 meses | Costos y calidad del proveedor; sin datos de contacto dentro |
