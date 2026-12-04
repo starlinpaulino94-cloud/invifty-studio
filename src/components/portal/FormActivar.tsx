@@ -4,13 +4,21 @@ import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { activarCuenta, activarColaborador, recuperarPassword } from "@/lib/acciones-cuentas";
+import { activarAgencia } from "@/lib/acciones-agencia";
 import { MIN_PASSWORD } from "@/lib/cuentas";
 import { Loader2, KeyRound } from "lucide-react";
 
 const ACCIONES = {
   cuenta: { ejecutar: activarCuenta, boton: "Activar mi portal" },
   colaborador: { ejecutar: activarColaborador, boton: "Activar mi acceso" },
+  agencia: { ejecutar: activarAgencia, boton: "Activar mi portal de agencia" },
   recuperacion: { ejecutar: recuperarPassword, boton: "Guardar mi contraseña nueva" },
+} as const;
+
+/** A qué puerta vuelve quien termina: el portal de clientes o el de agencias. */
+const DESTINOS = {
+  portal: { entrar: "/portal/entrar", inicio: "/portal" },
+  agencia: { entrar: "/agencia/entrar", inicio: "/agencia" },
 } as const;
 
 /**
@@ -23,10 +31,12 @@ export default function FormActivar({
   token,
   email,
   accion = "cuenta",
+  destino = accion === "agencia" ? "agencia" : "portal",
 }: {
   token: string;
   email: string;
   accion?: keyof typeof ACCIONES;
+  destino?: keyof typeof DESTINOS;
 }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -57,10 +67,10 @@ export default function FormActivar({
       });
       if (errorFirma) {
         // La cuenta quedó activa: que entre por la puerta normal.
-        router.push("/portal/entrar");
+        router.push(DESTINOS[destino].entrar);
         return;
       }
-      router.push("/portal");
+      router.push(DESTINOS[destino].inicio);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No pudimos activar tu cuenta.");

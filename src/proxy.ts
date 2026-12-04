@@ -11,7 +11,8 @@ import {
  *  - Manda al dueño correcto las peticiones que llegan por el dominio
  *    propio de un cliente (el extra "Dominio Web Propio").
  *  - Mantiene fresca la sesión de Supabase (refresco de cookies).
- *  - Protege todas las rutas /panel: sin sesión → /login.
+ *  - Protege todas las rutas /panel: sin sesión → /login; /portal → /portal/entrar;
+ *    /agencia → /agencia/entrar.
  *  - Guarda el PRIMER CONTACTO de quien entra al espacio de plantillas
  *    (/modelos): la agencia y el UTM del enlace, en una cookie propia de 30
  *    días. Un segundo enlace no la pisa (lib/canales.ts, regla 2).
@@ -91,10 +92,13 @@ export default async function proxy(request: NextRequest) {
   // su credencial es el token de un solo uso del enlace.
   const esEntradaPortal = ruta.startsWith("/portal/entrar");
   const esPortal = ruta.startsWith("/portal") && !esEntradaPortal;
+  // El portal de la agencia: puerta propia (/agencia/entrar) y todo lo demás exige sesión.
+  const esEntradaAgencia = ruta.startsWith("/agencia/entrar");
+  const esAgencia = (ruta === "/agencia" || ruta.startsWith("/agencia/")) && !esEntradaAgencia;
 
   // La sesión solo se comprueba donde hace falta: el resto de páginas son
   // públicas y no tienen por qué pagar una llamada a Supabase.
-  if (!esPanel && !esLogin && !esPortal && !esEntradaPortal) return respuesta;
+  if (!esPanel && !esLogin && !esPortal && !esEntradaPortal && !esAgencia && !esEntradaAgencia) return respuesta;
 
   const {
     data: { user },
@@ -115,6 +119,21 @@ export default async function proxy(request: NextRequest) {
   if (esPortal && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/portal/entrar";
+    return NextResponse.redirect(url);
+  }
+
+  if (esAgencia && !user) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/agencia/entrar";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  if (esEntradaAgencia && user) {
+    // Si la sesión es de una agencia, el layout la deja pasar; si no, se lo dice a la cara.
+    const url = request.nextUrl.clone();
+    url.pathname = "/agencia";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

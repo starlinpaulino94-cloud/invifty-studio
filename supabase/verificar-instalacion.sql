@@ -47,7 +47,9 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('alertas_control', 5, 2, 1),
     ('agencia_paquetes', 15, 3, 1),
     ('agencia_movimientos', 12, 4, 2),
-    ('agencia_pagos', 13, 3, 1)
+    ('agencia_pagos', 13, 3, 1),
+    ('cuentas_agencia', 10, 3, 2),
+    ('miembros_agencia', 7, 3, 2)
 )
 select
   e.tabla,

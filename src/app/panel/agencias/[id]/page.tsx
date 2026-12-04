@@ -12,6 +12,7 @@ import { UMBRAL_CUPOS_BAJOS } from "@/lib/alertas";
 import { desglosePorPlan, estadoDeCuenta, estadoDeCupoDePedido, esPlan, saldosPorPlan, usaCupos, type Movimiento } from "@/lib/cupos";
 import { FormularioPaquete, FormularioAbono, FormularioAjuste, FormularioModelo } from "@/components/panel/FormulariosDeCupos";
 import BotonAnularCupo from "@/components/panel/BotonAnularCupo";
+import AccesoAgencia from "@/components/panel/AccesoAgencia";
 import { urlBase } from "@/lib/url";
 import SelectorPeriodo from "@/components/panel/SelectorPeriodo";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
@@ -61,6 +62,8 @@ export default async function FichaDeAgencia({
     supabase.from("agencia_movimientos").select("plan, delta, motivo, nota, pedido_id, autorizado, creado_en").eq("agencia_id", id).order("creado_en", { ascending: false }).limit(20000),
     supabase.from("pedidos").select("id, plan, estado, cupo_plan, costo_cupo, precio_venta_agencia").eq("agencia_id", id).limit(2000),
   ]);
+  const { data: cuentaAgencia } = await supabase
+    .from("cuentas_agencia").select("estado, email, token_activacion, activacion_expira").eq("agencia_id", id).maybeSingle();
   const sinMigrar = !!(rPaq.error || rAbo.error || rMov.error || rPed.error);
   const paquetes = (rPaq.data ?? []) as FilaPaquete[];
   const abonos = (rAbo.data ?? []) as FilaAbono[];
@@ -110,6 +113,18 @@ export default async function FichaDeAgencia({
         </p>
         {ag.notas && <p className="text-xs text-gray-500 mt-1">Notas: {ag.notas as string}</p>}
       </div>
+
+      <Link href={`/agencia/ver/${id}`} className="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-sm font-semibold">
+        👁 Entrar como la agencia (solo lectura)
+      </Link>
+
+      <AccesoAgencia
+        agenciaId={id}
+        nombreAgencia={ag.nombre as string}
+        emailSugerido={(ag.contacto as string | null)?.includes("@") ? (ag.contacto as string) : ""}
+        cuenta={cuentaAgencia as { estado: string; email: string; token_activacion: string | null; activacion_expira: string | null } | null}
+        urlBase={urlBase()}
+      />
 
       <SelectorPeriodo base={`/panel/agencias/${id}`} actual={periodo.id} desde={q.desde} hasta={q.hasta} />
       <p className="text-xs text-gray-400">{describirPeriodo(periodo)}</p>
@@ -262,7 +277,7 @@ export default async function FichaDeAgencia({
       )}
 
       <p className="text-[11px] text-gray-400">
-        El botón «Entrar como la agencia» (solo lectura, auditado) y el acceso de la agencia a su propio portal llegan en la Fase 6.
+        «Entrar como la agencia» abre su portal tal como ella lo ve, en solo lectura y con una franja visible; cada uso queda en la auditoría.
       </p>
 
       <section className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-x-auto">

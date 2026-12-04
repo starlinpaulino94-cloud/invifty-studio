@@ -40,6 +40,8 @@ export type TipoAviso =
   | "portal_password"
   | "pago_reportado"
   | "plantilla_elegida"
+  | "agencia_activada"
+  | "agencia_pide_cupos"
   | "alerta_control"
   | "resumen_semanal"
   | "error_nuevo";
@@ -98,6 +100,18 @@ export function construirAviso(
       titulo: "🔑 Portal activado",
       texto: `<strong>${nombre}</strong> activó su cuenta del portal de clientes${detalle ? ` (${detalle})` : ""}. Ya puede entrar con su propia contraseña.`,
       boton: "Ver en el panel →",
+    },
+    agencia_activada: {
+      asunto: `🤝 ${ctx.nombre} activó su portal de agencia`,
+      titulo: "🤝 Portal de agencia activado",
+      texto: `<strong>${nombre}</strong> activó su acceso al portal de agencias${detalle ? ` (${detalle})` : ""}. Ya puede ver sus invitaciones, cupos y ganancias.`,
+      boton: "Ver la agencia →",
+    },
+    agencia_pide_cupos: {
+      asunto: `📦 ${ctx.nombre} pide más cupos`,
+      titulo: "📦 Solicitud de cupos",
+      texto: `<strong>${nombre}</strong> pidió más cupos desde su portal${detalle ? `: ${detalle}` : ""}. Coordina el paquete y el pago con la agencia.`,
+      boton: "Ver la agencia →",
     },
     portal_colaborador: {
       asunto: `👥 Colaborador nuevo en la cuenta de ${ctx.nombre}`,
@@ -187,6 +201,8 @@ export function construirNovedad(
     comentario_nuevo: `Comentario nuevo de ${n}`,
     portal_activado: `${n} activó su portal`,
     portal_colaborador: `Colaborador nuevo en la cuenta de ${n}`,
+    agencia_activada: `${n} activó su portal de agencia`,
+    agencia_pide_cupos: `${n} pide más cupos`,
     portal_textos: `${n} editó los textos de su invitación`,
     portal_password: `${n} restableció su contraseña`,
     pago_reportado: `${n} reportó un pago`,
@@ -222,7 +238,7 @@ export async function registrarNovedad(
 }
 
 export interface ReferenciaAviso {
-  tipo: "pedido" | "invitacion" | "revision" | "cliente" | "error";
+  tipo: "pedido" | "invitacion" | "revision" | "cliente" | "error" | "agencia";
   id: string;
 }
 
