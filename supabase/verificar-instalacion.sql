@@ -42,7 +42,8 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('agencias',        7, 2, 1),
     ('novedades',       8, 3, 2),
     ('visitas_espacio', 10, 4, 1),
-    ('visitas_espacio_resumen', 5, 1, 1)
+    ('visitas_espacio_resumen', 5, 1, 1),
+    ('gastos_canal', 20, 5, 1)
 )
 select
   e.tabla,
