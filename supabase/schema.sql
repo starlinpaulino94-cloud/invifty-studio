@@ -1572,3 +1572,54 @@ $$;
 
 revoke all on function public.purgar_visitas_espacio(integer) from public, anon, authenticated;
 grant execute on function public.purgar_visitas_espacio(integer) to service_role;
+
+-- =====================================================================
+-- GASTOS POR CANAL: LO QUE CUESTA TRAER CLIENTES
+-- (la misma migración 20261210090000_gastos-canal.sql)
+-- =====================================================================
+
+create table if not exists public.gastos_canal (
+  id            uuid primary key default gen_random_uuid(),
+  canal         text not null
+                  check (canal in ('agencia', 'anuncio', 'web', 'referido', 'directo')),
+  agencia_id    uuid references public.agencias(id) on delete set null,
+  plataforma    text check (plataforma is null or char_length(plataforma) <= 40),
+  campana       text check (campana is null or char_length(campana) <= 120),
+  desde         date not null,
+  hasta         date not null,
+  monto         numeric(12, 2) not null check (monto > 0),
+  moneda        text not null default 'DOP' check (moneda in ('DOP', 'USD')),
+  -- Pesos por dólar con que se convirtió. Obligatoria si el gasto es en USD.
+  tasa_cambio   numeric(10, 4) check (tasa_cambio is null or tasa_cambio > 0),
+  -- El gasto en pesos, ya convertido: lo que usan los reportes.
+  monto_dop     numeric(12, 2) generated always as (
+                  case when moneda = 'USD' then round(monto * tasa_cambio, 2) else monto end
+                ) stored,
+  nota          text check (nota is null or char_length(nota) <= 300),
+  -- 'manual' o 'csv'. Las filas importadas llevan huella para no duplicarse.
+  fuente        text not null default 'manual' check (fuente in ('manual', 'csv')),
+  huella_importacion text,
+  clave_idempotencia text,
+  anulado_en    timestamptz,
+  anulado_por   uuid,
+  motivo_anulacion text check (motivo_anulacion is null or char_length(motivo_anulacion) <= 300),
+  creado_por    uuid,
+  creado_en     timestamptz not null default now(),
+  constraint gastos_canal_periodo check (hasta >= desde),
+  constraint gastos_canal_usd_con_tasa check (moneda = 'DOP' or tasa_cambio is not null),
+  constraint gastos_canal_anulacion check (anulado_en is null or motivo_anulacion is not null)
+);
+
+create unique index if not exists gastos_canal_huella_idx
+  on public.gastos_canal (huella_importacion) where huella_importacion is not null;
+create unique index if not exists gastos_canal_idempotencia_idx
+  on public.gastos_canal (clave_idempotencia) where clave_idempotencia is not null;
+create index if not exists gastos_canal_periodo_idx on public.gastos_canal (desde, hasta);
+create index if not exists gastos_canal_canal_idx on public.gastos_canal (canal, desde);
+
+alter table public.gastos_canal enable row level security;
+
+drop policy if exists "equipo acceso total gastos_canal" on public.gastos_canal;
+create policy "equipo acceso total gastos_canal" on public.gastos_canal
+  for all to authenticated
+  using (public.es_del_equipo()) with check (public.es_del_equipo());

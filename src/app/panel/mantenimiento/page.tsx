@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { RecalculoVencimientos, FotosLigeras } from "@/components/panel/Mantenimiento";
 
@@ -20,6 +21,11 @@ export default function PaginaMantenimiento() {
           primero te enseñan qué van a hacer y tú decides.
         </p>
       </div>
+
+      <p className="text-sm text-gray-600 bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+        ¿Los reportes de canales no te cuadran con el panel?{" "}
+        <Link href="/panel/canales/cuadre" className="font-semibold underline">Abre el cuadre por canal →</Link>
+      </p>
 
       <RecalculoVencimientos />
       <FotosLigeras />
