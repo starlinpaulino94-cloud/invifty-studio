@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ElegirPlantilla from "./ElegirPlantilla";
+import CopiarEnlace from "./CopiarEnlace";
 import { EVENTO_EN_FRASE } from "@/config/vitrina";
 import type { TipoEvento } from "@/lib/tipos";
 
@@ -30,7 +31,8 @@ export default function BarraDeModelo({
           <span className="font-semibold text-[#F6F3EC]">{nombre}</span>
           <span className="hidden sm:inline"> · Ejemplo de {EVENTO_EN_FRASE[evento].toLowerCase()}</span>
         </p>
-        <div className="shrink-0">
+        <div className="shrink-0 flex items-center gap-2">
+          <CopiarEnlace evento={evento} agencia={agencia} />
           <ElegirPlantilla
             plantilla={id}
             nombrePlantilla={nombre}

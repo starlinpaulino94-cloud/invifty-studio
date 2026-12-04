@@ -8,8 +8,9 @@ import { ArrowRight, Loader2, X } from "lucide-react";
  * «ELEGIR ESTA PLANTILLA»
  * ========================
  * El paso que convierte al curioso en cliente. Le pide lo mínimo —nombre y
- * WhatsApp— y lo lleva directo al formulario de su evento. Nada de precios
- * ni de planes: eso lo confirma el equipo con él por WhatsApp.
+ * WhatsApp— y avisa al equipo. El formulario NO se abre aquí: el equipo lo
+ * contacta por WhatsApp, confirma el plan y el pago, y entonces le envía el
+ * formulario. Nada de precios ni de planes en esta pantalla.
  *
  * La ruta (/api/public/elegir) se defiende sola: honeypot, freno por IP e
  * idempotencia. Aquí solo se cuida que el doble clic mande la misma clave y
@@ -43,6 +44,7 @@ export default function ElegirPlantilla({
   const [acepto, setAcepto] = useState(false);
   const [trampa, setTrampa] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [listo, setListo] = useState(false);
   const [error, setError] = useState("");
   // Una clave por intento: el doble clic trae la misma y no duplica el pedido.
   const clave = useRef("");
@@ -99,14 +101,15 @@ export default function ElegirPlantilla({
           web: trampa,
         }),
       });
-      const datos = (await res.json().catch(() => ({}))) as { formulario?: string; error?: string };
-      if (!res.ok || !datos.formulario) {
+      const datos = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !datos.ok) {
         setError(datos.error ?? "No se pudo continuar. Inténtalo de nuevo en un momento.");
         setEnviando(false);
         return;
       }
-      // Sigue "enviando" hasta que el navegador cambie de página: así no hay segundo clic.
-      window.location.assign(datos.formulario);
+      // Ya está: el equipo recibió el aviso. Se queda en «listo» (sin segundo envío posible).
+      setListo(true);
+      setEnviando(false);
     } catch {
       setError("No hay conexión. Revisa tu internet e inténtalo de nuevo.");
       setEnviando(false);
@@ -154,6 +157,29 @@ export default function ElegirPlantilla({
               <X className="w-5 h-5" />
             </button>
 
+            {listo ? (
+              <div className="px-7 pt-10 pb-8 sm:px-9 text-center">
+                <div className="w-10 h-px bg-[#B79049] mb-5 mx-auto" />
+                <h2 id="elegir-titulo" className="font-serif text-[26px] leading-tight text-[#2E2A24]">
+                  ¡Recibimos tu elección!
+                </h2>
+                <p className="mt-3 text-sm text-[#6F675A] leading-relaxed">
+                  Elegiste <strong className="text-[#2E2A24] font-semibold">{nombrePlantilla}</strong>. En breve te
+                  escribimos por WhatsApp al <strong className="text-[#2E2A24] font-semibold">{telefono}</strong> para
+                  confirmar tu plan y el pago. Cuando esté confirmado te enviamos el formulario para crear tu invitación.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAbierto(false);
+                    abridor.current?.focus();
+                  }}
+                  className="mt-6 inline-flex items-center justify-center rounded-full px-6 py-3 text-[14px] font-semibold bg-[#0B0B0C] text-[#F6F3EC] hover:bg-black transition"
+                >
+                  Seguir viendo plantillas
+                </button>
+              </div>
+            ) : (
             <div className="px-7 pt-9 pb-7 sm:px-9">
               <div className="w-10 h-px bg-[#B79049] mb-5" />
               <h2 id="elegir-titulo" className="font-serif text-[26px] leading-tight text-[#2E2A24]">
@@ -161,7 +187,7 @@ export default function ElegirPlantilla({
               </h2>
               <p className="mt-2 text-sm text-[#867E70] leading-relaxed">
                 Vas a crear tu invitación con <strong className="text-[#2E2A24] font-semibold">{nombrePlantilla}</strong>{" "}
-                para tu <span className="lowercase">{nombreEvento}</span>. Déjanos dos datos y pasas directo al formulario.
+                para tu <span className="lowercase">{nombreEvento}</span>. Déjanos dos datos y te escribimos por WhatsApp para confirmar los detalles.
               </p>
 
               <form onSubmit={enviar} className="mt-6 space-y-4" noValidate>
@@ -227,7 +253,7 @@ export default function ElegirPlantilla({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-[15px] font-semibold bg-gradient-to-b from-[#E2C46B] to-[#C9A24A] text-[#1A1508] shadow-[0_8px_22px_-8px_rgba(183,144,73,0.8)] hover:from-[#EBCF7E] hover:to-[#D2AB52] disabled:opacity-45 disabled:shadow-none transition"
                 >
                   {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-                  {enviando ? "Preparando tu formulario…" : "Continuar al formulario"}
+                  {enviando ? "Enviando tu elección…" : "Elegir y que me contacten"}
                   {!enviando && <ArrowRight className="w-5 h-5" />}
                 </button>
 
@@ -236,6 +262,7 @@ export default function ElegirPlantilla({
                 </p>
               </form>
             </div>
+            )}
           </div>
         </div>,
         document.body

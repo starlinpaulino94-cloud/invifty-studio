@@ -193,3 +193,65 @@ test("el espacio de plantillas no enseña precios ni planes", () => {
     assert.doesNotMatch(src, /formatoDOP|precioDOP|CATALOGO\[|PLANES\[/, `${archivo} muestra precios o planes`);
   }
 });
+
+/* ---------- El cliente que elige ya no recibe el formulario hasta pagar ---------- */
+
+import { reglaEnvioFormulario } from "@/lib/agencias";
+
+test("con pago confirmado el formulario se envía sin más", () => {
+  assert.deepEqual(reglaEnvioFormulario(1500, undefined), { ok: true, conPago: true, motivo: null });
+  assert.deepEqual(reglaEnvioFormulario(0.01, ""), { ok: true, conPago: true, motivo: null });
+});
+
+test("sin pago el formulario solo se envía con un motivo de verdad", () => {
+  for (const abonado of [0, -5, Number.NaN]) {
+    assert.equal(reglaEnvioFormulario(abonado, undefined).ok, false);
+    assert.equal(reglaEnvioFormulario(abonado, "").ok, false);
+    assert.equal(reglaEnvioFormulario(abonado, "no").ok, false);
+    assert.equal(reglaEnvioFormulario(abonado, 123).ok, false);
+  }
+  assert.deepEqual(reglaEnvioFormulario(0, "  La agencia   paga hoy "), {
+    ok: true, conPago: false, motivo: "La agencia paga hoy",
+  });
+});
+
+test("elegir plantilla NO crea el formulario ni devuelve su enlace", () => {
+  const src = readFileSync(path.join(raiz, "src/app/api/public/elegir/route.ts"), "utf8");
+  assert.doesNotMatch(src, /from\("formularios"\)\s*\.insert/, "elegir creó un formulario");
+  assert.doesNotMatch(src, /formulario: `\/f\//, "elegir devolvió el enlace del formulario");
+  assert.doesNotMatch(src, /\.from\("formularios"\)/, "elegir toca la tabla de formularios");
+});
+
+test("elegir guarda el canal del primer contacto y comprueba la agencia en la base", () => {
+  const src = readFileSync(path.join(raiz, "src/app/api/public/elegir/route.ts"), "utf8");
+  assert.match(src, /COOKIE_PRIMER_CONTACTO/, "no lee la cookie de primer contacto");
+  assert.match(src, /resolverConflicto/, "no aplica «primer contacto gana»");
+  assert.match(src, /\.eq\("activa", true\)/, "atribuye a una agencia sin comprobar que esté activa");
+  for (const columna of ["canal: canal.canal", "canal_detalle", "utm: canal.utm", "primer_contacto_en", "agencia_id: canal.agenciaId"]) {
+    assert.ok(src.includes(columna), `el pedido no guarda ${columna}`);
+  }
+});
+
+test("la cookie de primer contacto la escribe el proxy, solo en /modelos y sin exponerla al navegador", () => {
+  const src = readFileSync(path.join(raiz, "src/proxy.ts"), "utf8");
+  assert.match(src, /ruta\.startsWith\("\/modelos\/"\)/);
+  assert.match(src, /COOKIE_PRIMER_CONTACTO/);
+  assert.match(src, /httpOnly: true/, "la cookie debe ser httpOnly");
+  assert.match(src, /sameSite: "lax"/);
+});
+
+test("el aviso al equipo dice que el cliente todavía no tiene el formulario", async () => {
+  const { construirAviso } = await import("@/lib/avisos");
+  const { cuerpo_html } = construirAviso("plantilla_elegida", {
+    nombre: "Camila", detalle: "Boda · Botánica", rutaPanel: "/panel/pedidos/x", urlBase: "https://studio.invifty.com",
+  });
+  assert.match(cuerpo_html, /NO tiene el formulario/);
+  assert.doesNotMatch(cuerpo_html, /llenando su formulario/);
+});
+
+test("el botón de enviar formulario exige permiso en el servidor", () => {
+  const src = readFileSync(path.join(raiz, "src/lib/acciones-eleccion.ts"), "utf8");
+  assert.match(src, /exigirPermiso\(supabase, "cambiar_estado"\)/);
+  assert.match(src, /reglaEnvioFormulario/);
+  assert.match(src, /registrarAccion\(supabase, quien, "pedido:enviar_formulario"/);
+});

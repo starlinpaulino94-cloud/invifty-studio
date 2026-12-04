@@ -21,7 +21,11 @@ import Visitas from "@/components/panel/Visitas";
 import { resumirVisitas } from "@/lib/visitas";
 import { urlBase as resolverUrlBase } from "@/lib/url";
 import MiniaturaInvitacion from "@/components/MiniaturaInvitacion";
-import { desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO } from "@/lib/pagos";
+import { balancePagos, desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO } from "@/lib/pagos";
+import EnviarFormulario from "@/components/panel/EnviarFormulario";
+import InsigniaCanal from "@/components/panel/InsigniaCanal";
+import CorregirCanal from "@/components/panel/CorregirCanal";
+import { PLATAFORMAS_ANUNCIO } from "@/lib/canales";
 import { BUCKET, HORAS_FIRMA, listarArchivos, rutaOriginal, urlsDeFoto } from "@/lib/fotos";
 import {
   SelectorEstado, BotonCopiar, BotonMensajeWhatsApp, BotonAnularPago,
@@ -127,6 +131,8 @@ export default async function FichaPedido({
     }
     origenCatalogo = { agencia, plantilla };
   }
+  // Agencias activas, para el selector de «Corregir canal». Si la tabla no existe, la lista queda vacía.
+  const { data: agenciasActivas } = await supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre");
   const pagos = (pedido.pagos ?? []).sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
   );
@@ -263,7 +269,7 @@ export default async function FichaPedido({
       {nuevo && formulario && (
         <div className="bg-[#0D0D0F] text-white rounded-2xl p-6">
           <div className="flex items-center gap-2 text-[#D4AF37] text-sm font-semibold mb-2">
-            <Sparkles className="w-4 h-4" /> ¡Pedido creado! Envía el formulario al cliente:
+            <Sparkles className="w-4 h-4" /> ¡Listo! Envía el formulario al cliente:
           </div>
           <p className="text-white/60 text-xs mb-4 break-all">{urlFormulario}</p>
           <BotonMensajeWhatsApp pedidoId={pedido.id} mensaje={mensaje} telefono={cliente.telefono} />
@@ -289,6 +295,29 @@ export default async function FichaPedido({
                 </span>
               </p>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InsigniaCanal canal={pedido.canal} detalle={pedido.canal_detalle} />
+              {pedido.canal_corregido_en && (
+                <span className="text-[11px] text-gray-400">
+                  Corregido el {formatoFecha(pedido.canal_corregido_en)}
+                  {pedido.canal_corregido_motivo ? `: ${pedido.canal_corregido_motivo}` : ""}
+                </span>
+              )}
+              <CorregirCanal
+                pedidoId={pedido.id}
+                agencias={(agenciasActivas ?? []) as { id: string; nombre: string }[]}
+                actual={{
+                  canal: pedido.canal && pedido.canal !== "sin_clasificar" ? pedido.canal : null,
+                  agenciaId: pedido.agencia_id ?? null,
+                  plataforma:
+                    pedido.canal === "anuncio" && PLATAFORMAS_ANUNCIO.includes(((pedido.canal_detalle ?? "").split(" · ")[0]) as (typeof PLATAFORMAS_ANUNCIO)[number])
+                      ? (pedido.canal_detalle ?? "").split(" · ")[0]
+                      : null,
+                  campana: pedido.canal === "anuncio" ? (pedido.canal_detalle ?? "").split(" · ").slice(1).join(" · ") || null : null,
+                  referido: pedido.canal === "referido" ? pedido.canal_detalle ?? null : null,
+                }}
+              />
+            </div>
             <div className="flex flex-wrap gap-3 mt-3 text-xs text-gray-600">
               <a
                 href={`https://wa.me/${cliente.telefono}`}
@@ -352,6 +381,18 @@ export default async function FichaPedido({
           </p>
         )}
       </div>
+
+      {/* Elegido solo por el cliente: todavía no tiene formulario hasta confirmar el pago */}
+      {!formulario && pedido.origen === "catalogo" && (
+        <div className="bg-[#FBF6E6] border border-[#EBDDB0] rounded-2xl p-6">
+          <h2 className="font-serif text-lg text-gray-900">Pendiente de pago</h2>
+          <p className="text-sm text-[#7A5F14] mt-1 mb-4">
+            El cliente eligió su plantilla pero <strong>aún no tiene el formulario</strong>. Confirma el plan y el pago
+            con él por WhatsApp, registra el pago y entonces envíaselo.
+          </p>
+          <EnviarFormulario pedidoId={pedido.id} hayPago={balancePagos(pagos) > 0} />
+        </div>
+      )}
 
       {/* Link del formulario */}
       {formulario && !nuevo && (

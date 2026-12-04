@@ -1,3 +1,5 @@
+import InsigniaCanal from "@/components/panel/InsigniaCanal";
+import { CANALES, NOMBRE_CANAL } from "@/lib/canales";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { ESTADOS, PLANES, TIPOS_EVENTO, formatoFecha, formatoDOP } from "@/lib/planes";
@@ -19,7 +21,12 @@ export const dynamic = "force-dynamic";
  */
 const TOPE_TABLERO = 400;
 
-export default async function Tablero() {
+export default async function Tablero({
+  searchParams,
+}: {
+  searchParams: Promise<{ canal?: string; agencia?: string }>;
+}) {
+  const { canal: filtroCanal, agencia: filtroAgencia } = await searchParams;
   const supabase = await crearClienteServidor();
 
   /**
@@ -98,7 +105,14 @@ export default async function Tablero() {
 
   const pendientesDiseno = pedidos.filter((p) => p.estado === "formulario_completado");
 
-  const porEstado = (estado: EstadoPedido) => pedidos.filter((p) => p.estado === estado);
+  // Filtro del tablero por canal y por agencia (solo el kanban; los números de «hoy te toca» son de todo).
+  const visibles = pedidos.filter(
+    (p) =>
+      (!filtroCanal || (p.canal ?? "sin_clasificar") === filtroCanal) &&
+      (!filtroAgencia || p.agencia_id === filtroAgencia)
+  );
+  const porEstado = (estado: EstadoPedido) => visibles.filter((p) => p.estado === estado);
+  const { data: agenciasFiltro } = await supabase.from("agencias").select("id, nombre").order("nombre");
 
   /* ---------- Los números de "hoy te toca" ---------- */
 
@@ -268,6 +282,32 @@ export default async function Tablero() {
         </div>
       )}
 
+      {/* Filtro por canal y agencia */}
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="f-canal" className="block text-[11px] font-semibold text-gray-500 mb-1">Canal</label>
+          <select id="f-canal" name="canal" defaultValue={filtroCanal ?? ""} className="text-xs bg-white border border-gray-200 rounded-lg px-3 py-2">
+            <option value="">Todos</option>
+            {CANALES.map((c) => (
+              <option key={c} value={c}>{NOMBRE_CANAL[c]}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-agencia" className="block text-[11px] font-semibold text-gray-500 mb-1">Agencia</label>
+          <select id="f-agencia" name="agencia" defaultValue={filtroAgencia ?? ""} className="text-xs bg-white border border-gray-200 rounded-lg px-3 py-2">
+            <option value="">Todas</option>
+            {((agenciasFiltro ?? []) as { id: string; nombre: string }[]).map((a) => (
+              <option key={a.id} value={a.id}>{a.nombre}</option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="text-xs font-semibold bg-[#0D0D0F] text-white px-4 py-2 rounded-lg hover:bg-black">Filtrar</button>
+        {(filtroCanal || filtroAgencia) && (
+          <Link href="/panel" className="text-xs text-gray-500 hover:text-gray-800 py-2">Quitar filtro</Link>
+        )}
+      </form>
+
       {/* Pipeline */}
       <div className="overflow-x-auto pb-4 -mx-5 px-5">
         <div className="flex gap-4 min-w-max">
@@ -300,6 +340,9 @@ export default async function Tablero() {
                       <p className="text-xs text-gray-500 mt-0.5">
                         {TIPOS_EVENTO[p.tipo_evento as TipoEvento]} · Plan {PLANES[p.plan as Plan].nombre}
                       </p>
+                      <div className="mt-2">
+                        <InsigniaCanal canal={p.canal} detalle={p.canal_detalle} compacta />
+                      </div>
                       <div className="flex items-center justify-between mt-3 text-[11px] text-gray-400">
                         <span className="inline-flex items-center gap-1">
                           <CalendarDays className="w-3 h-3" />

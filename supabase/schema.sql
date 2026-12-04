@@ -1381,3 +1381,35 @@ drop policy if exists "equipo marca novedades" on public.novedades;
 create policy "equipo marca novedades" on public.novedades
   for update to authenticated
   using (public.es_del_equipo()) with check (public.es_del_equipo());
+
+-- =====================================================================
+-- CANAL DE ORIGEN: DE DÓNDE VIENE CADA CLIENTE
+-- (la misma migración 20261208090000_canal-de-origen.sql)
+-- =====================================================================
+
+-- ---------- 1. PEDIDOS ----------
+
+alter table public.pedidos
+  add column if not exists canal text not null default 'sin_clasificar'
+    check (canal in ('agencia', 'anuncio', 'web', 'referido', 'directo', 'sin_clasificar')),
+  add column if not exists canal_detalle text
+    check (canal_detalle is null or char_length(canal_detalle) <= 120),
+  add column if not exists utm jsonb not null default '{}'::jsonb,
+  add column if not exists lead_id uuid references public.leads(id) on delete set null,
+  add column if not exists primer_contacto_en timestamptz,
+  add column if not exists canal_corregido_en timestamptz,
+  add column if not exists canal_corregido_por uuid,
+  add column if not exists canal_corregido_motivo text
+    check (canal_corregido_motivo is null or char_length(canal_corregido_motivo) <= 300);
+
+create index if not exists pedidos_canal_idx on public.pedidos (canal, creado_en desc);
+create index if not exists pedidos_agencia_fecha_idx
+  on public.pedidos (agencia_id, creado_en desc) where agencia_id is not null;
+create index if not exists pedidos_lead_idx on public.pedidos (lead_id) where lead_id is not null;
+
+-- ---------- 2. LEADS ----------
+
+alter table public.leads
+  add column if not exists agencia_id uuid references public.agencias(id) on delete set null,
+  add column if not exists canal text
+    check (canal is null or canal in ('agencia', 'anuncio', 'web', 'referido', 'directo', 'sin_clasificar'));

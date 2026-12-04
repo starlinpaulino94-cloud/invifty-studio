@@ -1,5 +1,9 @@
 import { crearPedido } from "@/lib/acciones";
+import { crearClienteServidor } from "@/lib/supabase/servidor";
 import CampoCliente from "@/components/panel/CampoCliente";
+import SelectorCanal, { type ValoresCanal } from "@/components/panel/SelectorCanal";
+import { PLATAFORMAS_ANUNCIO, canalDeEntrada, plataformaDeUtm } from "@/lib/canales";
+import type { Lead } from "@/lib/tipos";
 import { PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
 import { Sparkles } from "lucide-react";
@@ -10,7 +14,37 @@ const inputBase =
   "w-full bg-white border border-gray-200 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none transition-colors";
 const labelBase = "block text-xs font-semibold text-gray-600 mb-1.5";
 
-export default function CrearPedido() {
+export default async function CrearPedido({
+  searchParams,
+}: {
+  searchParams: Promise<{ lead?: string }>;
+}) {
+  const { lead: leadId } = await searchParams;
+  const supabase = await crearClienteServidor();
+
+  const [{ data: agencias }, { data: leadFila }] = await Promise.all([
+    supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre"),
+    leadId && /^[0-9a-f-]{36}$/i.test(leadId)
+      ? supabase.from("leads").select("*").eq("id", leadId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const lead = (leadFila ?? null) as Lead | null;
+
+  // Si viene de un lead de la web, el canal ya se sabe: se propone, y el
+  // equipo puede cambiarlo si la conversación reveló otra cosa.
+  let canalInicial: ValoresCanal | undefined;
+  if (lead) {
+    const deUtm = canalDeEntrada({ utm: lead.utm, sinSenal: "web" });
+    const canal = lead.canal && lead.canal !== "sin_clasificar" ? lead.canal : deUtm.canal;
+    const plataforma = plataformaDeUtm(deUtm.utm);
+    canalInicial = {
+      canal,
+      agenciaId: lead.agencia_id ?? null,
+      plataforma: plataforma && (PLATAFORMAS_ANUNCIO as readonly string[]).includes(plataforma) ? plataforma : null,
+      campana: deUtm.utm.campaign ?? null,
+    };
+  }
+
   return (
     <div className="max-w-2xl">
       <h1 className="font-serif text-3xl text-gray-900 mb-1">Crear pedido</h1>
@@ -20,8 +54,21 @@ export default function CrearPedido() {
       </p>
 
       <form action={crearPedido} className="space-y-8">
+        {lead && <input type="hidden" name="lead_id" value={lead.id} />}
+        {lead && (
+          <p className="text-xs bg-[#FBF6E6] text-[#7A5F14] rounded-xl px-4 py-3">
+            Viene del lead de <strong>{lead.nombre}</strong> (formulario de la web). Se propone su canal y su UTM.
+          </p>
+        )}
+
         {/* Cliente: avisa si el WhatsApp ya tiene ficha (components/panel/CampoCliente) */}
-        <CampoCliente />
+        <CampoCliente nombreInicial={lead?.nombre ?? ""} telefonoInicial={lead?.telefono ?? ""} />
+
+        {/* De dónde vino: obligatorio, y cada canal pide su dato (agencia, plataforma, quién refirió) */}
+        <section className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm space-y-4">
+          <h2 className="font-serif text-lg text-gray-900">Origen del cliente</h2>
+          <SelectorCanal agencias={(agencias ?? []) as { id: string; nombre: string }[]} inicial={canalInicial} />
+        </section>
 
         {/* Evento y plan */}
         <section className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm space-y-4">
@@ -29,7 +76,7 @@ export default function CrearPedido() {
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="tipo_evento" className={labelBase}>Tipo de evento *</label>
-              <select id="tipo_evento" name="tipo_evento" required className={inputBase}>
+              <select id="tipo_evento" name="tipo_evento" required defaultValue={lead?.tipo_evento} className={inputBase}>
                 {(Object.keys(TIPOS_EVENTO) as TipoEvento[]).map((t) => (
                   <option key={t} value={t}>{TIPOS_EVENTO[t]}</option>
                 ))}
@@ -37,7 +84,7 @@ export default function CrearPedido() {
             </div>
             <div>
               <label htmlFor="plan" className={labelBase}>Plan *</label>
-              <select id="plan" name="plan" required defaultValue="popular" className={inputBase}>
+              <select id="plan" name="plan" required defaultValue={lead?.plan_id ?? "popular"} className={inputBase}>
                 {(Object.keys(PLANES) as Plan[]).map((p) => (
                   <option key={p} value={p}>
                     {PLANES[p].nombre} — RD$ {PLANES[p].precioDOP.toLocaleString()} ·{" "}
@@ -54,7 +101,7 @@ export default function CrearPedido() {
             </div>
             <div>
               <label htmlFor="fecha_evento" className={labelBase}>Fecha del evento</label>
-              <input id="fecha_evento" name="fecha_evento" type="date" className={inputBase} />
+              <input id="fecha_evento" name="fecha_evento" type="date" defaultValue={lead?.fecha_evento ?? undefined} className={inputBase} />
             </div>
             <div>
               <label htmlFor="precio" className={labelBase}>Precio acordado (RD$) *</label>

@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Loader2, MessageCircle, UserPlus, Check } from "lucide-react";
+import { Loader2, MessageCircle, UserPlus, Check, PlusCircle } from "lucide-react";
 import { cambiarEstadoLead, convertirLead } from "@/lib/acciones-leads";
 import { formatoFecha, PLANES, TIPOS_EVENTO } from "@/lib/planes";
 import type { EstadoLead } from "@/lib/leads";
+import { etiquetaDeCanal } from "@/lib/canales";
 import type { Lead, TipoEvento } from "@/lib/tipos";
 
 /**
@@ -69,6 +70,7 @@ export default function LeadTarjeta({ lead }: { lead: Lead }) {
             {lead.plan_id && <span>· plan {PLANES[lead.plan_id].nombre}</span>}
             <span>· llegó {formatoFecha(lead.creado_en)}</span>
             <span>· vía {lead.fuente}</span>
+            {lead.canal && <span className="font-semibold text-gray-700">· {etiquetaDeCanal(lead.canal)}</span>}
           </p>
           {utm.length > 0 && (
             <p className="text-[11px] text-gray-400 mt-1">
@@ -102,12 +104,20 @@ export default function LeadTarjeta({ lead }: { lead: Lead }) {
             </button>
           ) : (
             lead.cliente_id && (
-              <Link
-                href="/panel/clientes"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl"
-              >
-                <Check className="w-3.5 h-3.5" /> Cliente
-              </Link>
+              <>
+                <Link
+                  href="/panel/clientes"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl"
+                >
+                  <Check className="w-3.5 h-3.5" /> Cliente
+                </Link>
+                <Link
+                  href={`/panel/pedidos/nuevo?lead=${lead.id}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#0D0D0F] hover:bg-black text-white px-4 py-2 rounded-xl transition-colors"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" /> Crear pedido
+                </Link>
+              </>
             )
           )}
         </div>
