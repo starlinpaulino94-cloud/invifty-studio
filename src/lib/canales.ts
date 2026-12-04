@@ -279,3 +279,82 @@ export function validarCorreccion(entrada: { canal?: unknown; detalle?: unknown;
   const detalle = recortar(typeof entrada.detalle === "string" ? entrada.detalle : null);
   return { ok: true, canal: entrada.canal, detalle, motivo };
 }
+
+/* ---------------------------------------------------------------------- */
+/* Elegir el canal a mano (alta de pedido y corrección)                   */
+/* ---------------------------------------------------------------------- */
+
+/** Lo que una persona puede elegir: «sin clasificar» es lo que NO se sabe, no una respuesta. */
+export const CANALES_ELEGIBLES: readonly Canal[] = ["agencia", "anuncio", "web", "referido", "directo"];
+
+export const PLATAFORMAS_ANUNCIO = ["instagram", "facebook", "tiktok", "google", "youtube", "otra"] as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface CanalManualEntrada {
+  canal?: unknown;
+  agenciaId?: unknown;
+  plataforma?: unknown;
+  campana?: unknown;
+  referido?: unknown;
+}
+
+export type ResultadoCanalManual =
+  | { ok: true; canal: Canal; detalle: string | null; agenciaId: string | null }
+  | { ok: false; error: string };
+
+/**
+ * Valida lo que el equipo eligió en el selector de canal. Cada canal pide su
+ * dato: la agencia, la plataforma del anuncio, quién refirió. Para «agencia»
+ * solo comprueba la forma del id; que la agencia exista y esté activa lo
+ * comprueba quien llama contra la base (y entonces fija el detalle).
+ */
+export function validarCanalManual(e: CanalManualEntrada): ResultadoCanalManual {
+  if (typeof e.canal !== "string" || !(CANALES_ELEGIBLES as readonly string[]).includes(e.canal)) {
+    return { ok: false, error: "Elige de dónde vino el cliente." };
+  }
+  const canal = e.canal as Canal;
+
+  if (canal === "agencia") {
+    if (typeof e.agenciaId !== "string" || !UUID.test(e.agenciaId)) {
+      return { ok: false, error: "Elige la agencia de la que vino el cliente." };
+    }
+    return { ok: true, canal, detalle: null, agenciaId: e.agenciaId };
+  }
+
+  if (canal === "anuncio") {
+    const plataforma = normalizarTexto(e.plataforma, 40);
+    if (!(PLATAFORMAS_ANUNCIO as readonly string[]).includes(plataforma)) {
+      return { ok: false, error: "Elige la plataforma del anuncio." };
+    }
+    const campana = normalizarTexto(e.campana, 60);
+    return { ok: true, canal, detalle: recortar([plataforma, campana].filter(Boolean).join(" · ")), agenciaId: null };
+  }
+
+  if (canal === "referido") {
+    const quien = recortar(e.referido, 80);
+    if (!quien || quien.length < 2) return { ok: false, error: "Escribe quién refirió al cliente." };
+    return { ok: true, canal, detalle: quien, agenciaId: null };
+  }
+
+  return { ok: true, canal, detalle: null, agenciaId: null };
+}
+
+/* ---------------------------------------------------------------------- */
+/* Lo que la web manda con un lead                                        */
+/* ---------------------------------------------------------------------- */
+
+/**
+ * `agencia` (código) y `canal` (una pista) que Invifty Web puede mandar con
+ * el formulario de contacto. Ninguno es de fiar por sí solo: el código se
+ * comprueba en la base y la pista solo decide cuando no hay otra señal.
+ */
+export function leerAtribucionDeLead(body: unknown): { agencia: string | null; canal: Canal | null } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { agencia: null, canal: null };
+  const b = body as Record<string, unknown>;
+  const canal = typeof b.canal === "string" ? b.canal.trim().toLowerCase() : "";
+  return {
+    agencia: codigoDeEnlace(b.agencia),
+    canal: esCanal(canal) && canal !== "sin_clasificar" ? canal : null,
+  };
+}

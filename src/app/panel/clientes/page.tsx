@@ -1,3 +1,4 @@
+import InsigniaCanal from "@/components/panel/InsigniaCanal";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { PLANES, TIPOS_EVENTO, formatoFecha, formatoDOP } from "@/lib/planes";
@@ -97,6 +98,7 @@ export default async function PaginaClientes({
                       <span className="text-gray-400 text-xs ml-2">
                         {p.fecha_evento ? formatoFecha(p.fecha_evento) : "sin fecha"}
                       </span>
+                      <span className="ml-2 align-middle"><InsigniaCanal canal={p.canal} detalle={p.canal_detalle} compacta /></span>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="text-xs font-semibold text-gray-600">{formatoDOP(p.precio)}</span>

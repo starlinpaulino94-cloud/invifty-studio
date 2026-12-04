@@ -88,14 +88,25 @@ El formulario de contacto de la web. `Content-Type: application/json`:
   "mensaje": "Queremos algo elegante",// opcional, ≤1000
   "idioma": "es",                     // "es" | "en"
   "fuente": "web",                    // texto libre corto
-  "utm": { "source": "instagram", "campaign": "bodas26" }, // solo las 5 llaves estándar
+  "utm": { "source": "instagram", "medium": "cpc", "campaign": "bodas26" }, // solo las 5 llaves estándar
+  "agencia": "eventos-luna",          // opcional: código de la agencia (?ag= del enlace); si no existe o está pausada, se ignora
+  "canal": "anuncio",                 // opcional: pista (agencia|anuncio|web|referido|directo). Solo decide si no hay otra señal
   "consentimiento": true,             // obligatorio true — sin él, 400
   "clave_idempotencia": "<uuid>",     // obligatorio, 16–64 [A-Za-z0-9_-]
   "web": ""                           // HONEYPOT: campo oculto, SIEMPRE vacío
 }
 ```
 
+**Cómo se decide el canal del lead** (`lib/canales.ts`): una agencia activa → «agencia»;
+un UTM con medio de pago (`cpc`, `paid_social`, `ads`…) → «anuncio» con la plataforma de
+`utm_source`; un UTM de referido → «referido»; sin ninguna señal → «web». La pista `canal`
+solo se usa cuando el resultado habría sido «web». El lead guarda `canal` y `agencia_id`,
+y el pedido que nazca de él los hereda.
+
 Lo que la web debe implementar:
+
+- **Capturar `ag` y `utm_*` de la URL** al entrar y reenviarlos en cada formulario (guardarlos
+  en `sessionStorage`/cookie propia: el visitante puede navegar varias páginas antes de enviar).
 
 - **`clave_idempotencia`**: genera `crypto.randomUUID()` UNA vez al montar
   el formulario (no por clic). El doble clic reenvía la misma clave y

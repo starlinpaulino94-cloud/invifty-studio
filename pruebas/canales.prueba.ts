@@ -256,3 +256,148 @@ test("el motivo largo se recorta a 300", () => {
   const r = validarCorreccion({ canal: "web", motivo: "m".repeat(900) });
   assert.ok(r.ok && r.motivo.length === 300);
 });
+
+/* ---------- elegir el canal a mano ---------- */
+
+import { validarCanalManual, leerAtribucionDeLead, CANALES_ELEGIBLES } from "@/lib/canales";
+
+const UUID_OK = "3f8e1c0a-1b2c-4d5e-8f90-123456789abc";
+
+test("el selector manual no ofrece «sin clasificar»", () => {
+  assert.ok(!CANALES_ELEGIBLES.includes("sin_clasificar"));
+  assert.equal(validarCanalManual({ canal: "sin_clasificar" }).ok, false);
+  assert.equal(validarCanalManual({ canal: "tiktok" }).ok, false);
+  assert.equal(validarCanalManual({}).ok, false);
+  assert.equal(validarCanalManual({ canal: 7 }).ok, false);
+});
+
+test("agencia exige el id de una agencia", () => {
+  assert.equal(validarCanalManual({ canal: "agencia" }).ok, false);
+  assert.equal(validarCanalManual({ canal: "agencia", agenciaId: "no-es-uuid" }).ok, false);
+  assert.deepEqual(validarCanalManual({ canal: "agencia", agenciaId: UUID_OK }), {
+    ok: true, canal: "agencia", detalle: null, agenciaId: UUID_OK,
+  });
+});
+
+test("anuncio exige plataforma conocida; la campaña es opcional", () => {
+  assert.equal(validarCanalManual({ canal: "anuncio" }).ok, false);
+  assert.equal(validarCanalManual({ canal: "anuncio", plataforma: "myspace" }).ok, false);
+  assert.deepEqual(validarCanalManual({ canal: "anuncio", plataforma: "Instagram", campana: " Bodas  26 " }), {
+    ok: true, canal: "anuncio", detalle: "instagram · bodas 26", agenciaId: null,
+  });
+  assert.equal((validarCanalManual({ canal: "anuncio", plataforma: "tiktok" }) as { detalle: string }).detalle, "tiktok");
+});
+
+test("referido exige saber quién", () => {
+  assert.equal(validarCanalManual({ canal: "referido" }).ok, false);
+  assert.equal(validarCanalManual({ canal: "referido", referido: "a" }).ok, false);
+  assert.deepEqual(validarCanalManual({ canal: "referido", referido: "  María   Pérez " }), {
+    ok: true, canal: "referido", detalle: "María Pérez", agenciaId: null,
+  });
+});
+
+test("web y directo no piden nada más", () => {
+  for (const canal of ["web", "directo"]) {
+    assert.deepEqual(validarCanalManual({ canal }), { ok: true, canal, detalle: null, agenciaId: null });
+  }
+});
+
+test("la atribución que manda la web: código de agencia válido y pista de canal reconocida", () => {
+  assert.deepEqual(leerAtribucionDeLead({ agencia: "Eventos-Luna", canal: "ANUNCIO" }), { agencia: "eventos-luna", canal: "anuncio" });
+  assert.deepEqual(leerAtribucionDeLead({ agencia: "../x", canal: "sin_clasificar" }), { agencia: null, canal: null });
+  assert.deepEqual(leerAtribucionDeLead({ canal: "facebook" }), { agencia: null, canal: null });
+  for (const basura of [null, undefined, 5, "x", [], { agencia: 5, canal: {} }]) {
+    assert.deepEqual(leerAtribucionDeLead(basura), { agencia: null, canal: null });
+  }
+});
+
+/* ---------- el canal manual contra la base (con una base simulada) ---------- */
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { resolverCanalManual, canalDeFormData } from "@/lib/canal-pedido";
+
+const raiz = path.resolve(import.meta.dirname, "..");
+
+/** Una «base» mínima: `agencias` con las filas dadas; todo lo demás, vacío. */
+function baseConAgencias(filas: { id: string; codigo: string; activa: boolean }[]) {
+  return {
+    from() {
+      const filtros: Record<string, unknown> = {};
+      const q = {
+        select: () => q,
+        eq: (col: string, val: unknown) => { filtros[col] = val; return q; },
+        maybeSingle: async () => ({
+          data: filas.find((f) => Object.entries(filtros).every(([c, v]) => (f as Record<string, unknown>)[c] === v)) ?? null,
+        }),
+      };
+      return q;
+    },
+  } as never;
+}
+
+test("canal agencia: una agencia activa se acepta y su código queda como detalle", async () => {
+  const db = baseConAgencias([{ id: UUID_OK, codigo: "eventos-luna", activa: true }]);
+  assert.deepEqual(await resolverCanalManual(db, { canal: "agencia", agenciaId: UUID_OK }), {
+    ok: true, canal: "agencia", detalle: "eventos-luna", agenciaId: UUID_OK,
+  });
+});
+
+test("canal agencia: una agencia pausada o inexistente no atribuye", async () => {
+  const pausada = baseConAgencias([{ id: UUID_OK, codigo: "eventos-luna", activa: false }]);
+  const r = await resolverCanalManual(pausada, { canal: "agencia", agenciaId: UUID_OK });
+  assert.equal(r.ok, false);
+  const vacia = baseConAgencias([]);
+  assert.equal((await resolverCanalManual(vacia, { canal: "agencia", agenciaId: UUID_OK })).ok, false);
+});
+
+test("los demás canales no tocan la base", async () => {
+  const explota = { from() { throw new Error("no debería consultar"); } } as never;
+  assert.equal((await resolverCanalManual(explota, { canal: "web" })).ok, true);
+  assert.equal((await resolverCanalManual(explota, { canal: "referido", referido: "María" })).ok, true);
+  assert.equal((await resolverCanalManual(explota, { canal: "nada" })).ok, false);
+});
+
+test("canalDeFormData lee los campos del selector", () => {
+  const f = new FormData();
+  f.set("canal", "anuncio"); f.set("plataforma", "tiktok"); f.set("campana", "x");
+  assert.deepEqual(canalDeFormData(f), { canal: "anuncio", agenciaId: null, plataforma: "tiktok", campana: "x", referido: null });
+});
+
+/* ---------- las defensas del servidor, no solo del formulario ---------- */
+
+test("crearPedido exige el canal en el servidor y lo guarda con su auditoría", () => {
+  const src = readFileSync(path.join(raiz, "src/lib/acciones.ts"), "utf8");
+  const cuerpo = /export async function crearPedido[\s\S]*?\n\}\n/.exec(src)?.[0] ?? "";
+  assert.match(cuerpo, /resolverCanalManual\(supabase, canalDeFormData\(formData\)\)/);
+  assert.match(cuerpo, /if \(!canal\.ok\) throw new Error\(canal\.error\)/);
+  for (const columna of ["canal: canal.canal", "canal_detalle: canal.detalle", "agencia_id: canal.agenciaId", "lead_id", "primer_contacto_en"]) {
+    assert.ok(cuerpo.includes(columna), `crearPedido no guarda ${columna}`);
+  }
+  assert.match(cuerpo, /canal: canal\.canal, canal_detalle/, "la auditoría no registra el canal");
+});
+
+test("corregir un canal exige permiso de edición, motivo y deja valor anterior y nuevo", () => {
+  const src = readFileSync(path.join(raiz, "src/lib/acciones-canales.ts"), "utf8");
+  assert.match(src, /exigirPermiso\(supabase, "editar_fichas"\)/);
+  assert.match(src, /validarCorreccion/);
+  for (const columna of ["canal_corregido_en", "canal_corregido_por", "canal_corregido_motivo"]) {
+    assert.ok(src.includes(columna), `no firma ${columna}`);
+  }
+  assert.match(src, /canal_anterior/);
+  assert.match(src, /canal_nuevo/);
+});
+
+test("la ruta de leads comprueba la agencia en la base y no pierde el lead si falta la migración", () => {
+  const src = readFileSync(path.join(raiz, "src/app/api/public/leads/route.ts"), "utf8");
+  assert.match(src, /\.eq\("activa", true\)/, "atribuye a una agencia sin comprobar que esté activa");
+  assert.match(src, /leerAtribucionDeLead/);
+  assert.match(src, /falta la migración 20261208090000_canal-de-origen/, "sin respaldo si la columna no existe");
+});
+
+test("el alta de pedidos ya no ofrece el menú viejo de «¿Cómo nos conoció?»", () => {
+  const src = readFileSync(path.join(raiz, "src/components/panel/CampoCliente.tsx"), "utf8");
+  assert.doesNotMatch(src, /<select id="como_nos_conocio"/);
+  const pagina = readFileSync(path.join(raiz, "src/app/panel/pedidos/nuevo/page.tsx"), "utf8");
+  assert.match(pagina, /<SelectorCanal/);
+});

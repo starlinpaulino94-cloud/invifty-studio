@@ -23,6 +23,9 @@ import { urlBase as resolverUrlBase } from "@/lib/url";
 import MiniaturaInvitacion from "@/components/MiniaturaInvitacion";
 import { balancePagos, desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO } from "@/lib/pagos";
 import EnviarFormulario from "@/components/panel/EnviarFormulario";
+import InsigniaCanal from "@/components/panel/InsigniaCanal";
+import CorregirCanal from "@/components/panel/CorregirCanal";
+import { PLATAFORMAS_ANUNCIO } from "@/lib/canales";
 import { BUCKET, HORAS_FIRMA, listarArchivos, rutaOriginal, urlsDeFoto } from "@/lib/fotos";
 import {
   SelectorEstado, BotonCopiar, BotonMensajeWhatsApp, BotonAnularPago,
@@ -128,6 +131,8 @@ export default async function FichaPedido({
     }
     origenCatalogo = { agencia, plantilla };
   }
+  // Agencias activas, para el selector de «Corregir canal». Si la tabla no existe, la lista queda vacía.
+  const { data: agenciasActivas } = await supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre");
   const pagos = (pedido.pagos ?? []).sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
   );
@@ -290,6 +295,29 @@ export default async function FichaPedido({
                 </span>
               </p>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <InsigniaCanal canal={pedido.canal} detalle={pedido.canal_detalle} />
+              {pedido.canal_corregido_en && (
+                <span className="text-[11px] text-gray-400">
+                  Corregido el {formatoFecha(pedido.canal_corregido_en)}
+                  {pedido.canal_corregido_motivo ? `: ${pedido.canal_corregido_motivo}` : ""}
+                </span>
+              )}
+              <CorregirCanal
+                pedidoId={pedido.id}
+                agencias={(agenciasActivas ?? []) as { id: string; nombre: string }[]}
+                actual={{
+                  canal: pedido.canal && pedido.canal !== "sin_clasificar" ? pedido.canal : null,
+                  agenciaId: pedido.agencia_id ?? null,
+                  plataforma:
+                    pedido.canal === "anuncio" && PLATAFORMAS_ANUNCIO.includes(((pedido.canal_detalle ?? "").split(" · ")[0]) as (typeof PLATAFORMAS_ANUNCIO)[number])
+                      ? (pedido.canal_detalle ?? "").split(" · ")[0]
+                      : null,
+                  campana: pedido.canal === "anuncio" ? (pedido.canal_detalle ?? "").split(" · ").slice(1).join(" · ") || null : null,
+                  referido: pedido.canal === "referido" ? pedido.canal_detalle ?? null : null,
+                }}
+              />
+            </div>
             <div className="flex flex-wrap gap-3 mt-3 text-xs text-gray-600">
               <a
                 href={`https://wa.me/${cliente.telefono}`}

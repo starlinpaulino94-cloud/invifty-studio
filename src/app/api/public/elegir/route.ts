@@ -142,29 +142,38 @@ export async function POST(req: NextRequest) {
       clienteId = nuevo.id as string;
     }
 
-    const { data: pedido, error: errorPedido } = await admin
+    const filaPedido = {
+      cliente_id: clienteId,
+      tipo_evento: e.tipoEvento,
+      plan: PLAN_AL_ELEGIR,
+      extras: [],
+      fecha_evento: null,
+      precio: 0,
+      notas: notaDeEleccion({ plantilla: e.plantilla, nombrePlantilla, agencia: agenciaNombre }),
+      estado: "nuevo",
+      origen: "catalogo",
+      agencia_id: canal.agenciaId,
+      plantilla_elegida: e.plantilla,
+      clave_eleccion: e.clave,
+      capacidades_contratadas: snapshotDeContrato(PLAN_AL_ELEGIR, new Date()),
+    };
+    let { data: pedido, error: errorPedido } = await admin
       .from("pedidos")
       .insert({
-        cliente_id: clienteId,
-        tipo_evento: e.tipoEvento,
-        plan: PLAN_AL_ELEGIR,
-        extras: [],
-        fecha_evento: null,
-        precio: 0,
-        notas: notaDeEleccion({ plantilla: e.plantilla, nombrePlantilla, agencia: agenciaNombre }),
-        estado: "nuevo",
-        origen: "catalogo",
-        agencia_id: canal.agenciaId,
+        ...filaPedido,
         canal: canal.canal,
         canal_detalle: canal.detalle,
         utm: canal.utm,
         primer_contacto_en: new Date(toque?.t ?? ahora).toISOString(),
-        plantilla_elegida: e.plantilla,
-        clave_eleccion: e.clave,
-        capacidades_contratadas: snapshotDeContrato(PLAN_AL_ELEGIR, new Date()),
       })
       .select("id")
       .single();
+    // Aún sin migrar (20261208090000_canal-de-origen): el cliente no pierde su
+    // elección por una columna que falta; entra sin canal y se anota qué falta.
+    if (errorPedido && errorPedido.code !== "23505" && /column|canal|utm|primer_contacto|schema/i.test(errorPedido.message)) {
+      registrarError("elegir-plantilla", errorPedido, { nota: "falta la migración 20261208090000_canal-de-origen; pedido sin canal" });
+      ({ data: pedido, error: errorPedido } = await admin.from("pedidos").insert(filaPedido).select("id").single());
+    }
 
     if (errorPedido || !pedido) {
       // Clave repetida a la vez desde dos pestañas: el otro intento ya lo creó.

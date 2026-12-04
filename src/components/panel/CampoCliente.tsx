@@ -31,9 +31,9 @@ type Hallazgo = {
   para?: string;
 };
 
-export default function CampoCliente() {
-  const [nombre, setNombre] = useState("");
-  const [telefono, setTelefono] = useState("");
+export default function CampoCliente({ nombreInicial = "", telefonoInicial = "" }: { nombreInicial?: string; telefonoInicial?: string }) {
+  const [nombre, setNombre] = useState(nombreInicial);
+  const [telefono, setTelefono] = useState(telefonoInicial);
   const [hallazgo, setHallazgo] = useState<Hallazgo | null>(null);
   const [confirmado, setConfirmado] = useState(false);
 
@@ -94,17 +94,6 @@ export default function CampoCliente() {
         <div>
           <label htmlFor="email" className={labelBase}>Email (opcional)</label>
           <input id="email" name="email" type="email" className={inputBase} />
-        </div>
-        <div>
-          <label htmlFor="como_nos_conocio" className={labelBase}>¿Cómo nos conoció?</label>
-          <select id="como_nos_conocio" name="como_nos_conocio" className={inputBase}>
-            <option value="">— Seleccionar —</option>
-            <option value="instagram">Instagram</option>
-            <option value="referido">Referido / Recomendación</option>
-            <option value="google">Google / Búsqueda</option>
-            <option value="tiktok">TikTok</option>
-            <option value="otro">Otro</option>
-          </select>
         </div>
       </div>
 

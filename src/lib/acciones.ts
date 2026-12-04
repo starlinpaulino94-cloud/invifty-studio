@@ -15,6 +15,8 @@ import { exigirPermiso, registrarAccion, registrarCambioEstado } from "./auditor
 import { crearClienteAdmin } from "./supabase/admin";
 import { BUCKET } from "./fotos";
 import { registrarError } from "./registro";
+import { canalDeFormData, resolverCanalManual } from "./canal-pedido";
+import { etiquetaDeCanal } from "./canales";
 import type { EstadoPedido, Pago, Plan } from "./tipos";
 
 
@@ -26,7 +28,7 @@ export async function crearPedido(formData: FormData) {
   const nombre = String(formData.get("nombre") ?? "").trim();
   const telefono = normalizarTelefono(String(formData.get("telefono") ?? ""));
   const email = String(formData.get("email") ?? "").trim() || null;
-  const como = String(formData.get("como_nos_conocio") ?? "").trim() || null;
+  const comoEscrito = String(formData.get("como_nos_conocio") ?? "").trim() || null;
   const tipoEvento = String(formData.get("tipo_evento") ?? "boda");
   const plan = String(formData.get("plan") ?? "popular");
   const extras = formData.getAll("extras").map(String);
@@ -35,6 +37,22 @@ export async function crearPedido(formData: FormData) {
   const notas = String(formData.get("notas") ?? "").trim() || null;
 
   if (!nombre || !telefono) throw new Error("Nombre y teléfono son obligatorios");
+
+  // El canal es obligatorio y se valida AQUÍ, no solo en el formulario: sin él
+  // el reporte de canales no sabría de dónde vino este cliente.
+  const canal = await resolverCanalManual(supabase, canalDeFormData(formData));
+  if (!canal.ok) throw new Error(canal.error);
+  // «¿Cómo nos conoció?» ya no es un menú aparte: lo que quede en la ficha del
+  // cliente sale del canal elegido (salvo que alguien lo haya escrito a mano).
+  const como = comoEscrito ?? etiquetaDeCanal(canal.canal, canal.detalle);
+
+  // Si el pedido nace de un lead de la web, hereda su UTM y su primer contacto.
+  let filaLead: { lead_id: string; utm: Record<string, string>; primer_contacto_en: string } | null = null;
+  const leadId = String(formData.get("lead_id") ?? "").trim();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(leadId)) {
+    const { data: lead } = await supabase.from("leads").select("id, utm, creado_en").eq("id", leadId).maybeSingle();
+    if (lead) filaLead = { lead_id: lead.id as string, utm: (lead.utm ?? {}) as Record<string, string>, primer_contacto_en: lead.creado_en as string };
+  }
 
   // Cliente: buscar por teléfono o crear.
   //
@@ -80,14 +98,31 @@ export async function crearPedido(formData: FormData) {
     notas,
     estado: "nuevo",
   };
+  const filaCanal = {
+    canal: canal.canal,
+    canal_detalle: canal.detalle,
+    agencia_id: canal.agenciaId,
+    utm: filaLead?.utm ?? {},
+    lead_id: filaLead?.lead_id ?? null,
+    primer_contacto_en: filaLead?.primer_contacto_en ?? new Date().toISOString(),
+  };
+  const conContrato = { ...filaPedido, capacidades_contratadas: snapshotDeContrato(plan as Plan, new Date()) };
   let { data: pedido, error: errorPedido } = await supabase
     .from("pedidos")
-    .insert({
-      ...filaPedido,
-      capacidades_contratadas: snapshotDeContrato(plan as Plan, new Date()),
-    })
+    .insert({ ...conContrato, ...filaCanal })
     .select("id")
     .single();
+  // Aún sin migrar la columna de canal: el pedido entra igual y se anota qué falta.
+  if (errorPedido && /column|canal|primer_contacto|lead_id|schema/i.test(errorPedido.message)) {
+    registrarError("pedidos", errorPedido, {
+      nota: "falta la migración 20261208090000_canal-de-origen; pedido sin canal",
+    });
+    ({ data: pedido, error: errorPedido } = await supabase
+      .from("pedidos")
+      .insert(conContrato)
+      .select("id")
+      .single());
+  }
   if (errorPedido && /column|capacidades_contratadas|schema/i.test(errorPedido.message)) {
     registrarError("pedidos", errorPedido, {
       nota: "falta la migración 20260814090000_portal-cuentas; pedido sin foto del contrato",
@@ -110,7 +145,8 @@ export async function crearPedido(formData: FormData) {
   if (errorForm) throw new Error(`No se pudo crear el formulario: ${errorForm.message}`);
 
   await registrarAccion(supabase, quien, "pedido:crear", "pedido", pedido.id, {
-    plan, precio, tipo_evento: tipoEvento,
+    plan, precio, tipo_evento: tipoEvento, canal: canal.canal, canal_detalle: canal.detalle,
+    lead_id: filaLead?.lead_id ?? null,
   });
 
   revalidatePath("/panel");

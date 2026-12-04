@@ -1,3 +1,4 @@
+import type { Canal } from "./canales";
 // Tipos compartidos de Invifty Studio
 
 /**
@@ -70,6 +71,15 @@ export interface Pedido {
   origen?: "equipo" | "catalogo";
   /** Id de la plantilla que escogió (del sistema o una HTML aprobada). */
   plantilla_elegida?: string | null;
+  /** De dónde vino el cliente (lib/canales.ts). Los pedidos viejos son «sin_clasificar». */
+  canal?: Canal;
+  canal_detalle?: string | null;
+  utm?: Record<string, string>;
+  lead_id?: string | null;
+  primer_contacto_en?: string | null;
+  canal_corregido_en?: string | null;
+  canal_corregido_por?: string | null;
+  canal_corregido_motivo?: string | null;
   creado_en: string;
   actualizado_en: string;
 }
@@ -129,6 +139,9 @@ export interface Lead {
   cliente_id: string | null;
   convertido_en: string | null;
   convertido_por: string | null;
+  /** Agencia por cuyo enlace llegó (ya comprobada en la base) y canal resuelto. */
+  agencia_id?: string | null;
+  canal?: Canal | null;
   creado_en: string;
   actualizado_en: string;
 }
