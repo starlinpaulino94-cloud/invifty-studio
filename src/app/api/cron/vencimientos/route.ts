@@ -111,8 +111,21 @@ export async function GET(req: NextRequest) {
   await supabase.from("latidos").upsert({ nombre: "vencimientos", ultimo: hoy.toISOString() });
   await supabase.from("errores_app").delete().lt("ultima_vez", isoDesdeHace(90));
 
+  // 6. Retención de las visitas del espacio de plantillas: lo crudo de hace más
+  //    de 13 meses se resume por día/canal/agencia y se borra (la función SQL
+  //    hace las dos cosas a la vez). Solo toca `visitas_espacio`: jamás pedidos
+  //    ni pagos. Deja su propio latido; si la migración aún no corrió, falla en
+  //    silencio y no es asunto de este repaso.
+  let visitasPurgadas = 0;
+  const { data: purga, error: errorPurga } = await supabase.rpc("purgar_visitas_espacio", { p_meses: 13 });
+  if (!errorPurga) {
+    visitasPurgadas = Number(purga) || 0;
+    await supabase.from("latidos").upsert({ nombre: "purga_visitas_espacio", ultimo: hoy.toISOString() });
+  }
+
   return NextResponse.json({
     ok: true,
+    visitasPurgadas,
     revisadas: pedidos.length,
     marcadasVencidas: aMarcarVencidas.length,
     porVencer: aAvisar.length,

@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { PLANTILLAS } from "@/config/plantillas";
 import { validarEleccion, tipoDePlantillaElegida, notaDeEleccion, PLAN_AL_ELEGIR } from "@/lib/agencias";
-import {
-  COOKIE_PRIMER_CONTACTO, canalDeEntrada, etiquetaDeCanal, limpiarUtm, resolverConflicto,
-  type AgenciaComprobada,
-} from "@/lib/canales";
+import { COOKIE_PRIMER_CONTACTO, etiquetaDeCanal, limpiarUtm } from "@/lib/canales";
+import { resolverPrimerContacto } from "@/lib/primer-contacto";
+import { registrarEventoEspacio } from "@/lib/registrar-visita";
+import { esRastreador } from "@/lib/visitas-espacio";
 import { snapshotDeContrato } from "@/lib/capacidades";
 import { TIPOS_EVENTO } from "@/lib/planes";
 import { encolarAvisoEquipo } from "@/lib/avisos";
@@ -95,31 +95,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Primer contacto: la cookie vigente manda; si no hay, lo que trae la solicitud.
+    // La agencia se comprueba en la base: una pausada o inexistente no atribuye.
     const ahora = Date.now();
-    const { toque } = resolverConflicto(
-      req.cookies.get(COOKIE_PRIMER_CONTACTO)?.value,
-      e.agencia || Object.keys(utmDeSolicitud).length > 0
-        ? { ag: e.agencia, utm: utmDeSolicitud, t: ahora }
-        : null,
-      ahora
-    );
-
-    // La agencia del primer contacto: si el código no existe o está pausada, el cliente entra igual, sin agencia.
-    let agencia: AgenciaComprobada | null = null;
-    let agenciaNombre: string | null = null;
-    if (toque?.ag) {
-      const { data: ag } = await admin
-        .from("agencias")
-        .select("id, nombre, codigo")
-        .eq("codigo", toque.ag)
-        .eq("activa", true)
-        .maybeSingle();
-      if (ag) {
-        agencia = { id: ag.id as string, codigo: ag.codigo as string };
-        agenciaNombre = ag.nombre as string;
-      }
-    }
-    const canal = canalDeEntrada({ agencia, utm: toque?.utm, sinSenal: "directo" });
+    const contacto = await resolverPrimerContacto(admin, {
+      cookie: req.cookies.get(COOKIE_PRIMER_CONTACTO)?.value,
+      agencia: e.agencia,
+      utm: utmDeSolicitud,
+      ahoraMs: ahora,
+    });
+    const { toque, canal, agenciaNombre } = contacto;
 
     // Cliente: un WhatsApp = una persona. Si el número ya tiene ficha, el pedido se suma a ella.
     let clienteId: string;
@@ -179,6 +163,18 @@ export async function POST(req: NextRequest) {
       // Clave repetida a la vez desde dos pestañas: el otro intento ya lo creó.
       if (errorPedido?.code === "23505") return NextResponse.json({ ok: true });
       throw new Error(`pedido: ${errorPedido?.message ?? "sin respuesta"} (${errorPedido?.code ?? "?"})`);
+    }
+
+    // El embudo: esta persona llegó a elegir. Nunca retrasa ni rompe la elección.
+    if (!esRastreador(req.headers.get("user-agent"))) {
+      await registrarEventoEspacio(admin, {
+        evento: "eleccion",
+        plantilla: e.plantilla,
+        tipoEvento: e.tipoEvento,
+        contacto,
+        ip: ipDePeticion(req.headers),
+        navegador: req.headers.get("user-agent") ?? "",
+      });
     }
 
     // Aviso al equipo: queda en la campana del panel y, si el correo está activo, por email.

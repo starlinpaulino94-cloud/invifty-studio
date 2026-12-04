@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ElegirPlantilla from "./ElegirPlantilla";
 import CopiarEnlace from "./CopiarEnlace";
+import RegistrarVista from "./RegistrarVista";
 import { EVENTO_EN_FRASE } from "@/config/vitrina";
 import type { TipoEvento } from "@/lib/tipos";
 
@@ -19,6 +20,8 @@ export default function BarraDeModelo({
   if (agencia) q.set("ag", agencia);
 
   return (
+    <>
+    <RegistrarVista evento="vista_plantilla" plantilla={id} tipoEvento={evento} agencia={agencia} />
     <header className="sticky top-0 z-[200] bg-[#0B0B0C]/92 backdrop-blur-md border-b border-white/10 font-sans text-[#F6F3EC]">
       <div className="max-w-5xl mx-auto px-4 sm:px-5 py-2.5 flex items-center gap-3 sm:gap-5">
         <Link
@@ -44,5 +47,6 @@ export default function BarraDeModelo({
         </div>
       </div>
     </header>
+    </>
   );
 }

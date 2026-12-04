@@ -225,8 +225,10 @@ test("elegir plantilla NO crea el formulario ni devuelve su enlace", () => {
 test("elegir guarda el canal del primer contacto y comprueba la agencia en la base", () => {
   const src = readFileSync(path.join(raiz, "src/app/api/public/elegir/route.ts"), "utf8");
   assert.match(src, /COOKIE_PRIMER_CONTACTO/, "no lee la cookie de primer contacto");
-  assert.match(src, /resolverConflicto/, "no aplica «primer contacto gana»");
-  assert.match(src, /\.eq\("activa", true\)/, "atribuye a una agencia sin comprobar que esté activa");
+  assert.match(src, /resolverPrimerContacto/, "no resuelve el primer contacto");
+  const helper = readFileSync(path.join(raiz, "src/lib/primer-contacto.ts"), "utf8");
+  assert.match(helper, /resolverConflicto/, "no aplica «primer contacto gana»");
+  assert.match(helper, /\.eq\("activa", true\)/, "atribuye a una agencia sin comprobar que esté activa");
   for (const columna of ["canal: canal.canal", "canal_detalle", "utm: canal.utm", "primer_contacto_en", "agencia_id: canal.agenciaId"]) {
     assert.ok(src.includes(columna), `el pedido no guarda ${columna}`);
   }

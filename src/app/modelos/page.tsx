@@ -10,6 +10,7 @@ import {
   DESTACADOS, EVENTO_EN_FRASE, PASOS, llevaFoto, urlFuentesDeVista, vistaDeModelo, type VistaDeModelo,
 } from "@/config/vitrina";
 import { codigoDeEnlace } from "@/lib/agencias";
+import RegistrarVista from "@/components/modelos/RegistrarVista";
 import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
 import { plantillasPublicas } from "@/lib/plantillas-publicas";
 import type { TipoEvento } from "@/lib/tipos";
@@ -74,6 +75,7 @@ export default async function PaginaModelos({
 
   return (
     <main className="min-h-dvh bg-[#FBF8F2] text-[#2E2A24] font-sans">
+      <RegistrarVista evento="vista_espacio" tipoEvento={evento} agencia={agencia} />
       {/* Las fuentes reales de cada plantilla, en una sola petición. */}
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
