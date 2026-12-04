@@ -358,3 +358,70 @@ export function leerAtribucionDeLead(body: unknown): { agencia: string | null; c
     canal: esCanal(canal) && canal !== "sin_clasificar" ? canal : null,
   };
 }
+
+/* ---------------------------------------------------------------------- */
+/* Enlaces de campaña (UTM)                                               */
+/* ---------------------------------------------------------------------- */
+
+/** «Bodas Dic», «bodas_dic» y «BODAS-DIC» son la MISMA campaña: se escriben siempre igual. */
+export function slugDeCampana(v: unknown): string {
+  if (typeof v !== "string") return "";
+  return v
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+/** El medio del UTM de cada canal: el que `canalDeEntrada` reconoce de vuelta. */
+export const MEDIO_DE_CANAL: Record<"anuncio" | "referido" | "web", string> = {
+  anuncio: "cpc",
+  referido: "referral",
+  web: "organico",
+};
+
+export interface EnlaceDeCampana {
+  /** URL completa de destino (la vitrina, una plantilla, la web…). */
+  destino: string;
+  canal: "anuncio" | "referido" | "web";
+  /** Dónde se publicará: instagram, facebook, tiktok, google, whatsapp… */
+  plataforma: string;
+  campana: string;
+  /** Qué anuncio o pieza concreta (opcional): v1, historia-mamas… */
+  contenido?: string;
+}
+
+export type ResultadoEnlace = { ok: true; url: string } | { ok: false; error: string };
+
+/**
+ * Arma el enlace con sus UTM, siempre escritos igual para no partir los
+ * reportes en «bodas-dic» y «Bodas_Dic». Solo http(s); conserva lo que el
+ * destino ya trae (p. ej. `?evento=boda&ag=…`) y reemplaza utm_* previos.
+ */
+export function armarEnlaceDeCampana(e: EnlaceDeCampana): ResultadoEnlace {
+  let url: URL;
+  try {
+    url = new URL(e.destino);
+  } catch {
+    return { ok: false, error: "El destino no es una dirección válida." };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return { ok: false, error: "El destino debe empezar con https://" };
+  }
+  if (!(e.canal in MEDIO_DE_CANAL)) return { ok: false, error: "Elige el tipo de enlace." };
+
+  const plataforma = slugDeCampana(e.plataforma);
+  if (!plataforma) return { ok: false, error: "Escribe dónde se va a publicar (instagram, facebook…)." };
+  const campana = slugDeCampana(e.campana);
+  if (campana.length < 2) return { ok: false, error: "Escribe el nombre de la campaña." };
+  const contenido = slugDeCampana(e.contenido);
+
+  for (const llave of LLAVES_UTM) url.searchParams.delete(`utm_${llave}`);
+  url.searchParams.set("utm_source", plataforma);
+  url.searchParams.set("utm_medium", MEDIO_DE_CANAL[e.canal]);
+  url.searchParams.set("utm_campaign", campana);
+  if (contenido) url.searchParams.set("utm_content", contenido);
+  return { ok: true, url: url.toString() };
+}

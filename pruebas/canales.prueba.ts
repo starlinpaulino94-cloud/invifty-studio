@@ -401,3 +401,113 @@ test("el alta de pedidos ya no ofrece el menú viejo de «¿Cómo nos conoció?�
   const pagina = readFileSync(path.join(raiz, "src/app/panel/pedidos/nuevo/page.tsx"), "utf8");
   assert.match(pagina, /<SelectorCanal/);
 });
+
+/* ---------- enlaces de campaña ---------- */
+
+import { armarEnlaceDeCampana, slugDeCampana, MEDIO_DE_CANAL } from "@/lib/canales";
+
+test("la campaña se escribe siempre igual", () => {
+  assert.equal(slugDeCampana("Bodas Dic"), "bodas-dic");
+  assert.equal(slugDeCampana("bodas_dic"), "bodas-dic");
+  assert.equal(slugDeCampana("  ¡BODAS-DIC!  "), "bodas-dic");
+  assert.equal(slugDeCampana("Quinceañera Ñandú"), "quinceanera-nandu");
+  assert.equal(slugDeCampana(null), "");
+  assert.equal(slugDeCampana("x".repeat(200)).length, 60);
+});
+
+test("un enlace de anuncio termina clasificado como anuncio (ida y vuelta)", () => {
+  const r = armarEnlaceDeCampana({
+    destino: "https://studio.invifty.com/modelos?evento=boda",
+    canal: "anuncio", plataforma: "Instagram", campana: "Bodas Dic", contenido: "Historia Mamás",
+  });
+  assert.ok(r.ok);
+  const u = new URL(r.url);
+  assert.equal(u.searchParams.get("evento"), "boda", "conserva lo que el destino ya traía");
+  assert.deepEqual(
+    [u.searchParams.get("utm_source"), u.searchParams.get("utm_medium"), u.searchParams.get("utm_campaign"), u.searchParams.get("utm_content")],
+    ["instagram", "cpc", "bodas-dic", "historia-mamas"]
+  );
+  const vuelta = canalDeEntrada({ utm: utmDeParametros(u.searchParams), sinSenal: "directo" });
+  assert.equal(vuelta.canal, "anuncio");
+  assert.equal(vuelta.detalle, "instagram · bodas-dic");
+});
+
+test("cada tipo de enlace se clasifica de vuelta como lo que es", () => {
+  for (const canal of ["referido", "web"] as const) {
+    const r = armarEnlaceDeCampana({ destino: "https://www.invifty.com/", canal, plataforma: "whatsapp", campana: "mayo" });
+    assert.ok(r.ok);
+    const u = new URL(r.url);
+    assert.equal(u.searchParams.get("utm_medium"), MEDIO_DE_CANAL[canal]);
+    const vuelta = canalDeEntrada({ utm: utmDeParametros(u.searchParams), sinSenal: "web" });
+    assert.equal(vuelta.canal, canal === "referido" ? "referido" : "web");
+  }
+});
+
+test("el enlace reemplaza utm viejos en vez de duplicarlos", () => {
+  const r = armarEnlaceDeCampana({
+    destino: "https://studio.invifty.com/modelos?utm_source=viejo&utm_campaign=viejo&ag=eventos-luna",
+    canal: "anuncio", plataforma: "tiktok", campana: "nueva",
+  });
+  assert.ok(r.ok);
+  const u = new URL(r.url);
+  assert.deepEqual(u.searchParams.getAll("utm_source"), ["tiktok"]);
+  assert.deepEqual(u.searchParams.getAll("utm_campaign"), ["nueva"]);
+  assert.equal(u.searchParams.get("ag"), "eventos-luna");
+});
+
+test("destinos peligrosos o incompletos se rechazan", () => {
+  const base = { canal: "anuncio" as const, plataforma: "instagram", campana: "bodas" };
+  for (const destino of ["", "no-es-url", "javascript:alert(1)", "ftp://x.com/a", "data:text/html,hola"]) {
+    assert.equal(armarEnlaceDeCampana({ ...base, destino }).ok, false, destino);
+  }
+  const d = "https://studio.invifty.com/modelos";
+  assert.equal(armarEnlaceDeCampana({ destino: d, canal: "anuncio", plataforma: "", campana: "bodas" }).ok, false);
+  assert.equal(armarEnlaceDeCampana({ destino: d, canal: "anuncio", plataforma: "instagram", campana: "" }).ok, false);
+  assert.equal(armarEnlaceDeCampana({ destino: d, canal: "anuncio", plataforma: "instagram", campana: "a" }).ok, false);
+  assert.equal(armarEnlaceDeCampana({ destino: d, canal: "agencia" as never, plataforma: "x", campana: "bodas" }).ok, false);
+});
+
+/* ---------- clasificar en lote y generador ---------- */
+
+test("clasificar en lote: permiso en el servidor, tope, solo lo que sigue sin clasificar y auditoría por pedido", () => {
+  const src = readFileSync(path.join(raiz, "src/lib/acciones-canales.ts"), "utf8");
+  const cuerpo = /export async function corregirCanalEnLote[\s\S]*$/.exec(src)?.[0] ?? "";
+  assert.match(cuerpo, /exigirPermiso\(supabase, "editar_fichas"\)/);
+  assert.match(cuerpo, /MAX_LOTE/);
+  assert.match(cuerpo, /\.eq\("canal", "sin_clasificar"\)/, "podría pisar pedidos ya clasificados");
+  assert.match(cuerpo, /validarCorreccion/);
+  assert.match(cuerpo, /registrarAccion\(supabase, quien, "pedido:corregir_canal"/);
+});
+
+test("el histórico se clasifica sin pisar lo corregido a mano ni adivinar lo ambiguo", () => {
+  const sql = readFileSync(path.join(raiz, "supabase/migrations/20261208100000_canal-clasificar-historico.sql"), "utf8");
+  // Cada UPDATE solo toca lo sin clasificar y no corregido.
+  const updates = sql.split(/\nupdate public\.pedidos/).slice(1);
+  assert.equal(updates.length, 3);
+  for (const u of updates) {
+    assert.match(u, /p\.canal = 'sin_clasificar'/);
+    assert.match(u, /p\.canal_corregido_en is null/);
+  }
+  // Lo ambiguo no se adivina: ninguna regla mapea «instagram»/«google» a un canal.
+  assert.doesNotMatch(sql, /like 'instagram|like 'google|like 'tiktok/i);
+});
+
+test("las pantallas nuevas existen y están en el menú", () => {
+  for (const archivo of ["src/app/panel/canales/sin-clasificar/page.tsx", "src/app/panel/canales/enlaces/page.tsx"]) {
+    assert.ok(readFileSync(path.join(raiz, archivo), "utf8").length > 100, archivo);
+  }
+  const menu = readFileSync(path.join(raiz, "src/app/panel/layout.tsx"), "utf8");
+  assert.match(menu, /\/panel\/canales\/enlaces/);
+  assert.match(menu, /\/panel\/canales\/sin-clasificar/);
+});
+
+test("los archivos «use server» solo exportan funciones async (si no, next build falla y tsc no lo ve)", async () => {
+  const { readdirSync } = await import("node:fs");
+  const dir = path.join(raiz, "src/lib");
+  for (const nombre of readdirSync(dir).filter((n) => /^acciones.*\.ts$/.test(n))) {
+    const src = readFileSync(path.join(dir, nombre), "utf8");
+    if (!/^\s*["']use server["']/.test(src)) continue;
+    const malos = src.match(/^export (?!async function|type |interface )[^\n]*/gm) ?? [];
+    assert.deepEqual(malos, [], `${nombre} exporta algo que no es una función async: ${malos.join(" | ")}`);
+  }
+});

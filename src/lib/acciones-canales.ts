@@ -77,3 +77,68 @@ export async function corregirCanal(
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo corregir el canal." };
   }
 }
+
+/** Tope por vez: un lote de cientos de pedidos a ciegas es una equivocación esperando. */
+const MAX_LOTE = 200;
+
+/**
+ * Clasifica en lote pedidos que están «sin clasificar» (la pantalla
+ * /panel/canales/sin-clasificar). Solo toca los que SIGUEN sin clasificar:
+ * lo ya clasificado se corrige uno a uno, con su historia a la vista.
+ * Misma regla que la corrección individual: permiso de edición, canal con su
+ * dato, motivo obligatorio y una fila de auditoría por pedido.
+ */
+export async function corregirCanalEnLote(
+  ids: string[],
+  formData: FormData
+): Promise<{ ok: boolean; error?: string; cambiados?: number }> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "editar_fichas");
+
+    const limpios = Array.from(new Set((ids ?? []).filter((i) => typeof i === "string" && /^[0-9a-f-]{36}$/i.test(i))));
+    if (limpios.length === 0) return { ok: false, error: "Marca al menos un pedido." };
+    if (limpios.length > MAX_LOTE) return { ok: false, error: `Máximo ${MAX_LOTE} pedidos por vez.` };
+
+    const canal = await resolverCanalManual(supabase, canalDeFormData(formData));
+    if (!canal.ok) return { ok: false, error: canal.error };
+    const correccion = validarCorreccion({ canal: canal.canal, detalle: canal.detalle, motivo: formData.get("motivo") });
+    if (!correccion.ok) return { ok: false, error: correccion.error };
+
+    const { data, error } = await supabase
+      .from("pedidos")
+      .update({
+        canal: canal.canal,
+        canal_detalle: canal.detalle,
+        agencia_id: canal.agenciaId,
+        canal_corregido_en: new Date().toISOString(),
+        canal_corregido_por: quien.id,
+        canal_corregido_motivo: correccion.motivo,
+      })
+      .in("id", limpios)
+      .eq("canal", "sin_clasificar")
+      .select("id");
+    if (error) {
+      registrarError("corregir-canal-lote", error, { pedidos: limpios.length });
+      return { ok: false, error: "No se pudo guardar. ¿Corriste la migración de canal de origen?" };
+    }
+
+    const cambiados = (data ?? []) as { id: string }[];
+    for (const fila of cambiados) {
+      await registrarAccion(supabase, quien, "pedido:corregir_canal", "pedido", fila.id, {
+        canal_anterior: etiquetaDeCanal("sin_clasificar"),
+        canal_nuevo: etiquetaDeCanal(canal.canal, canal.detalle),
+        motivo: correccion.motivo,
+        en_lote: true,
+      });
+    }
+
+    revalidatePath("/panel");
+    revalidatePath("/panel/canales/sin-clasificar");
+    revalidatePath("/panel/agencias");
+    return { ok: true, cambiados: cambiados.length };
+  } catch (err) {
+    registrarError("corregir-canal-lote", err, {});
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo clasificar." };
+  }
+}
