@@ -40,6 +40,8 @@ export type TipoAviso =
   | "portal_password"
   | "pago_reportado"
   | "plantilla_elegida"
+  | "alerta_control"
+  | "resumen_semanal"
   | "error_nuevo";
 
 export interface ContextoAviso {
@@ -121,6 +123,18 @@ export function construirAviso(
       texto: `<strong>${nombre}</strong> eligió una plantilla desde el espacio compartido${detalle ? ` (${detalle})` : ""}. Todavía NO tiene el formulario: escríbele por WhatsApp para confirmar el plan y el pago, y cuando el pago esté confirmado, envíaselo desde la ficha del pedido.`,
       boton: "Ver el pedido →",
     },
+    alerta_control: {
+      asunto: `🚨 ${ctx.nombre}`,
+      titulo: `🚨 ${nombre}`,
+      texto: `${detalle ? detalle.replace(/\n/g, "<br>") : "Revisa el panel."}`,
+      boton: "Abrir en el panel →",
+    },
+    resumen_semanal: {
+      asunto: `📊 ${ctx.nombre}`,
+      titulo: `📊 ${nombre}`,
+      texto: `${detalle ? detalle.replace(/\n/g, "<br>") : ""}`,
+      boton: "Ver los canales →",
+    },
     error_nuevo: {
       asunto: `⚠️ Error en Studio — ${ctx.nombre}`,
       titulo: "⚠️ Error nuevo en Invifty Studio",
@@ -177,6 +191,8 @@ export function construirNovedad(
     portal_password: `${n} restableció su contraseña`,
     pago_reportado: `${n} reportó un pago`,
     plantilla_elegida: `${n} eligió una plantilla`,
+    alerta_control: n,
+    resumen_semanal: n,
     error_nuevo: `Error nuevo en ${n}`,
   };
   return { titulo: titulos[tipo], detalle: ctx.detalle?.trim() || null, ruta: ctx.rutaPanel };
@@ -223,7 +239,8 @@ export async function encolarAvisoEquipo(
   admin: SupabaseClient,
   tipo: TipoAviso,
   ctx: ContextoAviso,
-  referencia: ReferenciaAviso
+  /** null = el aviso no es de un pedido, invitación o cliente en concreto (alertas y resúmenes). */
+  referencia: ReferenciaAviso | null
 ): Promise<void> {
   // El timbre del panel va PRIMERO y no depende del correo: sin Resend
   // configurado el equipo igual se entera al abrir el panel.
@@ -241,8 +258,8 @@ export async function encolarAvisoEquipo(
     tipo,
     canal: "email",
     destinatario,
-    referencia_tipo: referencia.tipo,
-    referencia_id: referencia.id,
+    referencia_tipo: referencia?.tipo ?? null,
+    referencia_id: referencia?.id ?? null,
     asunto,
     cuerpo_html,
   }));

@@ -1,11 +1,15 @@
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
+import { gananciasPorCanal } from "@/lib/ganancias";
+import { canalesDestacados } from "@/lib/reporte-canales";
+import { resolverPeriodo } from "@/lib/periodos";
+import { ahoraEnMs } from "@/lib/agencias";
 import { CANALES, NOMBRE_CANAL } from "@/lib/canales";
 import Link from "next/link";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { ESTADOS, PLANES, TIPOS_EVENTO, formatoFecha, formatoDOP } from "@/lib/planes";
 import { desglosePagos } from "@/lib/pagos";
 import { EstadoPedido, Pago, PedidoConCliente, Plan, TipoEvento } from "@/lib/tipos";
-import { AlertTriangle, ClipboardCheck, PlusCircle, CalendarDays } from "lucide-react";
+import { AlertTriangle, ClipboardCheck, PlusCircle, CalendarDays, Compass } from "lucide-react";
 import {
   TiraDeTareas, AlertaRevisiones, type TareaDeHoy,
 } from "@/components/panel/HoyTeToca";
@@ -44,6 +48,7 @@ export default async function Tablero({
     { data: pagosData },
     { data: actividadData },
     { count: pagosReportados },
+    { data: gastosData },
   ] = await Promise.all([
     supabase
       .from("pedidos")
@@ -69,7 +74,7 @@ export default async function Tablero({
     supabase.from("avisos").select("id", { count: "exact", head: true }).eq("estado", "fallido"),
     supabase
       .from("pagos")
-      .select("pedido_id, monto, tipo, anulado_en")
+      .select("pedido_id, monto, tipo, anulado_en, fecha")
       .order("fecha", { ascending: false })
       .limit(5000),
     // Lo que los clientes hicieron solos en su portal. La lista de
@@ -85,6 +90,8 @@ export default async function Tablero({
       .from("pagos_reportados")
       .select("id", { count: "exact", head: true })
       .eq("estado", "pendiente"),
+    // Gasto por canal, para la tarjeta «Canales». Si la migración no corrió, queda vacío.
+    supabase.from("gastos_canal").select("canal, desde, hasta, monto_dop, anulado_en").limit(2000),
   ]);
 
   const pedidos = (data ?? []) as PedidoConCliente[];
@@ -113,6 +120,19 @@ export default async function Tablero({
   );
   const porEstado = (estado: EstadoPedido) => visibles.filter((p) => p.estado === estado);
   const { data: agenciasFiltro } = await supabase.from("agencias").select("id, nombre").order("nombre");
+
+  /* ---------- Tarjeta «Canales»: cómo va cada uno este mes ---------- */
+  const mesCanales = resolverPeriodo("mes", ahoraEnMs());
+  const canalesMes = gananciasPorCanal({
+    pedidos: pedidos.map((p) => ({ id: p.id, clienteId: p.cliente_id, canal: p.canal ?? null, creadoEn: p.creado_en, primerContactoEn: p.primer_contacto_en ?? null })),
+    pagos: ((pagosData ?? []) as Pago[]).map((p) => ({ pedidoId: p.pedido_id, monto: Number(p.monto), tipo: p.tipo, anuladoEn: p.anulado_en, fecha: p.fecha })),
+    gastos: ((gastosData ?? []) as { canal: string; desde: string; hasta: string; monto_dop: number; anulado_en: string | null }[]).map((g) => ({
+      canal: g.canal, desde: g.desde, hasta: g.hasta, montoDop: Number(g.monto_dop), anulado: !!g.anulado_en,
+    })),
+    desde: mesCanales.desde, hasta: mesCanales.hasta,
+  });
+  const destacados = canalesDestacados(canalesMes.filas);
+  const pedidosSinCanal = pedidos.filter((p) => !p.canal || p.canal === "sin_clasificar").length;
 
   /* ---------- Los números de "hoy te toca" ---------- */
 
@@ -281,6 +301,26 @@ export default async function Tablero({
           )}
         </div>
       )}
+
+      {/* Cómo va cada canal este mes */}
+      <section aria-label="Canales este mes" className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="font-serif text-lg text-gray-900 flex items-center gap-2"><Compass className="w-4 h-4 text-[#D4AF37]" /> Canales este mes</h2>
+          <Link href="/panel/canales" className="text-xs font-semibold text-gray-700 hover:underline">Ver todos los canales →</Link>
+        </div>
+        <dl className="mt-3 grid sm:grid-cols-4 gap-3 text-sm">
+          <div><dt className="text-[11px] text-gray-400">Más clientes nuevos</dt><dd className="font-semibold">{destacados.masClientes ? `${NOMBRE_CANAL[destacados.masClientes.canal]} (${destacados.masClientes.valor})` : "—"}</dd></div>
+          <div><dt className="text-[11px] text-gray-400">Más ingreso</dt><dd className="font-semibold">{destacados.masIngreso ? `${NOMBRE_CANAL[destacados.masIngreso.canal]} · ${formatoDOP(destacados.masIngreso.valor)}` : "—"}</dd></div>
+          <div><dt className="text-[11px] text-gray-400">Más ganancia*</dt><dd className="font-semibold">{destacados.masGanancia ? `${NOMBRE_CANAL[destacados.masGanancia.canal]} · ${formatoDOP(destacados.masGanancia.valor)}` : "—"}</dd></div>
+          <div>
+            <dt className="text-[11px] text-gray-400">Sin clasificar</dt>
+            <dd className={`font-semibold ${pedidosSinCanal > 0 ? "text-amber-700" : ""}`}>
+              {pedidosSinCanal > 0 ? <Link href="/panel/canales/sin-clasificar" className="hover:underline">{pedidosSinCanal} pedido{pedidosSinCanal === 1 ? "" : "s"}</Link> : "Ninguno"}
+            </dd>
+          </div>
+        </dl>
+        <p className="text-[10px] text-gray-400 mt-2">* Antes de producción.</p>
+      </section>
 
       {/* Filtro por canal y agencia */}
       <form method="get" className="flex flex-wrap items-end gap-3">

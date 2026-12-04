@@ -106,3 +106,40 @@ Las etapas se fuerzan a ser monótonas (nunca más pagados que pedidos). Un ajus
 - **Pedidos con canal corregido a mano:** firmados (quién, cuándo, por qué) en el pedido y en la auditoría.
 - **Cuadre:** `/panel/canales/cuadre`. Si no cuadra, el reporte no merece confianza.
 - Los reportes leen los **5.000 pedidos y pagos más recientes** (igual que `/panel/metricas`); un pago de un pedido más viejo se cuenta como «sin clasificar» y el cuadre lo avisa.
+
+## Reportes y control (Fase 4)
+
+| Pantalla | Qué responde |
+|---|---|
+| `/panel/canales` | ¿Cómo nos va en cada canal? Una tarjeta por canal (ingreso, costo, ganancia, clientes nuevos, visita → pago, y cuánto cambió contra el periodo anterior) y la tabla comparativa ordenable. Exportable a CSV |
+| `/panel/canales/embudo` | ¿Dónde se pierde la gente? Barras proporcionales por etapa, % de paso entre etapas, el paso con más fuga y dos canales lado a lado |
+| `/panel/canales/[canal]` | Detalle: tendencia de 12 meses, planes/eventos/plantillas más pedidos, por campaña (anuncios), leads por fuente (web) y los **pedidos que componen el ingreso**, con enlace a cada uno |
+| `/panel/agencias` y `/panel/agencias/[id]` | Ranking de agencias (pedidos, cobrado, con formulario, sin avanzar, último pedido, inactiva) y la ficha de cada una |
+| `/panel/canales/cuadre` | ¿Los canales suman lo que dice el panel? |
+| Tablero → «Canales este mes» | De un vistazo: más clientes, más ingreso, más ganancia y pedidos sin clasificar |
+
+**Periodos:** hoy, 7 días, este mes, mes anterior, trimestre, año o un rango. Todos en días UTC (igual que `/panel/metricas`). Cada uno se compara con el periodo anterior **de la misma duración** (p. ej. «este mes» a 10 días se compara con los 10 días previos).
+
+**Variación %:** (actual − anterior) ÷ |anterior|. Si el periodo anterior es 0 no hay base y se dice «sin base de comparación» (no un porcentaje inventado).
+
+**Visita → pago:** pedidos creados en el periodo que ya cobraron ÷ visitas del espacio de plantillas del mismo canal. Es una tasa orientativa: los canales sin visita rastreada (web, equipo) muestran «—».
+
+**Sin avanzar (agencia):** pedidos de la agencia que llevan más de 7 días en «nuevo» o «formulario enviado», sobre sus pedidos totales.
+
+**Agencia inactiva:** su último pedido fue hace más de 30 días.
+
+### Alertas de control (repaso diario)
+
+Cada alerta avisa **una sola vez por causa**: salta cuando la causa aparece, no se repite mientras siga (aunque la novedad ya esté vista), se resuelve cuando desaparece y vuelve a avisar si reaparece. La memoria vive en `alertas_control`.
+
+| Alerta | Cuándo salta |
+|---|---|
+| Sin clasificar | Más del 5 % de los pedidos sin canal (con al menos 5 pedidos) |
+| Agencia inactiva | Una agencia activa que ya tuvo pedidos lleva más de 30 días sin uno nuevo |
+| Gasto sin clientes | Un canal gasta 30 % o más que en los 30 días anteriores (y al menos RD$ 1.000) y no trae más clientes nuevos |
+| No cuadra | Los canales no suman lo del panel este mes |
+| Cupos bajos | A una agencia le quedan 3 o menos cupos de un plan (regla lista; se conecta al libro de cupos en la Fase 5) |
+
+### Resumen semanal
+
+Los lunes (o martes/miércoles si el lunes falló) el repaso diario deja en Novedades —y manda por correo si está configurado— un resumen: ingreso y ganancia de la semana contra la anterior, mejor y más flojo canal, cada canal, agencias sin pedidos, cupos bajos y % sin clasificar. Solo cifras: nunca nombres ni teléfonos de clientes. Una vez por semana. Se apaga con `RESUMEN_SEMANAL=off`.
