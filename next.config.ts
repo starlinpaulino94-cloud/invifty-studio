@@ -93,6 +93,10 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: BASICAS },
       { source: "/panel/:path*", headers: PRIVADAS },
       { source: "/login", headers: PRIVADAS },
+      // El portal de agencias y sus pantallas de contraseña: sesión, dinero y enlaces con token en la ruta.
+      { source: "/agencia/:path*", headers: PRIVADAS },
+      { source: "/activar/:path*", headers: [...PRIVADAS, { key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/recuperar/:path*", headers: [...PRIVADAS, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/:path*", headers: PRIVADAS },
       // El panel del anfitrión: no lleva sesión, pero enseña la lista de
       // invitados de una persona. No se cachea y no se deja enmarcar.

@@ -3,6 +3,7 @@ import { encolarAvisoEquipo } from "./avisos";
 import { cargarDatosDeReporte } from "./cargar-reporte";
 import { condicionesDeCuposBajos, decidirAlertas, evaluarCondiciones } from "./alertas";
 import { saldosParaAlertas } from "./cupos";
+import { todasLasFilas } from "./paginar";
 import { avisarALaAgencia } from "./avisos-agencia-servidor";
 import { PLANES } from "./planes";
 import type { Plan } from "./tipos";
@@ -44,7 +45,9 @@ export async function repasoDeCanales(admin: SupabaseClient, ahora: Date): Promi
   const agenciasCon = ((agenciasData ?? []) as { id: string; nombre: string; activa: boolean; modelo?: string }[]);
   const agencias = agenciasCon.map(({ id, nombre, activa }) => ({ id, nombre, activa }));
   // Cupos bajos: si faltan las tablas de cupos (migración sin correr) simplemente no hay esa alerta.
-  const { data: libroData, error: errorLibro } = await admin.from("agencia_movimientos").select("agencia_id, plan, delta").limit(50000);
+  const { data: libroData, error: errorLibro } = await todasLasFilas<{ agencia_id: string; plan: string; delta: number }>(
+    () => admin.from("agencia_movimientos").select("agencia_id, plan, delta").order("creado_en").order("id"), 100_000
+  );
   const saldosBajos = errorLibro
     ? []
     : saldosParaAlertas(

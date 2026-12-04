@@ -1,4 +1,5 @@
 import { Handshake } from "lucide-react";
+import { todasLasFilas } from "@/lib/paginar";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import GestionAgencias, { type AgenciaConResumen } from "@/components/panel/GestionAgencias";
 import { ahoraEnMs, enlaceDeAgencia, resumirPorAgencia, type PedidoDeAgencia } from "@/lib/agencias";
@@ -25,11 +26,11 @@ export default async function PaginaAgencias() {
 
   const [{ data: agenciasData, error }, { data: pedidosData }] = await Promise.all([
     supabase.from("agencias").select("id, nombre, codigo, contacto, notas, activa, creado_en").order("creado_en", { ascending: false }),
-    supabase.from("pedidos").select("agencia_id, estado, creado_en").not("agencia_id", "is", null).limit(5000),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pedidos").select("agencia_id, estado, creado_en").not("agencia_id", "is", null).order("creado_en", { ascending: false }).order("id")),
   ]);
 
   const migracionFalta = !!error && (error.code === "42P01" || /agencias/.test(error.message));
-  const resumen = resumirPorAgencia((pedidosData ?? []) as PedidoDeAgencia[], ahoraEnMs());
+  const resumen = resumirPorAgencia((pedidosData ?? []) as unknown as PedidoDeAgencia[], ahoraEnMs());
   const base = urlBase();
 
   // Ranking: lo que cada agencia trae y cobra este año, para ver quién se mueve y quién se enfrió.

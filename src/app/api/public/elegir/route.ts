@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { PLANTILLAS } from "@/config/plantillas";
 import { validarEleccion, tipoDePlantillaElegida, notaDeEleccion, PLAN_AL_ELEGIR } from "@/lib/agencias";
-import { COOKIE_PRIMER_CONTACTO, etiquetaDeCanal, limpiarUtm } from "@/lib/canales";
+import { COOKIE_PRIMER_CONTACTO, canalDeEntrada, etiquetaDeCanal, limpiarUtm } from "@/lib/canales";
 import { resolverPrimerContacto } from "@/lib/primer-contacto";
 import { registrarEventoEspacio } from "@/lib/registrar-visita";
 import { esRastreador } from "@/lib/visitas-espacio";
@@ -103,13 +103,26 @@ export async function POST(req: NextRequest) {
       utm: utmDeSolicitud,
       ahoraMs: ahora,
     });
-    const { toque, canal, agenciaNombre } = contacto;
+    const { toque } = contacto;
+    let { canal, agenciaNombre } = contacto;
 
     // Cliente: un WhatsApp = una persona. Si el número ya tiene ficha, el pedido se suma a ella.
     let clienteId: string;
+    /** Agencia por la que dijo llegar una persona que ya era cliente: se anota, no se atribuye. */
+    let atribucionPendiente: string | null = null;
     const { data: existente } = await admin.from("clientes").select("id").eq("telefono", e.telefono).maybeSingle();
     if (existente) {
       clienteId = existente.id as string;
+      // Esta ruta es pública y el código de una agencia no es secreto: si el WhatsApp ya es de una
+      // persona que Invifty conoce, el pedido NO se le atribuye a la agencia (el portal le mostraría el
+      // nombre de esa ficha, y así cualquiera con un código podría sondear números). Entra por el canal
+      // que diga el resto de su primer contacto y el equipo decide a mano si fue de la agencia.
+      if (canal.agenciaId) {
+        const origenAgencia = agenciaNombre;
+        canal = canalDeEntrada({ agencia: null, utm: toque?.utm, sinSenal: "directo" });
+        agenciaNombre = null;
+        atribucionPendiente = origenAgencia;
+      }
     } else {
       const { data: nuevo, error } = await admin
         .from("clientes")
@@ -133,7 +146,11 @@ export async function POST(req: NextRequest) {
       extras: [],
       fecha_evento: null,
       precio: 0,
-      notas: notaDeEleccion({ plantilla: e.plantilla, nombrePlantilla, agencia: agenciaNombre }),
+      notas:
+        notaDeEleccion({ plantilla: e.plantilla, nombrePlantilla, agencia: agenciaNombre }) +
+        (atribucionPendiente
+          ? ` ⚠ Ya era cliente y llegó por el enlace de la agencia «${atribucionPendiente}»: no se le atribuyó. Confirmar con ella y, si corresponde, asignarla desde el canal del pedido.`
+          : ""),
       estado: "nuevo",
       origen: "catalogo",
       agencia_id: canal.agenciaId,

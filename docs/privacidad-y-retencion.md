@@ -85,3 +85,10 @@ lo que el cliente pidió eliminar hay que quitarlo también de esa carpeta.
    borraría (cuántas filas, de qué) y pida confirmación explícita — nunca
    un cron que borra solo en silencio.
 3. Anotar la limpieza ejecutada en auditoría (qué, cuánto, quién).
+
+## Borrado de datos y el historial de precios de venta (Fase 8)
+
+El historial de precios de venta (`precios_venta_historial`) es «solo se agrega», pero **se elimina
+junto con su pedido** (y se desliga de su agencia si ésta se elimina): así un borrado de datos
+personales no queda bloqueado. Reescribirlo o borrarlo a mano sigue bloqueado
+(migración `20261216090000_historial-precios-borrado`).

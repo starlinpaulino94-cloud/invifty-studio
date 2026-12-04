@@ -48,7 +48,7 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('agencia_paquetes', 15, 3, 1),
     ('agencia_movimientos', 12, 4, 2),
     ('agencia_pagos', 13, 3, 1),
-    ('cuentas_agencia', 11, 3, 2),
+    ('cuentas_agencia', 14, 3, 2),
     ('miembros_agencia', 7, 3, 2),
     ('solicitudes_cupos', 12, 3, 1),
     ('precios_venta_historial', 9, 2, 2)

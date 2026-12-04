@@ -797,3 +797,9 @@ Cada pieza grande del sistema tiene su documento en [`docs/`](./docs):
 | [`docs/entorno-de-pruebas.md`](./docs/entorno-de-pruebas.md) | El entorno de pruebas (staging): cómo montarlo y el flujo para probar migraciones antes de producción |
 | [`docs/rotacion-credenciales.md`](./docs/rotacion-credenciales.md) | Rotar la clave de Supabase paso a paso |
 | [`docs/informe-final.md`](./docs/informe-final.md) | El informe completo de la mejora integral (etapas A–F) |
+
+**Agencias — documentación de operación (Fase 8).** Manual del equipo: `docs/agencias.md`. Guía de una
+página para la agencia: `docs/guia-de-la-agencia.md`. Revisión de seguridad:
+`docs/revision-de-seguridad-agencias.md`. Plan de migración y vuelta atrás:
+`docs/plan-de-migracion-agencias.md`. Piloto, lanzamiento y rutina mensual:
+`docs/piloto-y-lanzamiento-agencias.md`. Rendimiento con volumen: `docs/rendimiento-con-volumen.md`.

@@ -13,6 +13,9 @@ import { codigoDeEnlace } from "@/lib/agencias";
 import RegistrarVista from "@/components/modelos/RegistrarVista";
 import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
 import { plantillasPublicas } from "@/lib/plantillas-publicas";
+import { avisoParaCliente } from "@/lib/acuerdo-agencia";
+import { AVISO_CLIENTE_ACTIVO } from "@/config/acuerdo-agencias";
+import { crearClienteAdmin } from "@/lib/supabase/admin";
 import type { TipoEvento } from "@/lib/tipos";
 
 export const metadata: Metadata = {
@@ -62,6 +65,15 @@ export default async function PaginaModelos({
   const evento: TipoEvento = esTipoDeEvento(q.evento) ? q.evento : "boda";
   const agencia = codigoDeEnlace(q.ag);
   const nombreEvento = EVENTO_EN_FRASE[evento];
+
+  // Aviso al cliente final (apagado hasta la revisión legal): solo si llegó por una agencia activa.
+  let avisoDeAgencia: string | null = null;
+  if (AVISO_CLIENTE_ACTIVO && agencia) {
+    try {
+      const { data } = await crearClienteAdmin().from("agencias").select("nombre").eq("codigo", agencia).eq("activa", true).maybeSingle();
+      avisoDeAgencia = avisoParaCliente((data?.nombre as string | undefined) ?? null);
+    } catch { /* sin aviso: el catálogo sigue funcionando */ }
+  }
 
   const ahora = new Date();
   const vistas = modelosParaEvento(evento)
@@ -353,6 +365,7 @@ export default async function PaginaModelos({
       <footer className="border-t border-[#EDE6D6] bg-[#FBF8F2]">
         <p className="max-w-3xl mx-auto px-6 py-8 text-center text-[11px] text-[#A39A88] leading-relaxed">
           Los nombres, lugares y fotos de las plantillas son de ejemplo: tu invitación llevará tus datos y tus fotos.
+          {avisoDeAgencia && (<><br /><span className="block mt-3 text-[#7A7160]">{avisoDeAgencia}</span></>)}
           <br />
           © Invifty Studio
         </p>

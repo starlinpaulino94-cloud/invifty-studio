@@ -26,6 +26,7 @@ import EnviarFormulario from "@/components/panel/EnviarFormulario";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
 import CorregirCanal from "@/components/panel/CorregirCanal";
 import PrecioDeVentaAgencia from "@/components/panel/PrecioDeVentaAgencia";
+import { etiquetaDeAccion, resumirDetalles } from "@/lib/historial-auditoria";
 import { PLATAFORMAS_ANUNCIO } from "@/lib/canales";
 import { BUCKET, HORAS_FIRMA, listarArchivos, rutaOriginal, urlsDeFoto } from "@/lib/fotos";
 import {
@@ -137,6 +138,12 @@ export default async function FichaPedido({
   const { data: historialPrecios } = pedido.agencia_id
     ? await supabase.from("precios_venta_historial").select("precio_anterior, precio_nuevo, origen, cambiado_por_email, creado_en").eq("pedido_id", pedido.id).order("creado_en", { ascending: false }).limit(20)
     : { data: [] };
+
+  // Cambios sensibles de este pedido (canal, cupo, precio de venta…): quién, cuándo y de qué a qué.
+  const { data: cambiosSensibles } = await supabase
+    .from("auditoria").select("accion, usuario_email, detalles, creado_en").eq("entidad", "pedido").eq("entidad_id", pedido.id)
+    .or("accion.like.cupo:%,accion.eq.pedido:corregir_canal,accion.eq.pedido:precio_venta_agencia,accion.eq.pedido:venta_portal")
+    .order("creado_en", { ascending: false }).limit(30);
 
   const { data: agenciasActivas } = await supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre");
   const pagos = (pedido.pagos ?? []).sort(
@@ -416,6 +423,21 @@ export default async function FichaPedido({
               </ul>
             </div>
           )}
+        </div>
+      )}
+
+      {(cambiosSensibles ?? []).length > 0 && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+          <h2 className="font-serif text-lg text-gray-900">Cambios de canal, cupo y precio</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            {(cambiosSensibles as { accion: string; usuario_email: string | null; detalles: Record<string, unknown> | null; creado_en: string }[]).map((c, i) => (
+              <li key={i}>
+                <span className="font-medium text-gray-900">{etiquetaDeAccion(c.accion)}</span>
+                <span className="text-[11px] text-gray-400"> · {formatoFecha(c.creado_en)} · {c.usuario_email ?? "sistema"}</span>
+                {resumirDetalles(c.detalles).length > 0 && <span className="block text-xs text-gray-500">{resumirDetalles(c.detalles).join(" · ")}</span>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

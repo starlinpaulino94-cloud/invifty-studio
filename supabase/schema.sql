@@ -2050,6 +2050,21 @@ create policy "equipo agrega precios_venta_historial" on public.precios_venta_hi
 create or replace function public.precios_venta_historial_proteger()
 returns trigger language plpgsql as $$
 begin
+  if tg_op = 'DELETE' then
+    -- Cascada de un pedido que ya se eliminó (las claves foráneas corren después de borrar el padre).
+    if not exists (select 1 from public.pedidos where id = old.pedido_id) then
+      return old;
+    end if;
+  elsif tg_op = 'UPDATE' then
+    -- `on delete set null` de la agencia: solo cambia `agencia_id` y solo a null, con la agencia ya borrada.
+    if new.agencia_id is null and old.agencia_id is not null
+       and not exists (select 1 from public.agencias where id = old.agencia_id)
+       and (new.id, new.pedido_id, new.precio_anterior, new.precio_nuevo, new.origen, new.cambiado_por, new.cambiado_por_email, new.creado_en)
+           is not distinct from
+           (old.id, old.pedido_id, old.precio_anterior, old.precio_nuevo, old.origen, old.cambiado_por, old.cambiado_por_email, old.creado_en) then
+      return new;
+    end if;
+  end if;
   raise exception 'El historial de precios de venta solo se agrega.' using errcode = 'P0001';
 end;
 $$;
@@ -2072,3 +2087,13 @@ create or replace view public.v_solicitudes_agencia with (security_barrier = tru
 
 revoke all on public.v_solicitudes_agencia from public, anon, authenticated;
 grant select on public.v_solicitudes_agencia to authenticated;
+
+-- =====================================================================
+-- ACUERDO DE USO DE LAS AGENCIAS: ACEPTACIÓN REGISTRADA
+-- (la misma migración 20261215090000_acuerdo-agencias.sql)
+-- =====================================================================
+
+alter table public.cuentas_agencia
+  add column if not exists acuerdo_version text check (acuerdo_version is null or char_length(acuerdo_version) <= 40),
+  add column if not exists acuerdo_aceptado_en timestamptz,
+  add column if not exists acuerdo_aceptado_por uuid;

@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { cerrarSesionAgencia } from "@/lib/acciones-agencia";
 import Marco from "@/components/agencia/Marco";
+import PantallaAcuerdo from "@/components/agencia/PantallaAcuerdo";
+import { acuerdoParaAgencia, debeAceptarAcuerdo } from "@/lib/acuerdo-agencia";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +23,10 @@ export default async function LayoutAgencia({ children }: { children: React.Reac
   // «miembro de agencia ve su fila» + «agencia ve su cuenta»: el RLS se ejercita en cada visita.
   const { data: miembro } = await supabase
     .from("miembros_agencia")
-    .select("cuenta_id, cuentas_agencia(estado)")
+    .select("cuenta_id, cuentas_agencia(estado, acuerdo_version)")
     .eq("usuario_id", user.id)
     .maybeSingle();
-  const cuenta = miembro?.cuentas_agencia as unknown as { estado: string } | null | undefined;
+  const cuenta = miembro?.cuentas_agencia as unknown as { estado: string; acuerdo_version: string | null } | null | undefined;
 
   if (!miembro || !cuenta) {
     return (
@@ -50,6 +52,16 @@ export default async function LayoutAgencia({ children }: { children: React.Reac
         titulo="Tu agencia está en pausa."
         detalle="Mientras esté en pausa no podemos mostrarte el portal. Escríbenos por WhatsApp y la reactivamos."
       />
+    );
+  }
+
+  // Si el acuerdo es obligatorio y no lo ha aceptado (o cambió de versión), no ve el portal hasta aceptarlo.
+  if (debeAceptarAcuerdo(cuenta)) {
+    const a = acuerdoParaAgencia(agencia.nombre as string);
+    return (
+      <Marco base="/agencia" nombreAgencia={agencia.nombre as string} salir={<form action={cerrarSesionAgencia}><button type="submit" className="min-h-11 px-2 text-white/60 hover:text-white text-[11px] uppercase tracking-[0.2em]">Salir</button></form>}>
+        <PantallaAcuerdo version={a.version} clausulas={a.clausulas} />
+      </Marco>
     );
   }
 

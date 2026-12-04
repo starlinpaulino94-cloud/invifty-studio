@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { registrarAccion, type Firmante } from "./auditoria";
 import { registrarError } from "./registro";
+import { todasLasFilas } from "./paginar";
 import { PRECIO_MAYORISTA_SUGERIDO } from "@/config/mayorista";
 import type { Plan } from "./tipos";
 import {
@@ -37,12 +38,11 @@ const aMovimientos = (filas: FilaLibro[]): Movimiento[] =>
     .map((f) => ({ plan: f.plan as Plan, delta: f.delta, motivo: f.motivo as MotivoMovimiento, pedidoId: f.pedido_id }));
 
 async function leerLibro(supabase: SupabaseClient, agenciaId: string): Promise<FilaLibro[]> {
-  const { data } = await supabase
-    .from("agencia_movimientos")
-    .select("plan, delta, motivo, pedido_id")
-    .eq("agencia_id", agenciaId)
-    .limit(20000);
-  return (data as FilaLibro[] | null) ?? [];
+  // Una SUMA no puede leerse recortada: se pide el libro completo, de mil en mil.
+  const { data } = await todasLasFilas<FilaLibro>(() =>
+    supabase.from("agencia_movimientos").select("plan, delta, motivo, pedido_id").eq("agencia_id", agenciaId).order("creado_en").order("id")
+  );
+  return data;
 }
 
 export type ResultadoCupo =

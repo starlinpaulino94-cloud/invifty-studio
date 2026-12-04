@@ -5,6 +5,7 @@ import { crearClienteAdmin } from "./supabase/admin";
 import { registrarAccion, registrarCambioEstado, type Firmante } from "./auditoria";
 import { registrarError } from "./registro";
 import { limitarCompartido } from "./limite";
+import { todasLasFilas } from "./paginar";
 import { encolarAvisoEquipo } from "./avisos";
 import { asegurarCupo } from "./cupos-servidor";
 import { avisarAgencia } from "./avisos-agencia-servidor";
@@ -18,6 +19,8 @@ import { PLANTILLAS } from "@/config/plantillas";
 import { tipoDePlantillaElegida } from "./agencias";
 import { PLANES, TIPOS_EVENTO } from "./planes";
 import { urlBase } from "./url";
+import { debeAceptarAcuerdo, MENSAJE_ACUERDO_PENDIENTE, CONFIG_ACUERDO } from "./acuerdo-agencia";
+import { VERSION_ACUERDO } from "@/config/acuerdo-agencias";
 import type { Plan } from "./tipos";
 
 /**
@@ -37,15 +40,22 @@ const FRENO = { max: 40, ventanaS: 10 * 60 };
 const SIN_SESION = "Tu sesión no es de una agencia activa. Vuelve a entrar.";
 const SIN_MIGRAR = "No se pudo guardar. ¿Corriste la migración de ventas del portal (20261214090000)?";
 
-async function agenciaDeSesion() {
+type Sesion = { ok: true; agenciaId: string; actor: Firmante } | { ok: false; error: string };
+
+async function agenciaDeSesion(opciones: { sinAcuerdo?: boolean } = {}): Promise<Sesion> {
   const supabase = await crearClienteServidor();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  if (!user) return { ok: false, error: SIN_SESION };
   const { data: id } = await supabase.rpc("mi_agencia_id");
-  if (!id || typeof id !== "string") return null;
+  if (!id || typeof id !== "string") return { ok: false, error: SIN_SESION };
+  // Mientras el acuerdo sea obligatorio y no lo haya aceptado, ninguna acción funciona (no solo se esconde la pantalla).
+  if (!opciones.sinAcuerdo) {
+    const { data: cuenta } = await supabase.from("cuentas_agencia").select("acuerdo_version").maybeSingle();
+    if (debeAceptarAcuerdo(cuenta as { acuerdo_version: string | null } | null)) return { ok: false, error: MENSAJE_ACUERDO_PENDIENTE };
+  }
   // La agencia no es del equipo: firma con su propio usuario, sin ningún permiso del panel.
   const actor: Firmante = { id: user.id, email: user.email ?? null, rol: "lectura" };
-  return { agenciaId: id, actor };
+  return { ok: true, agenciaId: id, actor };
 }
 
 /* ====================== 7.1 NUEVA VENTA ====================== */
@@ -55,7 +65,7 @@ export async function nuevaVentaAgencia(formData: FormData): Promise<{
 }> {
   try {
     const sesion = await agenciaDeSesion();
-    if (!sesion) return { ok: false, error: SIN_SESION };
+    if (!sesion.ok) return { ok: false, error: sesion.error };
     const { agenciaId, actor } = sesion;
     const admin = crearClienteAdmin();
 
@@ -82,14 +92,18 @@ export async function nuevaVentaAgencia(formData: FormData): Promise<{
     const { data: agencia } = await admin.from("agencias").select("nombre, modelo, credito_permitido, limite_credito, activa").eq("id", agenciaId).maybeSingle();
     if (!agencia || agencia.activa !== true) return { ok: false, error: SIN_SESION };
     if (agencia.modelo !== "comision") {
-      const { data: libro } = await admin.from("agencia_movimientos").select("plan, delta").eq("agencia_id", agenciaId).limit(20000);
-      const movs = ((libro ?? []) as { plan: string; delta: number }[]).filter((m) => esPlan(m.plan)) as Movimiento[];
+      const { data: libro } = await todasLasFilas<{ plan: string; delta: number }>(() =>
+        admin.from("agencia_movimientos").select("plan, delta").eq("agencia_id", agenciaId).order("creado_en").order("id")
+      );
+      const movs = libro.filter((m) => esPlan(m.plan)) as Movimiento[];
       const d = decidirConsumo({
         plan: venta.plan, saldo: saldosPorPlan(movs)[venta.plan],
         credito: { permitido: agencia.credito_permitido === true, limite: Number(agencia.limite_credito ?? 0) },
         netoPedido: 0, autorizacion: null,
       });
-      if (d.accion !== "consumir") {
+      // Sin un solo movimiento en el libro no hay con qué contar (ver usaCupos): el crédito no abre ventas
+      // que luego no gastarían cupo ni quedarían como deuda.
+      if (libro.length === 0 || d.accion !== "consumir") {
         return { ok: false, error: `No tienes cupos del plan ${PLANES[venta.plan].nombre}. Solicita más cupos y, cuando el equipo los apruebe, registra la venta.` };
       }
     }
@@ -193,7 +207,7 @@ export async function editarPrecioVentaAgencia(pedidoId: string, valor: string):
 }> {
   try {
     const sesion = await agenciaDeSesion();
-    if (!sesion) return { ok: false, error: SIN_SESION };
+    if (!sesion.ok) return { ok: false, error: sesion.error };
     const { agenciaId, actor } = sesion;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pedidoId)) return { ok: false, error: "Invitación no encontrada." };
     const admin = crearClienteAdmin();
@@ -230,7 +244,7 @@ export async function editarPrecioVentaAgencia(pedidoId: string, valor: string):
 export async function solicitarCupos(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   try {
     const sesion = await agenciaDeSesion();
-    if (!sesion) return { ok: false, error: SIN_SESION };
+    if (!sesion.ok) return { ok: false, error: sesion.error };
     const { agenciaId, actor } = sesion;
     const v = validarSolicitudCupos({ plan: formData.get("plan"), cantidad: formData.get("cantidad"), nota: formData.get("nota") });
     if (!v.ok) return { ok: false, error: v.error };
@@ -259,7 +273,7 @@ export async function solicitarCupos(formData: FormData): Promise<{ ok: boolean;
 export async function guardarAvisosAgencia(formData: FormData): Promise<{ ok: boolean; error?: string }> {
   try {
     const sesion = await agenciaDeSesion();
-    if (!sesion) return { ok: false, error: SIN_SESION };
+    if (!sesion.ok) return { ok: false, error: sesion.error };
     const { agenciaId, actor } = sesion;
     const prefs = sanearPreferencias(Object.fromEntries(TIPOS_AVISO_AGENCIA.map(({ id }) => [id, formData.get(id) === "on"])));
     const admin = crearClienteAdmin();
@@ -272,6 +286,31 @@ export async function guardarAvisosAgencia(formData: FormData): Promise<{ ok: bo
     return { ok: true };
   } catch (err) {
     registrarError("venta-agencia", err, { paso: "guardar-avisos" });
+    return { ok: false, error: "No se pudo guardar. Inténtalo de nuevo." };
+  }
+}
+
+/* ====================== 8.3 ACEPTAR EL ACUERDO DE USO ====================== */
+
+/** La agencia acepta la versión VIGENTE del acuerdo. Queda guardado qué versión, cuándo y quién. */
+export async function aceptarAcuerdoAgencia(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const sesion = await agenciaDeSesion({ sinAcuerdo: true });
+    if (!sesion.ok) return { ok: false, error: sesion.error };
+    const { agenciaId, actor } = sesion;
+    const admin = crearClienteAdmin();
+    const { error } = await admin
+      .from("cuentas_agencia")
+      .update({ acuerdo_version: CONFIG_ACUERDO.version, acuerdo_aceptado_en: new Date().toISOString(), acuerdo_aceptado_por: actor.id })
+      .eq("agencia_id", agenciaId);
+    if (error) {
+      registrarError("venta-agencia", error, { paso: "acuerdo" });
+      return { ok: false, error: "No se pudo guardar. ¿Corriste la migración del acuerdo (20261215090000)?" };
+    }
+    await registrarAccion(admin, actor, "agencia_cuenta:acuerdo", "agencia", agenciaId, { version: VERSION_ACUERDO });
+    return { ok: true };
+  } catch (err) {
+    registrarError("venta-agencia", err, { paso: "aceptar-acuerdo" });
     return { ok: false, error: "No se pudo guardar. Inténtalo de nuevo." };
   }
 }

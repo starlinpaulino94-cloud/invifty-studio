@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { todasLasFilas } from "@/lib/paginar";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { ahoraEnMs } from "@/lib/agencias";
 import { cobradoNeto, pagoActivo } from "@/lib/pagos";
@@ -28,15 +29,16 @@ export default async function Cuadre({ searchParams }: { searchParams: Promise<{
   const etiquetaMes = `${a}-${String(m).padStart(2, "0")}`;
 
   const supabase = await crearClienteServidor();
+  // De mil en mil (Supabase recorta en silencio a «Max rows»): un cuadre de dinero no puede perder filas.
   const [{ data: pedidosData }, { data: pagosData }, { data: gastosData }] = await Promise.all([
-    supabase.from("pedidos").select("id, cliente_id, canal, creado_en, primer_contacto_en, canal_corregido_en").order("creado_en", { ascending: false }).limit(5000),
-    supabase.from("pagos").select("*").order("fecha", { ascending: false }).limit(5000),
-    supabase.from("gastos_canal").select("canal, desde, hasta, monto_dop, anulado_en"),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pedidos").select("id, cliente_id, canal, creado_en, primer_contacto_en, canal_corregido_en").order("creado_en", { ascending: false }).order("id")),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("pagos").select("*").order("fecha", { ascending: false }).order("id")),
+    todasLasFilas<Record<string, unknown>>(() => supabase.from("gastos_canal").select("canal, desde, hasta, monto_dop, anulado_en").order("desde", { ascending: false }).order("id")),
   ]);
 
-  const pedidos = (pedidosData ?? []) as (Pick<Pedido, "id" | "cliente_id" | "canal" | "creado_en" | "primer_contacto_en" | "canal_corregido_en">)[];
-  const pagos = (pagosData ?? []) as Pago[];
-  const gastos: GastoParaGanancia[] = ((gastosData ?? []) as { canal: string; desde: string; hasta: string; monto_dop: number; anulado_en: string | null }[]).map((g) => ({
+  const pedidos = (pedidosData ?? []) as unknown as (Pick<Pedido, "id" | "cliente_id" | "canal" | "creado_en" | "primer_contacto_en" | "canal_corregido_en">)[];
+  const pagos = (pagosData ?? []) as unknown as Pago[];
+  const gastos: GastoParaGanancia[] = ((gastosData ?? []) as unknown as { canal: string; desde: string; hasta: string; monto_dop: number; anulado_en: string | null }[]).map((g) => ({
     canal: g.canal, desde: g.desde, hasta: g.hasta, montoDop: Number(g.monto_dop), anulado: !!g.anulado_en,
   }));
 

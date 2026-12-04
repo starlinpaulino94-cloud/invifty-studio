@@ -283,6 +283,31 @@ insert into resultados (que, estado) values
    case when public.zz_cuenta('select 1 from public.cuentas_agencia') <= 0 and public.zz_cuenta('select 1 from public.miembros_agencia') <= 0 then '✅ OK' else '❌ FUGA' end);
 
 reset role;
+
+-- ---------- El historial de precios: solo se agrega, pero se va con su pedido o su agencia ----------
+insert into public.clientes (id, nombre, telefono) values ('e3e00000-0000-4000-8000-00000000e003', 'Cliente a borrar', '+18095550077');
+insert into public.agencias (id, nombre, codigo) values ('e1e00000-0000-4000-8000-00000000e001', 'Agencia a borrar', 'zz-borrar');
+insert into public.pedidos (id, cliente_id, tipo_evento, plan, precio, estado) values
+  ('e4e00000-0000-4000-8000-00000000e004', 'e3e00000-0000-4000-8000-00000000e003', 'boda', 'popular', 2500, 'nuevo');
+insert into public.precios_venta_historial (id, pedido_id, agencia_id, precio_anterior, precio_nuevo, origen) values
+  ('e5e00000-0000-4000-8000-00000000e005', 'e4e00000-0000-4000-8000-00000000e004', 'e1e00000-0000-4000-8000-00000000e001', null, 100, 'equipo');
+insert into resultados (que, estado) values
+  ('el historial de precios no se reescribe ni se borra a mano',
+   case when not public.zz_ejecuta($$update public.precios_venta_historial set precio_nuevo = 1 where id = 'e5e00000-0000-4000-8000-00000000e005' returning id::text$$)
+         and not public.zz_ejecuta($$delete from public.precios_venta_historial where id = 'e5e00000-0000-4000-8000-00000000e005' returning id::text$$)
+        then '✅ OK' else '❌ FALLA' end);
+-- Eliminar la agencia desliga su historial (agencia_id → null) sin tocar el resto de la fila.
+delete from public.agencias where id = 'e1e00000-0000-4000-8000-00000000e001';
+insert into resultados (que, estado) values
+  ('eliminar una agencia desliga su historial de precios sin reescribirlo',
+   case when (select agencia_id is null and precio_nuevo = 100 from public.precios_venta_historial where id = 'e5e00000-0000-4000-8000-00000000e005') then '✅ OK' else '❌ FALLA' end);
+-- Eliminar el pedido (derecho al borrado de datos) arrastra su historial.
+delete from public.pedidos where id = 'e4e00000-0000-4000-8000-00000000e004';
+insert into resultados (que, estado) values
+  ('eliminar un pedido con historial de precios se puede (borrado de datos personales)',
+   case when not exists (select 1 from public.precios_venta_historial where id = 'e5e00000-0000-4000-8000-00000000e005')
+         and not exists (select 1 from public.pedidos where id = 'e4e00000-0000-4000-8000-00000000e004') then '✅ OK' else '❌ FALLA' end);
+
 select estado || ' — ' || que from resultados order by orden;
 
 rollback;

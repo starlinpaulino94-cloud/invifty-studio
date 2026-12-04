@@ -20,6 +20,15 @@
 -- a mano (canal_corregido_en is null). Correrla dos veces no cambia nada.
 -- =====================================================================
 
+-- Clasificar es llenar una columna nueva: NO es «un cambio al pedido». Sin esto, el disparador
+-- `pedidos_tocar` pondría `actualizado_en` = hoy en cada pedido clasificado y borraría la fecha de
+-- su última modificación real (lo detectó el ensayo de migración con datos, supabase/ci/ensayo-migracion.sh).
+do $$ begin
+  if exists (select 1 from pg_trigger where tgrelid = 'public.pedidos'::regclass and tgname = 'pedidos_tocar' and not tgisinternal) then
+    alter table public.pedidos disable trigger pedidos_tocar;
+  end if;
+end $$;
+
 -- 1. Agencia.
 update public.pedidos p
    set canal = 'agencia',
@@ -60,6 +69,12 @@ update public.pedidos p
    and p.canal = 'sin_clasificar'
    and p.canal_corregido_en is null
    and lower(coalesce(c.como_nos_conocio, '')) like 'referido%';
+
+do $$ begin
+  if exists (select 1 from pg_trigger where tgrelid = 'public.pedidos'::regclass and tgname = 'pedidos_tocar' and not tgisinternal) then
+    alter table public.pedidos enable trigger pedidos_tocar;
+  end if;
+end $$;
 
 -- =====================================================================
 -- COMPROBACIÓN — cuántos pedidos quedaron en cada canal
