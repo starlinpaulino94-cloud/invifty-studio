@@ -43,3 +43,12 @@ create table if not exists storage.objects (
   id uuid default gen_random_uuid(), bucket_id text, name text, owner uuid
 );
 alter table storage.objects enable row level security;
+
+-- Supabase da por defecto permisos amplios a anon, authenticated y service_role sobre
+-- todo lo que se crea en `public` (el RLS es lo que decide qué filas se ven). Se imita
+-- aquí para que las pruebas de seguridad se parezcan a la realidad: sin esto, un
+-- «permission denied» escondería una política mal escrita.
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;

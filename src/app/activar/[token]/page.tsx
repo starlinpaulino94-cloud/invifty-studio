@@ -22,7 +22,7 @@ export default async function PaginaActivar({
   // Sin sesión no hay RLS que ayude: mira el token el administrador.
   // El mismo enlace sirve para las dos activaciones; se busca en orden.
   let email: string | null = null;
-  let accion: "cuenta" | "colaborador" = "cuenta";
+  let accion: "cuenta" | "colaborador" | "agencia" = "cuenta";
   if (/^[a-f0-9]{32}$/i.test(token)) {
     const admin = crearClienteAdmin();
     const { data: cuenta } = await admin
@@ -32,7 +32,20 @@ export default async function PaginaActivar({
       .maybeSingle();
     if (cuenta && activacionVigente(cuenta, ahora)) {
       email = cuenta.email;
-    } else {
+    }
+    // El mismo enlace sirve para la agencia: se busca también en su tabla.
+    if (email === null) {
+      const { data: ag } = await admin
+        .from("cuentas_agencia")
+        .select("estado, token_activacion, activacion_expira, email")
+        .eq("token_activacion", token)
+        .maybeSingle();
+      if (ag && activacionVigente(ag, ahora)) {
+        email = ag.email;
+        accion = "agencia";
+      }
+    }
+    if (email === null) {
       const { data: invitacion } = await admin
         .from("invitaciones_cuenta")
         .select("email, expira_en, usado_en, revocada_en")
@@ -55,7 +68,7 @@ export default async function PaginaActivar({
             Invifty
           </span>
           <span className="text-[10px] uppercase tracking-[0.4em] text-[#D4AF37] font-semibold">
-            Portal de clientes
+            {accion === "agencia" ? "Portal de agencias" : "Portal de clientes"}
           </span>
         </div>
 

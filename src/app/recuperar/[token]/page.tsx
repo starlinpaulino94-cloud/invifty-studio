@@ -17,14 +17,20 @@ export default async function PaginaRecuperar({
   const { token } = await params;
 
   let email: string | null = null;
+  let esAgencia = false;
   if (/^[a-f0-9]{32}$/i.test(token)) {
     const admin = crearClienteAdmin();
     const { data } = await admin
       .from("recuperaciones")
-      .select("email, expira_en, usado_en")
+      .select("email, expira_en, usado_en, usuario_id")
       .eq("token", token)
       .maybeSingle();
-    if (data && recuperacionVigente(data, new Date())) email = data.email;
+    if (data && recuperacionVigente(data, new Date())) {
+      email = data.email;
+      // Una agencia vuelve a SU puerta, no a la del portal de clientes.
+      const { data: ag } = await admin.from("cuentas_agencia").select("id").eq("usuario_id", data.usuario_id).maybeSingle();
+      esAgencia = !!ag;
+    }
   }
 
   return (
@@ -35,12 +41,12 @@ export default async function PaginaRecuperar({
             Invifty
           </span>
           <span className="text-[10px] uppercase tracking-[0.4em] text-[#D4AF37] font-semibold">
-            Portal de clientes
+            {esAgencia ? "Portal de agencias" : "Portal de clientes"}
           </span>
         </div>
 
         {email ? (
-          <FormActivar token={token} email={email} accion="recuperacion" />
+          <FormActivar token={token} email={email} accion="recuperacion" destino={esAgencia ? "agencia" : "portal"} />
         ) : (
           <div className="bg-white/5 border border-white/10 rounded-3xl p-8 text-center">
             <p className="text-white text-sm mb-2">Este enlace ya no sirve.</p>
