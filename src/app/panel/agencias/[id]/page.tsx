@@ -13,6 +13,7 @@ import { desglosePorPlan, estadoDeCuenta, estadoDeCupoDePedido, esPlan, saldosPo
 import { FormularioPaquete, FormularioAbono, FormularioAjuste, FormularioModelo } from "@/components/panel/FormulariosDeCupos";
 import BotonAnularCupo from "@/components/panel/BotonAnularCupo";
 import AccesoAgencia from "@/components/panel/AccesoAgencia";
+import SolicitudesCupos, { type SolicitudFila } from "@/components/panel/SolicitudesCupos";
 import { urlBase } from "@/lib/url";
 import SelectorPeriodo from "@/components/panel/SelectorPeriodo";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
@@ -62,6 +63,9 @@ export default async function FichaDeAgencia({
     supabase.from("agencia_movimientos").select("plan, delta, motivo, nota, pedido_id, autorizado, creado_en").eq("agencia_id", id).order("creado_en", { ascending: false }).limit(20000),
     supabase.from("pedidos").select("id, plan, estado, cupo_plan, costo_cupo, precio_venta_agencia").eq("agencia_id", id).limit(2000),
   ]);
+  const { data: solicitudesData } = await supabase
+    .from("solicitudes_cupos").select("id, plan, cantidad, nota, estado, motivo_rechazo, creado_en, resuelta_en")
+    .eq("agencia_id", id).order("creado_en", { ascending: false }).limit(30);
   const { data: cuentaAgencia } = await supabase
     .from("cuentas_agencia").select("estado, email, token_activacion, activacion_expira").eq("agencia_id", id).maybeSingle();
   const sinMigrar = !!(rPaq.error || rAbo.error || rMov.error || rPed.error);
@@ -148,6 +152,8 @@ export default async function FichaDeAgencia({
 
       {!sinMigrar && (
         <>
+          <SolicitudesCupos solicitudes={(solicitudesData ?? []) as SolicitudFila[]} />
+
           <section aria-label="Cupos por plan" className="bg-white border border-gray-100 rounded-2xl shadow-sm p-5 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="font-serif text-lg text-gray-900">Cupos por plan</h2>

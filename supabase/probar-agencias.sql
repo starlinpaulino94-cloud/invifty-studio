@@ -123,6 +123,11 @@ insert into public.historial_estados (entidad, entidad_id, estado_anterior, esta
 insert into public.agencia_pagos (agencia_id, monto, nota) values
   ('a1a00000-0000-4000-8000-00000000a001', 5000, 'NOTA INTERNA abono A'),
   ('b1b00000-0000-4000-8000-00000000b001', 2000, 'NOTA INTERNA abono B');
+insert into public.solicitudes_cupos (agencia_id, plan, cantidad, nota, creado_por) values
+  ('a1a00000-0000-4000-8000-00000000a001', 'popular', 20, 'pedido de A', 'aa000000-0000-4000-8000-0000000000a1'),
+  ('b1b00000-0000-4000-8000-00000000b001', 'popular', 50, 'pedido de B', 'bb000000-0000-4000-8000-0000000000b1');
+insert into public.precios_venta_historial (pedido_id, agencia_id, precio_anterior, precio_nuevo, origen, cambiado_por_email) values
+  ('a4a00000-0000-4000-8000-00000000a004', 'a1a00000-0000-4000-8000-00000000a001', null, 3000, 'agencia', 'a@agencias.invifty.test');
 insert into public.novedades (tipo, titulo) values ('prueba', 'Novedad interna');
 insert into public.leads (nombre, telefono, tipo_evento, fuente, clave_idempotencia) values ('Lead interno', '+18095559999', 'boda', 'web', 'prueba-agencias-lead');
 
@@ -149,6 +154,11 @@ insert into resultados (que, estado) values
   ('A: ve la línea de tiempo de SU pedido y no la de B',
    case when public.zz_cuenta('select 1 from public.v_historial_agencia') = 1
          and public.zz_cuenta($$select 1 from public.v_historial_agencia where pedido_id = 'b4b00000-0000-4000-8000-00000000b004'$$) = 0 then '✅ OK' else '❌ FUGA' end),
+  ('A: ve sus solicitudes de cupos y no las de B',
+   case when public.zz_cuenta('select 1 from public.v_solicitudes_agencia') = 1
+         and public.zz_cuenta($$select 1 from public.v_solicitudes_agencia where cantidad = 50$$) = 0 then '✅ OK' else '❌ FUGA' end),
+  ('A: ve sus propias preferencias de avisos y no las de B',
+   case when public.zz_cuenta('select avisos from public.cuentas_agencia') = 1 then '✅ OK' else '❌ FUGA' end),
   ('A: ve sus paquetes y abonos, solo los suyos',
    case when public.zz_cuenta('select 1 from public.v_paquetes_agencia') = 1
          and public.zz_cuenta('select 1 from public.v_abonos_agencia') = 1 then '✅ OK' else '❌ FUGA' end),
@@ -176,14 +186,14 @@ select 'las vistas no exponen columnas prohibidas',
        case when not exists (
          select 1 from information_schema.columns
           where table_schema = 'public'
-            and table_name in ('v_mi_agencia', 'v_pedidos_agencia', 'v_cupos_agencia', 'v_paquetes_agencia', 'v_abonos_agencia', 'v_historial_agencia')
+            and table_name in ('v_mi_agencia', 'v_pedidos_agencia', 'v_cupos_agencia', 'v_paquetes_agencia', 'v_abonos_agencia', 'v_historial_agencia', 'v_solicitudes_agencia')
             and column_name in ('notas', 'nota', 'telefono', 'email', 'respuestas', 'precio', 'contacto', 'datos', 'autorizado',
-                                'cliente_id', 'agencia_id', 'token', 'usuario_id', 'motivo_anulacion', 'codigo_html', 'utm', 'canal', 'usuario_email', 'estado_anterior'))
+                                'cliente_id', 'agencia_id', 'token', 'usuario_id', 'motivo_anulacion', 'codigo_html', 'utm', 'canal', 'usuario_email', 'estado_anterior', 'creado_por', 'resuelta_por', 'paquete_id', 'cambiado_por'))
        then '✅ OK' else '❌ FUGA: ' || (select string_agg(table_name || '.' || column_name, ', ' order by table_name)
               from information_schema.columns where table_schema = 'public'
-               and table_name in ('v_mi_agencia', 'v_pedidos_agencia', 'v_cupos_agencia', 'v_paquetes_agencia', 'v_abonos_agencia', 'v_historial_agencia')
+               and table_name in ('v_mi_agencia', 'v_pedidos_agencia', 'v_cupos_agencia', 'v_paquetes_agencia', 'v_abonos_agencia', 'v_historial_agencia', 'v_solicitudes_agencia')
                and column_name in ('notas', 'nota', 'telefono', 'email', 'respuestas', 'precio', 'contacto', 'datos', 'autorizado',
-                                   'cliente_id', 'agencia_id', 'token', 'usuario_id', 'motivo_anulacion', 'codigo_html', 'utm', 'canal', 'usuario_email', 'estado_anterior')) end;
+                                   'cliente_id', 'agencia_id', 'token', 'usuario_id', 'motivo_anulacion', 'codigo_html', 'utm', 'canal', 'usuario_email', 'estado_anterior', 'creado_por', 'resuelta_por', 'paquete_id', 'cambiado_por')) end;
 
 -- No puede escribir nada: ni en las tablas ni a través de las vistas.
 insert into resultados (que, estado) values
@@ -196,6 +206,11 @@ insert into resultados (que, estado) values
   ('A: no puede activar ni cambiar su propia cuenta', case when public.zz_escritura_bloqueada($$update public.cuentas_agencia set estado = 'activa', agencia_id = 'b1b00000-0000-4000-8000-00000000b001'$$)
                                                            and public.zz_escritura_bloqueada($$update public.miembros_agencia set cuenta_id = 'b2b00000-0000-4000-8000-00000000b002'$$)
                                                            and public.zz_escritura_bloqueada($$insert into public.miembros_agencia (cuenta_id, usuario_id) values ('b2b00000-0000-4000-8000-00000000b002','aa000000-0000-4000-8000-0000000000a1')$$) then '✅ OK' else '❌ FUGA' end),
+  ('A: no puede aprobarse sus propias solicitudes ni crear otras', case when public.zz_escritura_bloqueada($$update public.solicitudes_cupos set estado = 'aprobada', resuelta_en = now()$$)
+                                                                        and public.zz_escritura_bloqueada($$insert into public.solicitudes_cupos (agencia_id, plan, cantidad) values ('a1a00000-0000-4000-8000-00000000a001','luxury',999)$$)
+                                                                        and public.zz_escritura_bloqueada($$update public.v_solicitudes_agencia set estado = 'aprobada'$$) then '✅ OK' else '❌ FUGA' end),
+  ('A: no puede tocar el historial de precios ni sus avisos de otra agencia', case when public.zz_escritura_bloqueada($$insert into public.precios_venta_historial (pedido_id, origen, precio_nuevo) values ('a4a00000-0000-4000-8000-00000000a004','agencia',1)$$)
+                                                                                    and public.zz_escritura_bloqueada($$update public.cuentas_agencia set avisos = '{"cupos_bajos": false}'$$) then '✅ OK' else '❌ FUGA' end),
   ('A: no puede mover su agencia en la ficha', case when public.zz_escritura_bloqueada($$update public.agencias set modelo = 'comision', credito_permitido = true, limite_credito = 9999$$) then '✅ OK' else '❌ FUGA' end);
 
 -- ---------- Como la AGENCIA B ----------

@@ -42,6 +42,7 @@ export type TipoAviso =
   | "plantilla_elegida"
   | "agencia_activada"
   | "agencia_pide_cupos"
+  | "venta_portal_agencia"
   | "alerta_control"
   | "resumen_semanal"
   | "error_nuevo";
@@ -106,6 +107,12 @@ export function construirAviso(
       titulo: "🤝 Portal de agencia activado",
       texto: `<strong>${nombre}</strong> activó su acceso al portal de agencias${detalle ? ` (${detalle})` : ""}. Ya puede ver sus invitaciones, cupos y ganancias.`,
       boton: "Ver la agencia →",
+    },
+    venta_portal_agencia: {
+      asunto: `🛒 ${ctx.nombre}: venta registrada por una agencia`,
+      titulo: "🛒 Venta desde el portal de agencia",
+      texto: `Una agencia registró una venta para <strong>${nombre}</strong>${detalle ? ` (${detalle})` : ""}. Ya se le envió el formulario y se gastó su cupo.`,
+      boton: "Ver el pedido →",
     },
     agencia_pide_cupos: {
       asunto: `📦 ${ctx.nombre} pide más cupos`,
@@ -203,6 +210,7 @@ export function construirNovedad(
     portal_colaborador: `Colaborador nuevo en la cuenta de ${n}`,
     agencia_activada: `${n} activó su portal de agencia`,
     agencia_pide_cupos: `${n} pide más cupos`,
+    venta_portal_agencia: `Venta de agencia: ${n}`,
     portal_textos: `${n} editó los textos de su invitación`,
     portal_password: `${n} restableció su contraseña`,
     pago_reportado: `${n} reportó un pago`,

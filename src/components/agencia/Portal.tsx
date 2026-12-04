@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AlertTriangle, Info, Download } from "lucide-react";
 import { PLANES, TIPOS_EVENTO, ORDEN_TIPOS_EVENTO, formatoDOP, formatoFecha } from "@/lib/planes";
-import { PLANES_CUPO } from "@/lib/cupos";
+import { PLANES_CUPO, saldosPorPlan, usaCupos, esPlan } from "@/lib/cupos";
+import { ESTADO_SOLICITUD, planesParaVender } from "@/lib/venta-agencia";
 import {
   cuentaDeAgencia, cuposDelPortal, estadoParaAgencia, filtrarInvitaciones, gananciaPorMes, gananciaPorPlan,
   nombreDeMes, resumenDelPortal, rotuloMovimiento, totalGanancia, ventasDeAgencia,
@@ -10,6 +11,9 @@ import {
 import { enlaceWhatsAppSoporte } from "@/config/contacto";
 import type { Plan, TipoEvento } from "@/lib/tipos";
 import SolicitarCupos from "./SolicitarCupos";
+import NuevaVenta from "./NuevaVenta";
+import EditarPrecioVenta from "./EditarPrecioVenta";
+import FormularioAvisos from "./FormularioAvisos";
 import EnlaceAgencia from "./EnlaceAgencia";
 import BotonImprimir from "@/components/panel/BotonImprimir";
 
@@ -61,7 +65,7 @@ const Titulo = ({ children, sub }: { children: React.ReactNode; sub?: string }) 
 
 /* ---------------- RESUMEN ---------------- */
 
-function Resumen({ datos, base, ahoraMs }: { datos: DatosPortal; base: string; ahoraMs: number }) {
+function Resumen({ datos, base, ahoraMs, soloLectura }: { datos: DatosPortal; base: string; ahoraMs: number; soloLectura: boolean }) {
   const r = resumenDelPortal(datos, ahoraMs);
   const mes = nombreDeMes(new Date(ahoraMs).toISOString().slice(0, 7));
   const sinNada = datos.pedidos.length === 0;
@@ -75,6 +79,12 @@ function Resumen({ datos, base, ahoraMs }: { datos: DatosPortal; base: string; a
           <p className="text-sm text-gray-500 mt-1">Comparte tu enlace con tus clientes: cuando elijan su plantilla aparecerán aquí.</p>
           <Link href={`${base}/enlace`} className="inline-flex items-center justify-center mt-4 min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">Ver mi enlace</Link>
         </div>
+      )}
+
+      {!soloLectura && (
+        <Link href={`${base}/nueva-venta`} className="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">
+          + Registrar una venta
+        </Link>
       )}
 
       <section aria-label="Cupos disponibles">
@@ -194,7 +204,7 @@ function Invitaciones({ datos, base, filtros }: { datos: DatosPortal; base: stri
   );
 }
 
-function DetalleInvitacion({ datos, base, id, urlBase }: { datos: DatosPortal; base: string; id: string; urlBase: string }) {
+function DetalleInvitacion({ datos, base, id, urlBase, soloLectura }: { datos: DatosPortal; base: string; id: string; urlBase: string; soloLectura: boolean }) {
   const p = datos.pedidos.find((x) => x.id === id);
   if (!p) {
     return (
@@ -224,7 +234,12 @@ function DetalleInvitacion({ datos, base, id, urlBase }: { datos: DatosPortal; b
           <div><dt className="text-[11px] text-gray-400">Costo de tu cupo</dt><dd className="font-semibold tabular-nums">{p.cupo_plan ? formatoDOP(Number(p.costo_cupo ?? 0)) : "Aún no gastado"}</dd></div>
           <div><dt className="text-[11px] text-gray-400">Tu ganancia</dt><dd className={`font-semibold tabular-nums ${venta?.ganancia != null && venta.ganancia < 0 ? "text-red-700" : ""}`}>{venta?.ganancia == null ? "—" : formatoDOP(venta.ganancia)}</dd></div>
         </dl>
-        <p className="text-[11px] text-gray-400">El precio de venta lo anota el equipo de Invifty con lo que nos indicas; no cambia lo que se cobra a tu cliente.</p>
+        <p className="text-[11px] text-gray-400">El precio de venta es el que tú declaras; no cambia lo que se cobra a tu cliente.</p>
+        {!soloLectura && p.estado !== "cancelado" && (
+          <div className="border-t border-gray-100 pt-3">
+            <EditarPrecioVenta pedidoId={p.id} valor={p.precio_venta_agencia === null ? null : Number(p.precio_venta_agencia)} costoCupo={p.cupo_plan && p.costo_cupo != null ? Number(p.costo_cupo) : null} />
+          </div>
+        )}
       </section>
       <section className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
         <h2 className="font-serif text-lg text-gray-900">Línea de tiempo</h2>
@@ -286,6 +301,25 @@ function Cupos({ datos, soloLectura }: { datos: DatosPortal; soloLectura: boolea
                 <span className={`font-semibold tabular-nums ${m.delta < 0 ? "text-red-700" : "text-emerald-700"}`}>{m.delta > 0 ? `+${m.delta}` : m.delta}</span>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+        <h2 className="font-serif text-lg text-gray-900">Tus solicitudes de cupos</h2>
+        {datos.solicitudes.length === 0 ? <p className="text-sm text-gray-500 mt-2">Todavía no has pedido cupos.</p> : (
+          <ul className="mt-3 divide-y divide-gray-50 text-sm">
+            {datos.solicitudes.map((s) => {
+              const e = ESTADO_SOLICITUD[s.estado] ?? { texto: s.estado, tono: "cerrado" as const };
+              return (
+                <li key={s.id} className="py-2.5 flex items-start justify-between gap-3 flex-wrap">
+                  <span><strong>{s.cantidad} × {nombrePlan(s.plan)}</strong><span className="block text-[11px] text-gray-400">{formatoFecha(s.creado_en)}</span>
+                    {s.estado === "rechazada" && s.motivo_rechazo && <span className="block text-xs text-gray-600 mt-0.5">Motivo: {s.motivo_rechazo}</span>}
+                  </span>
+                  <span className={`text-[11px] font-medium border rounded-full px-2.5 py-0.5 ${e.tono === "espera" ? TONOS.espera : e.tono === "listo" ? TONOS.listo : TONOS.cerrado}`}>{e.texto}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -467,15 +501,17 @@ export interface PropsPortal {
   soloLectura: boolean;
   urlBase: string;
   filtros: FiltroInvitaciones;
+  /** Plantillas por tipo de evento para «Nueva venta» (solo el portal de la agencia las carga). */
+  plantillas?: Record<string, { id: string; nombre: string }[]>;
 }
 
-export default function Portal({ ruta, datos, base, ahoraMs, soloLectura, urlBase, filtros }: PropsPortal) {
+export default function Portal({ ruta, datos, base, ahoraMs, soloLectura, urlBase, filtros, plantillas }: PropsPortal) {
   const [seccion, detalle] = ruta;
   switch (seccion ?? "") {
     case "":
-      return <Resumen datos={datos} base={base} ahoraMs={ahoraMs} />;
+      return <Resumen datos={datos} base={base} ahoraMs={ahoraMs} soloLectura={soloLectura} />;
     case "invitaciones":
-      return detalle ? <DetalleInvitacion datos={datos} base={base} id={detalle} urlBase={urlBase} /> : <Invitaciones datos={datos} base={base} filtros={filtros} />;
+      return detalle ? <DetalleInvitacion datos={datos} base={base} id={detalle} urlBase={urlBase} soloLectura={soloLectura} /> : <Invitaciones datos={datos} base={base} filtros={filtros} />;
     case "cupos":
       return <Cupos datos={datos} soloLectura={soloLectura} />;
     case "ganancias":
@@ -485,6 +521,30 @@ export default function Portal({ ruta, datos, base, ahoraMs, soloLectura, urlBas
         <div className="space-y-5">
           <Titulo sub="Compártelo con tus clientes: quien elija su plantilla por aquí queda a nombre de tu agencia.">Mi enlace</Titulo>
           <EnlaceAgencia urlBase={urlBase} codigo={datos.agencia.codigo} nombreAgencia={datos.agencia.nombre} />
+        </div>
+      );
+    case "nueva-venta": {
+      const movs = datos.movimientos.filter((m) => esPlan(m.plan)).map((m) => ({ plan: m.plan as Plan, delta: m.delta, motivo: m.motivo as never, pedidoId: m.pedido_id }));
+      const planes = planesParaVender({
+        modelo: datos.agencia.modelo, saldos: saldosPorPlan(movs), usaCupos: usaCupos(datos.agencia.modelo, datos.movimientos.length),
+        credito: { permitido: datos.agencia.credito_permitido, limite: datos.agencia.limite_credito },
+      });
+      return (
+        <div className="space-y-5">
+          <Titulo sub="Registra a tu cliente y te damos el enlace de su formulario para que se lo mandes.">Nueva venta</Titulo>
+          {soloLectura ? (
+            <p className="text-sm text-gray-600 bg-white border border-gray-100 rounded-2xl p-5">Estás viendo el portal en modo soporte (solo lectura): aquí la agencia registra sus ventas.</p>
+          ) : (
+            <NuevaVenta planes={planes} plantillas={plantillas ?? {}} nombreAgencia="" />
+          )}
+        </div>
+      );
+    }
+    case "avisos":
+      return (
+        <div className="space-y-5">
+          <Titulo sub="Elige qué correos quieres recibir. Los avisos importantes siempre los ves aquí en el portal.">Avisos</Titulo>
+          <FormularioAvisos inicial={datos.avisos} soloLectura={soloLectura} />
         </div>
       );
     case "cuenta":

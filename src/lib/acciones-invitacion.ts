@@ -11,6 +11,8 @@ import { exigirPermiso, registrarAccion, registrarCambioEstado } from "./auditor
 import { derivarDatosInvitacion } from "./invitacion";
 import { sanearPreguntas } from "./rsvp";
 import { sanearArteGuardado } from "./ia/arte";
+import { avisarALaAgencia } from "./avisos-agencia-servidor";
+import { crearClienteAdmin } from "./supabase/admin";
 import { registrarError } from "./registro";
 import { slugificar, slugConSufijo } from "./slug";
 import { normalizarDominio, dominioValido } from "./dominios";
@@ -347,6 +349,14 @@ export async function publicarInvitacion(invitacionId: string) {
     await registrarCambioEstado(
       supabase, quien, "pedido", pedido.id, pedido.estado, "entregada", "invitación publicada"
     );
+  }
+
+  // Si el pedido es de una agencia, ella se entera de que ya está publicada (solo la primera vez).
+  if (pedido.agencia_id && !invitacion.publicada_en) {
+    const { data: cliente } = await supabase.from("clientes").select("nombre").eq("id", pedido.cliente_id).maybeSingle();
+    await avisarALaAgencia(crearClienteAdmin(), pedido.agencia_id as string, "publicada", {
+      cliente: (cliente?.nombre as string | undefined) ?? undefined, seccion: `invitaciones/${pedido.id}`,
+    });
   }
 
   revalidatePath(`/panel/invitaciones/${invitacionId}`);

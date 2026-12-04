@@ -7,8 +7,7 @@ import { crearClienteAdmin } from "./supabase/admin";
 import { exigirPermiso, registrarAccion } from "./auditoria";
 import { registrarError } from "./registro";
 import { tokenOpaco } from "./revision";
-import { encolarAvisoEquipo } from "./avisos";
-import { urlBase } from "./url";
+import { avisarAgencia } from "./avisos-agencia-servidor";
 import { activacionVigente, expiraActivacion, expiraRecuperacion, passwordValida } from "./cuentas";
 import { correoValido } from "./agencia-acceso";
 
@@ -203,58 +202,4 @@ export async function activarAgencia(token: string, password: string) {
 
   await avisarAgencia(admin, "agencia_activada", cuenta.agencia_id, cuenta.email);
   return { email: cuenta.email };
-}
-
-/** Aviso al equipo; si falla, la operación de la agencia NO se cae. */
-export async function avisarAgencia(
-  admin: ReturnType<typeof crearClienteAdmin>,
-  tipo: "agencia_activada" | "agencia_pide_cupos",
-  agenciaId: string,
-  detalle: string
-) {
-  try {
-    const { data: ag } = await admin.from("agencias").select("nombre").eq("id", agenciaId).maybeSingle();
-    await encolarAvisoEquipo(
-      admin, tipo,
-      { nombre: (ag?.nombre as string | undefined) ?? "Una agencia", detalle, rutaPanel: `/panel/agencias/${agenciaId}`, urlBase: urlBase() },
-      { tipo: "agencia", id: agenciaId }
-    );
-  } catch (e) {
-    registrarError("avisos", e, { tipo, paso: "aviso agencia" });
-  }
-}
-
-/**
- * «Solicitar más cupos»: la agencia (con su sesión) avisa al equipo. NO escribe
- * en el libro: solo crea una novedad/aviso para que el equipo coordine el
- * paquete y el pago. Una solicitud por agencia y plan cada 24 horas: el botón
- * no se puede usar para llenar la bandeja del equipo.
- */
-export async function solicitarCupos(formData: FormData): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const supabase = await crearClienteServidor();
-    const { data: agenciaId } = await supabase.rpc("mi_agencia_id");
-    if (!agenciaId || typeof agenciaId !== "string") return { ok: false, error: "Tu sesión no es de una agencia activa." };
-
-    const plan = String(formData.get("plan") ?? "");
-    if (!["esencial", "popular", "premium", "luxury"].includes(plan)) return { ok: false, error: "Elige el plan." };
-    const cantidad = Number(String(formData.get("cantidad") ?? "").replace(/[,\s]/g, ""));
-    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10000) return { ok: false, error: "La cantidad debe ser un número entero entre 1 y 10,000." };
-    const nota = String(formData.get("nota") ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-
-    const admin = crearClienteAdmin();
-    // Un solo aviso por agencia y plan cada 24 horas (la clave única de alertas_control lo garantiza).
-    const dia = new Date().toISOString().slice(0, 10);
-    const { error: errorClave } = await admin.from("alertas_control").insert({
-      clave: `pide_cupos:${agenciaId}:${plan}:${dia}`, activa: false, detalle: `solicitud de ${cantidad} (${plan})`,
-    });
-    if (errorClave) {
-      return { ok: true }; // ya pidió hoy este plan: el equipo ya lo sabe
-    }
-    await avisarAgencia(admin, "agencia_pide_cupos", agenciaId, `${cantidad} cupos del plan ${plan}${nota ? ` — «${nota}»` : ""}`);
-    return { ok: true };
-  } catch (err) {
-    registrarError("cuentas-agencia", err, { paso: "solicitar-cupos" });
-    return { ok: false, error: "No se pudo enviar la solicitud. Escríbenos por WhatsApp." };
-  }
 }

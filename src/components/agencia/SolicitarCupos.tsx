@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, Send } from "lucide-react";
-import { solicitarCupos } from "@/lib/acciones-agencia";
+import { solicitarCupos } from "@/lib/acciones-venta-agencia";
 import { PLANES } from "@/lib/planes";
 import { PLANES_CUPO } from "@/lib/cupos";
 

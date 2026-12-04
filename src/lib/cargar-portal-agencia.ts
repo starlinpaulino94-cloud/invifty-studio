@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { COLUMNAS, type DatosPortal, type FilaHistorialAgencia, type FilaMiAgencia, type FilaMovimientoAgencia, type FilaPedidoAgencia } from "./portal-agencia";
+import { sanearPreferencias } from "./venta-agencia";
+import { COLUMNAS, type DatosPortal, type FilaHistorialAgencia, type FilaSolicitudAgencia, type FilaMiAgencia, type FilaMovimientoAgencia, type FilaPedidoAgencia } from "./portal-agencia";
 
 /**
  * DE DÓNDE SALEN LOS DATOS DEL PORTAL
@@ -19,13 +20,16 @@ import { COLUMNAS, type DatosPortal, type FilaHistorialAgencia, type FilaMiAgenc
 const LIMITE = 20000;
 
 export async function cargarDesdeVistas(supabase: SupabaseClient): Promise<DatosPortal | null> {
-  const [a, p, m, k, b, h] = await Promise.all([
+  const [a, p, m, k, b, h, sl, cu] = await Promise.all([
     supabase.from("v_mi_agencia").select(COLUMNAS.agencia).maybeSingle(),
     supabase.from("v_pedidos_agencia").select(COLUMNAS.pedidos).order("creado_en", { ascending: false }).limit(LIMITE),
     supabase.from("v_cupos_agencia").select(COLUMNAS.movimientos).order("creado_en", { ascending: false }).limit(LIMITE),
     supabase.from("v_paquetes_agencia").select(COLUMNAS.paquetes).order("creado_en", { ascending: false }).limit(1000),
     supabase.from("v_abonos_agencia").select(COLUMNAS.abonos).order("creado_en", { ascending: false }).limit(1000),
     supabase.from("v_historial_agencia").select(COLUMNAS.historial).order("creado_en", { ascending: true }).limit(LIMITE),
+    supabase.from("v_solicitudes_agencia").select(COLUMNAS.solicitudes).order("creado_en", { ascending: false }).limit(100),
+    // Sus preferencias de avisos: la política «agencia ve su cuenta» le deja leer SU fila.
+    supabase.from("cuentas_agencia").select("avisos").maybeSingle(),
   ]);
   if (a.error || !a.data) return null;
   return {
@@ -35,6 +39,8 @@ export async function cargarDesdeVistas(supabase: SupabaseClient): Promise<Datos
     paquetes: (k.data ?? []) as unknown as DatosPortal["paquetes"],
     abonos: (b.data ?? []) as unknown as DatosPortal["abonos"],
     historial: (h.data ?? []) as unknown as FilaHistorialAgencia[],
+    solicitudes: (sl.data ?? []) as unknown as FilaSolicitudAgencia[],
+    avisos: sanearPreferencias((cu.data as { avisos?: unknown } | null)?.avisos),
   };
 }
 
@@ -69,13 +75,15 @@ export async function cargarComoEquipo(supabase: SupabaseClient, agenciaId: stri
     };
   });
 
-  const [m, k, b, h] = await Promise.all([
+  const [m, k, b, h, sl, cu] = await Promise.all([
     supabase.from("agencia_movimientos").select("id, plan, delta, motivo, pedido_id, creado_en").eq("agencia_id", agenciaId).order("creado_en", { ascending: false }).limit(LIMITE),
     supabase.from("agencia_paquetes").select(COLUMNAS.paquetes).eq("agencia_id", agenciaId).order("creado_en", { ascending: false }).limit(1000),
     supabase.from("agencia_pagos").select("id, monto, metodo, referencia, fecha_efectiva, creado_en, anulado_en").eq("agencia_id", agenciaId).order("creado_en", { ascending: false }).limit(1000),
     pedidos.length
       ? supabase.from("historial_estados").select("entidad_id, estado_nuevo, creado_en").eq("entidad", "pedido").in("entidad_id", pedidos.map((p) => p.id).slice(0, 1000)).order("creado_en", { ascending: true }).limit(LIMITE)
       : Promise.resolve({ data: [] as { entidad_id: string; estado_nuevo: string; creado_en: string }[] }),
+    supabase.from("solicitudes_cupos").select(COLUMNAS.solicitudes).eq("agencia_id", agenciaId).order("creado_en", { ascending: false }).limit(100),
+    supabase.from("cuentas_agencia").select("avisos").eq("agencia_id", agenciaId).maybeSingle(),
   ]);
 
   return {
@@ -91,5 +99,7 @@ export async function cargarComoEquipo(supabase: SupabaseClient, agenciaId: stri
     historial: ((h.data ?? []) as { entidad_id: string; estado_nuevo: string; creado_en: string }[]).map((x) => ({
       pedido_id: x.entidad_id, estado_nuevo: x.estado_nuevo, creado_en: x.creado_en,
     })),
+    solicitudes: (sl.data ?? []) as unknown as FilaSolicitudAgencia[],
+    avisos: sanearPreferencias((cu.data as { avisos?: unknown } | null)?.avisos),
   };
 }

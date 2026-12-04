@@ -2,6 +2,7 @@ import { PLANES_CUPO, desglosePorPlan, esPlan, redondear, type DesglosePlan } fr
 import { economiaDeAgencia } from "./ganancias";
 import { UMBRAL_CUPOS_BAJOS } from "./alertas";
 import { PLANES } from "./planes";
+import type { PreferenciasAvisos } from "./venta-agencia";
 import type { Plan } from "./tipos";
 
 /**
@@ -52,6 +53,10 @@ export interface FilaMiAgencia {
   id: string; nombre: string; codigo: string; modelo: string; comision_pct: number | null; credito_permitido: boolean; limite_credito: number;
 }
 
+export interface FilaSolicitudAgencia {
+  id: string; plan: string; cantidad: number; estado: string; motivo_rechazo: string | null; creado_en: string; resuelta_en: string | null;
+}
+
 export interface DatosPortal {
   agencia: FilaMiAgencia;
   pedidos: FilaPedidoAgencia[];
@@ -59,6 +64,9 @@ export interface DatosPortal {
   paquetes: FilaPaqueteAgencia[];
   abonos: FilaAbonoAgencia[];
   historial: FilaHistorialAgencia[];
+  solicitudes: FilaSolicitudAgencia[];
+  /** Qué correos quiere recibir (todos encendidos salvo que los apague). */
+  avisos: PreferenciasAvisos;
 }
 
 /** Las columnas EXACTAS que se piden a cada vista (y que el modo soporte imita desde las tablas). */
@@ -69,6 +77,7 @@ export const COLUMNAS = {
   abonos: "id, monto, metodo, referencia, fecha_efectiva, creado_en, anulado",
   historial: "pedido_id, estado_nuevo, creado_en",
   agencia: "id, nombre, codigo, modelo, comision_pct, credito_permitido, limite_credito",
+  solicitudes: "id, plan, cantidad, estado, motivo_rechazo, creado_en, resuelta_en",
 } as const;
 
 /* ---------- El estado, en palabras de agencia ---------- */

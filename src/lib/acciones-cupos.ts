@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "./supabase/servidor";
 import { exigirPermiso, registrarAccion } from "./auditoria";
 import { registrarError } from "./registro";
+import { crearPaqueteConCupos } from "./cupos-servidor";
+import { registrarCambioPrecioVenta } from "./precio-venta-servidor";
+import { validarRechazo } from "./venta-agencia";
 import { PAQUETE_MINIMO_SUGERIDO } from "@/config/mayorista";
 import {
   validarPaquete, validarAbono, validarAjuste, validarPrecioVenta, puedeAnularPaquete, saldosPorPlan, esPlan, numero, type Movimiento,
@@ -53,31 +56,8 @@ export async function registrarPaquete(agenciaId: string, formData: FormData): P
     if (!v.ok) return { ok: false, error: v.error };
     const p = v.paquete;
 
-    const clave = claveDe(formData, "paquete") || null;
-    const { data, error } = await supabase
-      .from("agencia_paquetes")
-      .insert({ agencia_id: agenciaId, plan: p.plan, cantidad: p.cantidad, precio_unitario: p.precioUnitario, nota: p.nota, clave_idempotencia: clave, creado_por: quien.id })
-      .select("id")
-      .single();
-    if (error?.code === "23505") return { ok: true }; // doble clic: ya está guardado
-    if (error || !data) {
-      registrarError("cupos", error ?? new Error("sin respuesta"), { paso: "paquete" });
-      return { ok: false, error: SIN_MIGRAR };
-    }
-    const paqueteId = data.id as string;
-    const { error: errMov } = await supabase.from("agencia_movimientos").insert({
-      agencia_id: agenciaId, plan: p.plan, delta: p.cantidad, motivo: "compra", paquete_id: paqueteId,
-      nota: p.nota, clave_idempotencia: `compra:${paqueteId}`, creado_por: quien.id,
-    });
-    if (errMov) {
-      // Sin cupos en el libro el paquete no sirve: se retira para no dejar una compra fantasma.
-      await supabase.from("agencia_paquetes").delete().eq("id", paqueteId);
-      registrarError("cupos", errMov, { paso: "paquete-libro" });
-      return { ok: false, error: SIN_MIGRAR };
-    }
-    await registrarAccion(supabase, quien, "cupo:paquete", "agencia", agenciaId, {
-      paquete: paqueteId, plan: p.plan, cantidad: p.cantidad, precio_unitario: p.precioUnitario, total: p.total,
-    });
+    const r = await crearPaqueteConCupos(supabase, quien, agenciaId, p, claveDe(formData, "paquete") || null);
+    if (!r.ok) return { ok: false, error: r.error };
     revalidatePath(`/panel/agencias/${agenciaId}`);
     return { ok: true, aviso: p.aviso ?? undefined };
   } catch (err) {
@@ -253,7 +233,7 @@ export async function guardarPrecioDeVentaAgencia(pedidoId: string, valor: strin
     if (!UUID.test(pedidoId)) return { ok: false, error: "Pedido no válido." };
     const v = validarPrecioVenta(valor);
     if (!v.ok) return { ok: false, error: v.error };
-    const { data: pedido } = await supabase.from("pedidos").select("id, agencia_id").eq("id", pedidoId).maybeSingle();
+    const { data: pedido } = await supabase.from("pedidos").select("id, agencia_id, precio_venta_agencia").eq("id", pedidoId).maybeSingle();
     if (!pedido) return { ok: false, error: "Pedido no encontrado." };
     if (!pedido.agencia_id) return { ok: false, error: "Este pedido no es de una agencia." };
     const { error } = await supabase.from("pedidos").update({ precio_venta_agencia: v.precio }).eq("id", pedidoId);
@@ -261,6 +241,10 @@ export async function guardarPrecioDeVentaAgencia(pedidoId: string, valor: strin
       registrarError("cupos", error, { paso: "precio-venta" });
       return { ok: false, error: SIN_MIGRAR };
     }
+    await registrarCambioPrecioVenta(supabase, {
+      pedidoId, agenciaId: pedido.agencia_id as string, anterior: pedido.precio_venta_agencia == null ? null : Number(pedido.precio_venta_agencia),
+      nuevo: v.precio, origen: "equipo", usuarioId: quien.id, usuarioEmail: quien.email,
+    });
     await registrarAccion(supabase, quien, "pedido:precio_venta_agencia", "pedido", pedidoId, { precio: v.precio });
     revalidatePath(`/panel/pedidos/${pedidoId}`);
     revalidatePath(`/panel/agencias/${pedido.agencia_id}`);
@@ -268,5 +252,77 @@ export async function guardarPrecioDeVentaAgencia(pedidoId: string, valor: strin
   } catch (err) {
     registrarError("cupos", err, { paso: "precio-venta" });
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo guardar." };
+  }
+}
+
+/**
+ * APROBAR una solicitud de cupos de la agencia: se convierte en un paquete (con el
+ * precio por invitación que el equipo escriba) y suma sus cupos al libro. La solicitud
+ * se «reclama» primero (solo pasa de pendiente a aprobada una vez), así que dos
+ * personas del equipo aprobando a la vez no crean dos paquetes.
+ */
+export async function aprobarSolicitudCupos(solicitudId: string, formData: FormData): Promise<Resultado> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "registrar_pagos");
+    if (!UUID.test(solicitudId)) return { ok: false, error: "Solicitud no válida." };
+    const { data: sol } = await supabase.from("solicitudes_cupos").select("id, agencia_id, plan, cantidad, nota, estado").eq("id", solicitudId).maybeSingle();
+    if (!sol) return { ok: false, error: "Esa solicitud no existe." };
+    if (sol.estado !== "pendiente") return { ok: false, error: "Esa solicitud ya se resolvió." };
+
+    const v = validarPaquete(
+      { plan: sol.plan, cantidad: formData.get("cantidad") || sol.cantidad, precioUnitario: formData.get("precio_unitario"), nota: sol.nota },
+      { minimoSugerido: PAQUETE_MINIMO_SUGERIDO }
+    );
+    if (!v.ok) return { ok: false, error: v.error };
+
+    const ahora = new Date().toISOString();
+    const { data: reclamada } = await supabase
+      .from("solicitudes_cupos")
+      .update({ estado: "aprobada", resuelta_en: ahora, resuelta_por: quien.id })
+      .eq("id", solicitudId).eq("estado", "pendiente").select("id");
+    if (!reclamada?.length) return { ok: false, error: "Esa solicitud ya se resolvió." };
+
+    const r = await crearPaqueteConCupos(supabase, quien, sol.agencia_id as string, v.paquete, `solicitud:${solicitudId}`);
+    if (!r.ok) {
+      // Se devuelve a «pendiente» para poder reintentar: aprobada sin paquete sería mentira.
+      await supabase.from("solicitudes_cupos").update({ estado: "pendiente", resuelta_en: null, resuelta_por: null }).eq("id", solicitudId);
+      return { ok: false, error: r.error };
+    }
+    if (r.paqueteId) await supabase.from("solicitudes_cupos").update({ paquete_id: r.paqueteId }).eq("id", solicitudId);
+    await registrarAccion(supabase, quien, "cupo:aprobar_solicitud", "agencia", sol.agencia_id as string, {
+      solicitud: solicitudId, plan: v.paquete.plan, cantidad: v.paquete.cantidad, precio_unitario: v.paquete.precioUnitario,
+    });
+    revalidatePath(`/panel/agencias/${sol.agencia_id}`);
+    return { ok: true, aviso: v.paquete.aviso ?? undefined };
+  } catch (err) {
+    registrarError("cupos", err, { paso: "aprobar-solicitud" });
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo aprobar." };
+  }
+}
+
+/** RECHAZAR una solicitud de cupos, siempre con un motivo que la agencia verá. */
+export async function rechazarSolicitudCupos(solicitudId: string, motivo: string): Promise<Resultado> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "registrar_pagos");
+    if (!UUID.test(solicitudId)) return { ok: false, error: "Solicitud no válida." };
+    const m = validarRechazo(motivo);
+    if (!m.ok) return { ok: false, error: m.error };
+    const { data: sol } = await supabase.from("solicitudes_cupos").select("id, agencia_id, plan, cantidad").eq("id", solicitudId).eq("estado", "pendiente").maybeSingle();
+    if (!sol) return { ok: false, error: "Esa solicitud ya se resolvió o no existe." };
+    const { data: hecha } = await supabase
+      .from("solicitudes_cupos")
+      .update({ estado: "rechazada", motivo_rechazo: m.motivo, resuelta_en: new Date().toISOString(), resuelta_por: quien.id })
+      .eq("id", solicitudId).eq("estado", "pendiente").select("id");
+    if (!hecha?.length) return { ok: false, error: "Esa solicitud ya se resolvió." };
+    await registrarAccion(supabase, quien, "cupo:rechazar_solicitud", "agencia", sol.agencia_id as string, {
+      solicitud: solicitudId, plan: sol.plan as string, cantidad: Number(sol.cantidad), motivo: m.motivo,
+    });
+    revalidatePath(`/panel/agencias/${sol.agencia_id}`);
+    return { ok: true };
+  } catch (err) {
+    registrarError("cupos", err, { paso: "rechazar-solicitud" });
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo rechazar." };
   }
 }

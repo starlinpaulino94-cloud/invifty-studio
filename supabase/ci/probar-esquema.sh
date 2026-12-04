@@ -15,6 +15,7 @@
 #   5. Carga los datos de prueba, dos veces.
 #   6. Prueba las reglas del libro de cupos de las agencias (supabase/probar-cupos.sql).
 #   7. Prueba que una agencia no ve ni toca lo de otra (supabase/probar-agencias.sql).
+#   8. Recorrido completo con dos agencias: vende, cliente llena, se publica, cuadre (probar-recorrido-agencias.sql).
 #
 # Si una migración nueva no es repetible, o `schema.sql` y las migraciones se
 # contradicen, aquí se rompe el CI en vez de romperse una migración a las 11
@@ -46,13 +47,13 @@ if [ "$existentes" != "0" ]; then
   exit 1
 fi
 
-echo "▶ 1/7 Imitando lo mínimo de Supabase…"
+echo "▶ 1/8 Imitando lo mínimo de Supabase…"
 sql -f supabase/ci/stubs-supabase.sql -o /dev/null
 
-echo "▶ 2/7 Instalación nueva: schema.sql…"
+echo "▶ 2/8 Instalación nueva: schema.sql…"
 sql -f supabase/schema.sql -o /dev/null
 
-echo "▶ 3/7 Migraciones, dos veces cada una (deben ser repetibles)…"
+echo "▶ 3/8 Migraciones, dos veces cada una (deben ser repetibles)…"
 fallos=0
 for pasada in 1 2; do
   for f in supabase/migrations/*.sql; do
@@ -72,7 +73,7 @@ if [ "$fallos" != "0" ]; then
 fi
 echo "  ✓ $(ls supabase/migrations/*.sql | wc -l | tr -d ' ') migraciones, $(( ${#ORIGINALES[@]} )) originales omitidas"
 
-echo "▶ 4/7 Verificando la instalación…"
+echo "▶ 4/8 Verificando la instalación…"
 # Cada tabla es una fila de 7 columnas; la última dice OK o qué falla. (Las filas
 # del final —la lista del equipo vacía— son de una base con datos reales: aquí no aplican.)
 verificacion="$(psql "$DB_URL" -At -F '|' -f supabase/verificar-instalacion.sql)"
@@ -85,21 +86,26 @@ if [ -n "$mal" ]; then
 fi
 echo "  ✓ $(wc -l <<<"$tablas" | tr -d ' ') tablas con sus columnas, índices y políticas"
 
-echo "▶ 5/7 Datos de prueba, dos veces…"
+echo "▶ 5/8 Datos de prueba, dos veces…"
 for pasada in 1 2; do
   resultado="$(sql -At -f supabase/datos-de-prueba.sql 2>&1)" || { echo "❌ Los datos de prueba fallaron (pasada $pasada):" >&2; echo "$resultado" >&2; exit 1; }
   if grep -q '❌' <<<"$resultado"; then echo "❌ Los datos de prueba no quedaron completos:" >&2; echo "$resultado" >&2; exit 1; fi
 done
 echo "  ✓ $(grep -c '✅' <<<"$resultado") comprobaciones de los datos de prueba, repetibles"
 
-echo "▶ 6/7 Reglas del libro de cupos, contra la base real…"
+echo "▶ 6/8 Reglas del libro de cupos, contra la base real…"
 cupos="$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -f supabase/probar-cupos.sql 2>&1)" || { echo "❌ La prueba del libro de cupos falló:" >&2; echo "$cupos" >&2; exit 1; }
 if grep -q '❌' <<<"$cupos"; then echo "❌ El libro de cupos no cumple sus reglas:" >&2; grep '❌' <<<"$cupos" | sed 's/^/   /' >&2; exit 1; fi
 echo "  ✓ $(grep -c '✅' <<<"$cupos") reglas del libro de cupos comprobadas"
 
-echo "▶ 7/7 Aislamiento de las agencias, contra la base real…"
+echo "▶ 7/8 Aislamiento de las agencias, contra la base real…"
 agencias="$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -f supabase/probar-agencias.sql 2>&1)" || { echo "❌ La prueba de aislamiento de agencias falló:" >&2; echo "$agencias" >&2; exit 1; }
 if grep -q '❌' <<<"$agencias"; then echo "❌ Una agencia puede ver o tocar lo que no le toca:" >&2; grep '❌' <<<"$agencias" | sed 's/^/   /' >&2; exit 1; fi
 echo "  ✓ $(grep -c '✅' <<<"$agencias") comprobaciones de aislamiento entre agencias"
+
+echo "▶ 8/8 Recorrido completo con dos agencias, contra la base real…"
+recorrido="$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -f supabase/probar-recorrido-agencias.sql 2>&1)" || { echo "❌ El recorrido de agencias falló:" >&2; echo "$recorrido" >&2; exit 1; }
+if grep -q '❌' <<<"$recorrido"; then echo "❌ El recorrido de agencias no cuadra:" >&2; grep '❌' <<<"$recorrido" | sed 's/^/   /' >&2; exit 1; fi
+echo "  ✓ $(grep -c '✅' <<<"$recorrido") comprobaciones del recorrido (cero cruces, cuadre en 0)"
 
 echo "✅ El esquema y las migraciones encajan en una base limpia."
