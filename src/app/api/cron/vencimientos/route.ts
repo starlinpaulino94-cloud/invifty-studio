@@ -5,6 +5,8 @@ import { repasarVencimientos, diasHasta, type PedidoVigencia } from "@/lib/venci
 import { notificarVencimientosProximos } from "@/lib/notificaciones";
 import { procesarAvisosPendientes } from "@/lib/avisos";
 import { isoDesdeHace } from "@/lib/errores";
+import { repasoDeCanales, type ResultadoRepasoCanales } from "@/lib/repaso-canales";
+import { registrarError } from "@/lib/registro";
 import type { Plan } from "@/lib/tipos";
 
 /**
@@ -123,8 +125,20 @@ export async function GET(req: NextRequest) {
     await supabase.from("latidos").upsert({ nombre: "purga_visitas_espacio", ultimo: hoy.toISOString() });
   }
 
+  // 7. Alertas de control (una vez por causa) y, el lunes, el resumen semanal por canal.
+  //    Aislado: si falla o faltan migraciones, el repaso de vencimientos ya hizo su trabajo.
+  let canales: ResultadoRepasoCanales = { alertasNuevas: 0, alertasResueltas: 0, resumenEnviado: false };
+  try {
+    canales = await repasoDeCanales(supabase, hoy);
+  } catch (err) {
+    registrarError("repaso-canales", err, { paso: "repaso" });
+  }
+
   return NextResponse.json({
     ok: true,
+    alertasNuevas: canales.alertasNuevas,
+    alertasResueltas: canales.alertasResueltas,
+    resumenSemanalEnviado: canales.resumenEnviado,
     visitasPurgadas,
     revisadas: pedidos.length,
     marcadasVencidas: aMarcarVencidas.length,

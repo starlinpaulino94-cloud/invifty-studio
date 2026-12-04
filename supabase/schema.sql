@@ -1623,3 +1623,24 @@ drop policy if exists "equipo acceso total gastos_canal" on public.gastos_canal;
 create policy "equipo acceso total gastos_canal" on public.gastos_canal
   for all to authenticated
   using (public.es_del_equipo()) with check (public.es_del_equipo());
+
+-- =====================================================================
+-- ALERTAS DE CONTROL: AVISAR UNA VEZ POR CAUSA
+-- (la misma migración 20261211090000_alertas-control.sql)
+-- =====================================================================
+
+create table if not exists public.alertas_control (
+  clave         text primary key check (char_length(clave) between 1 and 160),
+  activa        boolean not null default true,
+  disparada_en  timestamptz not null default now(),
+  resuelta_en   timestamptz,
+  detalle       text check (detalle is null or char_length(detalle) <= 600)
+);
+
+create index if not exists alertas_control_activas_idx on public.alertas_control (activa, disparada_en desc);
+
+alter table public.alertas_control enable row level security;
+
+drop policy if exists "equipo lee alertas_control" on public.alertas_control;
+create policy "equipo lee alertas_control" on public.alertas_control
+  for select to authenticated using (public.es_del_equipo());
