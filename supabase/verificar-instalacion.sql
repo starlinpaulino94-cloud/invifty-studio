@@ -9,14 +9,14 @@
 with esperado(tabla, columnas, indices, politicas) as (
   values
     ('clientes',       6, 2, 2),
-    ('pedidos',       22, 6, 2),
+    ('pedidos',       30, 11, 2),
     ('pagos',         16, 3, 2),
     ('formularios',    8, 3, 2),
     ('invitaciones',  15, 5, 2),
     ('confirmaciones',11, 3, 2),
     ('visitas',        5, 3, 2),
     ('invitados',      6, 3, 2),
-    ('leads',         19, 4, 1),
+    ('leads',         21, 4, 1),
     ('demos',          9, 3, 1),
     ('historial_estados', 9, 2, 2),
     ('auditoria',      8, 3, 2),

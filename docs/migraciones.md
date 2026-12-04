@@ -64,6 +64,7 @@ de cada migración que toque políticas del portal.
 | `20261205090000_comunion-y-aniversario` | Dos tipos de evento más (primera comunión y aniversario) en la restricción de `pedidos.tipo_evento`. Sin ella, crear un pedido de esos tipos falla en la base |
 | `20261206090000_errores-y-latidos` | Monitoreo de errores: `errores_app` (errores del servidor y del navegador, agrupados) con `registrar_error_app()`, y `latidos` (la última vez que corrió el repaso diario). Sin ella, `/panel/errores` avisa que falta y no se guarda nada |
 | `20261207090000_agencias-y-eleccion` | Espacio de plantillas para agencias: `agencias` (código que viaja en el enlace), `pedidos.agencia_id` / `origen` / `plantilla_elegida` / `clave_eleccion` (de dónde vino el pedido y qué plantilla eligió el cliente) y `novedades` (el timbre del panel: lo que merece atención, haya o no correo de avisos configurado) |
+| `20261208090000_canal-de-origen` | Canal de origen del cliente: `pedidos.canal` (agencia · anuncio · web · referido · directo · sin_clasificar), `canal_detalle`, `utm`, `lead_id`, `primer_contacto_en` y la firma de quien corrige el canal a mano; `leads.agencia_id` y `leads.canal`. Todo lo existente queda `sin_clasificar`: la clasificación de lo histórico es aparte |
 
 Los archivos se movieron aquí con `git mv` desde `supabase/migracion-*.sql`:
 el historial de cada uno se conserva completo (`git log --follow`).
