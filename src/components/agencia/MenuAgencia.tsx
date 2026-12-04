@@ -5,11 +5,13 @@ import { usePathname } from "next/navigation";
 
 export const SECCIONES = [
   { ruta: "", etiqueta: "Resumen" },
+  { ruta: "nueva-venta", etiqueta: "Nueva venta" },
   { ruta: "invitaciones", etiqueta: "Invitaciones" },
   { ruta: "cupos", etiqueta: "Cupos" },
   { ruta: "ganancias", etiqueta: "Ganancias" },
   { ruta: "enlace", etiqueta: "Mi enlace" },
   { ruta: "cuenta", etiqueta: "Estado de cuenta" },
+  { ruta: "avisos", etiqueta: "Avisos" },
   { ruta: "ayuda", etiqueta: "Ayuda" },
 ] as const;
 

@@ -3,6 +3,9 @@ import { encolarAvisoEquipo } from "./avisos";
 import { cargarDatosDeReporte } from "./cargar-reporte";
 import { condicionesDeCuposBajos, decidirAlertas, evaluarCondiciones } from "./alertas";
 import { saldosParaAlertas } from "./cupos";
+import { avisarALaAgencia } from "./avisos-agencia-servidor";
+import { PLANES } from "./planes";
+import type { Plan } from "./tipos";
 import { gananciasPorCanal } from "./ganancias";
 import { describirPeriodo } from "./periodos";
 import { construirResumenSemanal, lunesDeLaSemana, tocaResumen } from "./resumen-semanal";
@@ -71,6 +74,16 @@ export async function repasoDeCanales(admin: SupabaseClient, ahora: Date): Promi
     if (error) { registrarError("repaso-canales", error, { paso: "recordar", clave: c.clave }); continue; }
     await encolarAvisoEquipo(admin, "alerta_control", { nombre: c.titulo, detalle: c.detalle, rutaPanel: c.ruta, urlBase: base }, null);
     resultado.alertasNuevas++;
+    // Los cupos bajos también le llegan a la agencia (si no apagó ese aviso): una vez por causa, igual que al equipo.
+    if (c.clave.startsWith("cupos_bajos:")) {
+      const [, agenciaId, plan] = c.clave.split(":");
+      const s = saldosBajos.find((x) => x.agenciaId === agenciaId && x.plan === plan);
+      if (agenciaId && plan && s) {
+        await avisarALaAgencia(admin, agenciaId, "cupos_bajos", {
+          detalle: `Plan ${PLANES[plan as Plan]?.nombre ?? plan}: te quedan ${Math.max(0, s.disponibles)}`, seccion: "cupos",
+        });
+      }
+    }
   }
   for (const clave of resolver) {
     const { error } = await admin.from("alertas_control").update({ activa: false, resuelta_en: ahora.toISOString() }).eq("clave", clave);

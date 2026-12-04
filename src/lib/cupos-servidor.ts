@@ -274,3 +274,41 @@ export async function moverCupoPorCambioDePlan(
     return { movido: false, error: "No se pudo mover el cupo al cambiar de plan." };
   }
 }
+
+/**
+ * Crea un paquete y SUMA sus cupos al libro (el núcleo que comparten «Registrar un
+ * paquete» y «Aprobar una solicitud de cupos»). Si el libro rechaza el movimiento,
+ * el paquete se retira para no dejar una compra fantasma.
+ */
+export async function crearPaqueteConCupos(
+  supabase: SupabaseClient,
+  quien: Quien,
+  agenciaId: string,
+  p: { plan: Plan; cantidad: number; precioUnitario: number; total: number; nota: string | null },
+  clave: string | null
+): Promise<{ ok: true; paqueteId: string; repetido?: boolean } | { ok: false; error: string }> {
+  const { data, error } = await supabase
+    .from("agencia_paquetes")
+    .insert({ agencia_id: agenciaId, plan: p.plan, cantidad: p.cantidad, precio_unitario: p.precioUnitario, nota: p.nota, clave_idempotencia: clave, creado_por: quien.id })
+    .select("id")
+    .single();
+  if (error?.code === "23505") return { ok: true, paqueteId: "", repetido: true };
+  if (error || !data) {
+    registrarError("cupos", error ?? new Error("sin respuesta"), { paso: "paquete" });
+    return { ok: false, error: "No se pudo guardar. ¿Corriste la migración de cupos (20261212090000)?" };
+  }
+  const paqueteId = data.id as string;
+  const { error: errMov } = await supabase.from("agencia_movimientos").insert({
+    agencia_id: agenciaId, plan: p.plan, delta: p.cantidad, motivo: "compra", paquete_id: paqueteId,
+    nota: p.nota, clave_idempotencia: `compra:${paqueteId}`, creado_por: quien.id,
+  });
+  if (errMov) {
+    await supabase.from("agencia_paquetes").delete().eq("id", paqueteId);
+    registrarError("cupos", errMov, { paso: "paquete-libro" });
+    return { ok: false, error: "No se pudo guardar. ¿Corriste la migración de cupos (20261212090000)?" };
+  }
+  await registrarAccion(supabase, quien, "cupo:paquete", "agencia", agenciaId, {
+    paquete: paqueteId, plan: p.plan, cantidad: p.cantidad, precio_unitario: p.precioUnitario, total: p.total,
+  });
+  return { ok: true, paqueteId };
+}

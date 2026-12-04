@@ -133,6 +133,11 @@ export default async function FichaPedido({
     origenCatalogo = { agencia, plantilla };
   }
   // Agencias activas, para el selector de «Corregir canal». Si la tabla no existe, la lista queda vacía.
+  // Si es de una agencia: quién cambió su precio de venta y cuándo.
+  const { data: historialPrecios } = pedido.agencia_id
+    ? await supabase.from("precios_venta_historial").select("precio_anterior, precio_nuevo, origen, cambiado_por_email, creado_en").eq("pedido_id", pedido.id).order("creado_en", { ascending: false }).limit(20)
+    : { data: [] };
+
   const { data: agenciasActivas } = await supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre");
   const pagos = (pedido.pagos ?? []).sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
@@ -398,6 +403,19 @@ export default async function FichaPedido({
             valor={pedido.precio_venta_agencia == null ? null : Number(pedido.precio_venta_agencia)}
             costoCupo={pedido.costo_cupo == null ? null : Number(pedido.costo_cupo)}
           />
+          {(historialPrecios ?? []).length > 0 && (
+            <div className="mt-4 border-t border-gray-100 pt-3">
+              <p className="text-xs font-semibold text-gray-600 mb-1">Historial del precio de venta</p>
+              <ul className="space-y-1 text-xs text-gray-600">
+                {(historialPrecios as { precio_anterior: number | null; precio_nuevo: number | null; origen: string; cambiado_por_email: string | null; creado_en: string }[]).map((h, i) => (
+                  <li key={i}>
+                    {formatoFecha(h.creado_en)} · {h.precio_anterior == null ? "sin precio" : formatoDOP(Number(h.precio_anterior))} → <strong>{h.precio_nuevo == null ? "sin precio" : formatoDOP(Number(h.precio_nuevo))}</strong>
+                    {" "}· {h.origen === "agencia" ? "la agencia" : "el equipo"}{h.cambiado_por_email ? ` (${h.cambiado_por_email})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

@@ -5,6 +5,7 @@ import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { bloquesNuevosPorCortesia } from "@/lib/cortesias-formulario";
 import { LIMITE_FOTOS, PLANES, TIPOS_EVENTO } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
+import { avisarALaAgencia } from "@/lib/avisos-agencia-servidor";
 import { encolarAvisoEquipo } from "@/lib/avisos";
 import { listarArchivos, rutaOriginal } from "@/lib/fotos";
 import { urlBase } from "@/lib/url";
@@ -157,6 +158,11 @@ export async function POST(
       .from("pedidos")
       .update({ estado: "formulario_completado" })
       .eq("id", pedido.id);
+  }
+
+  // Si el pedido es de una agencia, ella también se entera (solo la primera vez que se completa).
+  if (pedido.agencia_id && !formulario.fecha_completado) {
+    await avisarALaAgencia(supabase, pedido.agencia_id as string, "formulario_completo", { cliente: pedido.clientes?.nombre ?? undefined });
   }
 
   // Aviso al equipo por la bandeja de salida (lib/avisos.ts): queda

@@ -20,7 +20,8 @@ const pedido = (o: Partial<FilaPedidoAgencia> & { id: string }): FilaPedidoAgenc
 });
 const base = (o: Partial<DatosPortal> = {}): DatosPortal => ({
   agencia: { id: "a", nombre: "Agencia A", codigo: "agencia-a", modelo: "cupos", comision_pct: null, credito_permitido: false, limite_credito: 0 },
-  pedidos: [], movimientos: [], paquetes: [], abonos: [], historial: [], ...o,
+  pedidos: [], movimientos: [], paquetes: [], abonos: [], historial: [], solicitudes: [],
+  avisos: { formulario_completo: true, publicada: true, cupos_bajos: true }, ...o,
 });
 
 /* ---------- el estado, en palabras de agencia ---------- */
@@ -222,7 +223,7 @@ test("los mensajes de acceso no llevan contraseñas y sí el enlace y el vencimi
 /* ---------- cableado y seguridad en el código ---------- */
 
 test("lo que el portal pide a las vistas es exactamente lo que las vistas exponen", () => {
-  const sql = fuente("supabase/migrations/20261213090000_portal-agencia.sql").replace(/--.*$/gm, "");
+  const sql = (fuente("supabase/migrations/20261213090000_portal-agencia.sql") + "\n" + fuente("supabase/migrations/20261214090000_ventas-portal-agencia.sql")).replace(/--.*$/gm, "");
   const vistaDe = (nombre: string) => sql.slice(sql.indexOf(`view public.${nombre}`)).split(/;\s*\n/)[0];
   const aliasDe = (def: string): string[] => {
     // Columnas de salida: lo que va entre «select» y «from», separadas por comas de primer nivel.
@@ -235,6 +236,7 @@ test("lo que el portal pide a las vistas es exactamente lo que las vistas expone
   const pares: [keyof typeof COLUMNAS, string][] = [
     ["agencia", "v_mi_agencia"], ["pedidos", "v_pedidos_agencia"], ["movimientos", "v_cupos_agencia"],
     ["paquetes", "v_paquetes_agencia"], ["abonos", "v_abonos_agencia"], ["historial", "v_historial_agencia"],
+    ["solicitudes", "v_solicitudes_agencia"],
   ];
   for (const [clave, vista] of pares) {
     const pedidas = COLUMNAS[clave].split(",").map((c) => c.trim()).sort();
@@ -246,8 +248,9 @@ test("el portal de la agencia solo lee vistas, nunca tablas base ni el cliente a
   const cargador = fuente("src/lib/cargar-portal-agencia.ts");
   const desdeVistas = cargador.slice(cargador.indexOf("export async function cargarDesdeVistas"), cargador.indexOf("export async function cargarComoEquipo"));
   const tablas = [...desdeVistas.matchAll(/\.from\("([^"]+)"\)/g)].map((m) => m[1]);
-  assert.ok(tablas.length >= 6);
-  for (const t of tablas) assert.match(t, /^v_.*agencia$/, `cargarDesdeVistas lee «${t}», que no es una vista acotada`);
+  assert.ok(tablas.length >= 7);
+  // Solo vistas acotadas, más su propia fila de cuenta (las preferencias de avisos), que el RLS ya limita a SU cuenta.
+  for (const t of tablas) assert.ok(/^v_.*agencia$/.test(t) || t === "cuentas_agencia", `cargarDesdeVistas lee «${t}», que no es una vista acotada`);
   for (const ruta of ["src/app/agencia/(privado)/[[...ruta]]/page.tsx", "src/app/agencia/(privado)/layout.tsx", "src/app/agencia/(privado)/ganancias/exportar/route.ts", "src/components/agencia/Portal.tsx"]) {
     assert.doesNotMatch(fuente(ruta), /crearClienteAdmin/, `${ruta} no debe usar el cliente administrador`);
   }
@@ -287,12 +290,4 @@ test("activar la agencia es de un solo uso y se deshace si falla", () => {
     const cuerpo = s.slice(s.indexOf(`export async function ${fn}`)).split("export async function")[1] ?? "";
     assert.match(cuerpo, /exigirPermiso\(supabase, "gestionar_cuentas"\)/, fn);
   }
-});
-
-test("«solicitar cupos» no escribe en el libro y limita las solicitudes", () => {
-  const s = fuente("src/lib/acciones-agencia.ts");
-  const cuerpo = s.slice(s.indexOf("export async function solicitarCupos"));
-  assert.doesNotMatch(cuerpo, /agencia_movimientos|agencia_paquetes|agencia_pagos/);
-  assert.match(cuerpo, /rpc\("mi_agencia_id"\)/);
-  assert.match(cuerpo, /pide_cupos:/);
 });

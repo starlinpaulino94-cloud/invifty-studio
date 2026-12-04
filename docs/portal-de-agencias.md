@@ -49,3 +49,54 @@ Botón en la ficha de la agencia → `/agencia/ver/<id>`. Muestra las mismas pan
 - **El acuerdo de uso con aceptación registrada (0.5 / 8.3):** está en borrador a la espera de revisión legal. El portal **no** lo exige todavía para entrar.
 - **Número de WhatsApp de soporte:** `src/config/contacto.ts` está vacío a propósito (lo pone el propietario); mientras tanto el portal dice «el WhatsApp con el que te contactamos».
 - **PDF del estado de cuenta:** se genera con «Imprimir / Guardar como PDF» del navegador (misma pantalla, sin menú), no con un PDF generado en el servidor.
+
+---
+
+# Fase 7: ventas desde el portal y avisos
+
+Migración: `supabase/migrations/20261214090000_ventas-portal-agencia.sql`. Reglas puras: `src/lib/venta-agencia.ts`. Acciones: `src/lib/acciones-venta-agencia.ts`.
+
+**Regla de oro (no cambió):** la agencia **no escribe nunca en la base directamente**. Cada acción comprueba quién es con `mi_agencia_id()` usando SU sesión, valida, y escribe con la clave del servidor solo sobre lo de SU agencia. Las acciones no reciben la agencia del navegador (una prueba lo exige). Un pedido de otra agencia responde «no encontrado», igual que si no existiera.
+
+## «Nueva venta» (7.1)
+
+`/agencia/nueva-venta`: nombre y WhatsApp del cliente, tipo de evento, plan (solo los que tienen cupo, el resto sale deshabilitado), plantilla, fecha y precio de venta (opcionales). Al enviar, en este orden:
+
+1. idempotencia (la misma clave por intento: el doble clic devuelve el mismo enlace y no cobra otro cupo);
+2. comprueba el cupo **antes** de crear nada (sin cupo del plan no se puede enviar; si la agencia es de comisión no gasta cupos);
+3. crea cliente + pedido (`origen = portal_agencia`, canal agencia) + formulario;
+4. gasta el cupo; **si falla, todo se deshace** (la agencia no queda cobrada sin pedido);
+5. avisa al equipo (novedad en el panel y correo) y devuelve el enlace del formulario con el mensaje de WhatsApp listo.
+
+Decisiones que tomé donde el plan no era del todo claro:
+- **Sin cupo no se crea el pedido** (como dice la tarjeta). Es distinto del flujo del equipo, donde un pedido sin cupo queda «pendiente de aprobación»: en el portal la salida es «Solicitar cupos».
+- **El cupo se gasta al registrar la venta**, que es el momento en que se le entrega el formulario al cliente (misma regla de siempre: cupo al enviar el formulario).
+- **Un WhatsApp que ya es de otra persona de Invifty no se reutiliza ni se revela de quién es**: la agencia vería un nombre que ella no escribió. Responde «escríbenos y lo asociamos». Solo se reutiliza la ficha si ya tenía pedidos de esa misma agencia.
+- Hay freno de 40 acciones cada 10 minutos por agencia.
+
+## Editar el precio de venta (7.2)
+
+En el detalle de cada invitación. Rechaza lo absurdo (cero, negativo, no numérico, o más de **100 veces** el precio de lista del plan: `LIMITE_PRECIO_VENTA_VECES_LISTA` en `src/config/mayorista.ts`) y **marca** (sin bloquear) vender por debajo del costo del cupo. La ganancia se actualiza al instante. Cada cambio queda en `precios_venta_historial` (quién, cuándo, de cuánto a cuánto; solo se agrega) y el equipo lo ve en la ficha del pedido. Solo pedidos propios y no cancelados.
+
+⚠️ Los límites de precio (tarjeta 0.6) siguen sin decidir; el tope de 100× es de cordura, no comercial.
+
+## Solicitar cupos y aprobación (7.4)
+
+La agencia pide plan + cantidad → fila en `solicitudes_cupos` (una **pendiente** por agencia y plan; un índice único lo garantiza) y novedad para el equipo. En la ficha de la agencia, el equipo **aprueba** (se convierte en paquete con el precio por invitación que escriba y suma los cupos al libro) o **rechaza con motivo** (la agencia lo ve). Aprobar «reclama» la solicitud primero: dos personas aprobando a la vez no crean dos paquetes, y si el paquete falla la solicitud vuelve a pendiente. Todo el ciclo queda en auditoría. La agencia ve el estado de sus solicitudes en «Cupos».
+
+## Avisos por correo a la agencia (7.3)
+
+Cuando su cliente completa el formulario, cuando su invitación se publica (solo la primera vez) y cuando le quedan 3 cupos o menos de un plan. Salen por la **misma bandeja `avisos`** (con reintentos), con tipo `agencia_*`, y el destinatario es **siempre el correo de la cuenta de esa agencia**, buscado por su `agencia_id`. El correo solo dice lo que el portal ya muestra (nombre del cliente, plan, estado): nunca respuestas del formulario, teléfonos, correos ni el enlace del formulario del cliente.
+
+La agencia apaga cada aviso en «Avisos» (todos encendidos por defecto). No se manda si la cuenta no está activa, si apagó ese aviso o si el envío no está configurado: en ese caso **no falla nada**.
+
+Diferencias con la tarjeta, a propósito:
+- **«Cupo por vencer» no existe**: los cupos no caducan.
+- **Sin correo configurado, el aviso no queda en «Novedades»**: Novedades es la bandeja del equipo y llenarla con avisos de la agencia sería ruido. La agencia ve lo mismo en «Lo que requiere tu atención» de su Resumen.
+- El envío usa la configuración actual (`RESEND_API_KEY` y `NOTIFICACIONES_EMAIL`): igual que el equipo.
+
+## El recorrido completo (7.5)
+
+`supabase/probar-recorrido-agencias.sql` (en cada CI, 18 comprobaciones) recorre en una base real, con dos agencias a la vez: compra de cupos → venta desde el portal → formulario → diseño → publicación → cancelación antes de diseñar (el cupo vuelve) → solicitud de cupos y aprobación. Comprueba **cero cruces** (cada agencia ve solo lo suyo), **cuadre en 0** (libro = comprado − vendido + devuelto; ganancia del portal = ganancia del equipo; un cupo como máximo por pedido), que la agencia ve su invitación **publicada con su enlace** y que repetir una venta no duplica ni cobra dos veces. Una prueba en memoria (`pruebas/venta-agencia.prueba.ts`) hace lo mismo con las funciones puras.
+
+**Lo que esa prueba NO es:** un recorrido real con la aplicación, Supabase de verdad y un celular. Para eso está `docs/recorrido-de-prueba-agencias.md`, que es la **puerta de la Fase 7** y la tienes que hacer tú (o una persona de confianza).

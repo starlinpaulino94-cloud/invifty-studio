@@ -24,3 +24,11 @@ export const PRECIO_MAYORISTA_SUGERIDO: Record<Plan, number> = {
  * mensual sigue sin decidir (tarjeta 0.1), así que el sistema no la impone.
  */
 export const PAQUETE_MINIMO_SUGERIDO = 10;
+
+/**
+ * Cuánto puede valer, como máximo, el precio al que una agencia dice haber
+ * vendido: este número de veces el precio de lista de su plan. Es un tope de
+ * cordura contra un «dedazo» (250000 en vez de 2500), no una regla comercial.
+ * ⚠️ Los límites de precio de venta (tarjeta 0.6) siguen sin decidir; ajústalo aquí.
+ */
+export const LIMITE_PRECIO_VENTA_VECES_LISTA = 100;

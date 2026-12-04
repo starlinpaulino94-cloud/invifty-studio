@@ -4,6 +4,7 @@ import { cargarDesdeVistas } from "@/lib/cargar-portal-agencia";
 import { ahoraEnMs } from "@/lib/agencias";
 import { urlBase } from "@/lib/url";
 import Portal from "@/components/agencia/Portal";
+import { plantillasParaVenta } from "@/lib/plantillas-venta-agencia";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,11 @@ export default async function PaginaAgencia({
       </p>
     );
   }
+  // Las plantillas solo se cargan donde se usan.
+  const plantillas = ruta[0] === "nueva-venta" ? await plantillasParaVenta() : undefined;
   return (
     <Portal
+      plantillas={plantillas}
       ruta={ruta}
       datos={datos}
       base="/agencia"
