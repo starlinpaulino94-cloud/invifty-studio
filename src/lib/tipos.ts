@@ -64,6 +64,12 @@ export interface Pedido {
   /** Cuándo se avisó al equipo de que esta invitación está por vencer. */
   aviso_vencimiento_en: string | null;
   notas: string | null;
+  /** Agencia por cuyo enlace llegó el cliente (si llegó por el espacio de plantillas). */
+  agencia_id?: string | null;
+  /** 'equipo' = lo creó el panel; 'catalogo' = el cliente eligió plantilla solo. */
+  origen?: "equipo" | "catalogo";
+  /** Id de la plantilla que escogió (del sistema o una HTML aprobada). */
+  plantilla_elegida?: string | null;
   creado_en: string;
   actualizado_en: string;
 }

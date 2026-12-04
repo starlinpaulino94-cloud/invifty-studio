@@ -5,14 +5,17 @@ import { crearClienteAdmin } from "./supabase/admin";
 import { exigirPermiso, registrarAccion } from "./auditoria";
 import { registrarError } from "./registro";
 import { BUCKET } from "./fotos";
-import { esInvitacionDeCodigo } from "./codigo";
+import { errorDePesoCodigo, esInvitacionDeCodigo } from "./codigo";
 import { TIPOS_EVENTO } from "./planes";
-import { rutaDeMedioCodigo } from "./codigo-medios";
-import { idsYaAlojados, urlsDeMedios } from "./codigo-medios-servidor";
+import { carpetaDePlantilla, errorDeMedio, esIdDeMedio, rutaDeMedioCodigo, rutaDeMedioDePlantilla } from "./codigo-medios";
+import { idsYaAlojados, idsYaAlojadosDePlantilla, urlsDeMedios, urlsDeMediosDePlantilla } from "./codigo-medios-servidor";
 import {
   aplicarCampos, esPlantillaHtml, idsDeMediosDePlantilla, sanearPlantillaHtml, textosSinVincular,
   type PlantillaHtml,
 } from "./plantilla-html";
+import {
+  cambioDeContenido, estadoDePlantilla, limpiarFicha, type EstadoPlantilla,
+} from "./plantillas-biblioteca";
 
 /**
  * BIBLIOTECA DE PLANTILLAS HTML
@@ -46,12 +49,19 @@ export interface ResumenPlantillaHtml {
   tiposEvento: string[];
   /** Aprobada por el equipo para el catálogo público. */
   demoPublica: boolean;
+  /** Borrador (sin convertir) o lista para usar. */
+  estado: EstadoPlantilla;
+  /** Cuántas veces se ha usado en una invitación. */
+  usos: number;
+  actualizadoEn: string;
+  /** Cuántas partes del diseño están ligadas a una sección del plan. */
+  secciones: number;
 }
 
 export type ResultadoPlantilla<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CARPETA = (id: string) => `plantillas/${id}`;
+const CARPETA = carpetaDePlantilla;
 const NO_ENCONTRADO = /not found|does not exist|no such|404/i;
 
 /** Mensaje claro cuando la migración todavía no se aplicó. */
@@ -94,17 +104,35 @@ async function copiarArchivos(
   return null;
 }
 
-export async function listarPlantillasHtml(): Promise<ResultadoPlantilla<{ plantillas: ResumenPlantillaHtml[] }>> {
+export async function listarPlantillasHtml(
+  opciones: { soloListas?: boolean } = {}
+): Promise<ResultadoPlantilla<{ plantillas: ResumenPlantillaHtml[] }>> {
   try {
     const supabase = await crearClienteServidor();
     await exigirPermiso(supabase, "editar_invitaciones");
 
     const { data, error } = await supabase
       .from("plantillas_html")
-      .select("id, nombre, descripcion, creado_en, campos, valores, tipos_evento, demo_publica")
-      .order("creado_en", { ascending: false })
-      .limit(100);
+      .select("id, nombre, descripcion, creado_en, actualizado_en, codigo_html, campos, valores, tipos_evento, demo_publica")
+      .order("actualizado_en", { ascending: false })
+      .limit(300);
     if (error) return { ok: false, error: mensajeDeError(error.message) };
+
+    // Cuántas veces se usó cada una: la auditoría guarda cada «usar».
+    const conteo = new Map<string, number>();
+    const ids = (data ?? []).map((f) => f.id as string);
+    if (ids.length) {
+      const { data: usos } = await supabase
+        .from("auditoria")
+        .select("entidad_id")
+        .eq("accion", "plantilla_html:usar")
+        .in("entidad_id", ids)
+        .limit(5000);
+      for (const u of usos ?? []) {
+        const id = (u as { entidad_id: string }).entidad_id;
+        conteo.set(id, (conteo.get(id) ?? 0) + 1);
+      }
+    }
 
     const plantillas = (data ?? []).map((fila) => {
       const pl = sanearPlantillaHtml({ campos: fila.campos, valores: fila.valores });
@@ -122,9 +150,13 @@ export async function listarPlantillasHtml(): Promise<ResultadoPlantilla<{ plant
         imagenes: pl?.campos.filter((c) => c.tipo === "imagen").length ?? 0,
         tiposEvento: Array.isArray(fila.tipos_evento) ? (fila.tipos_evento as string[]) : [],
         demoPublica: fila.demo_publica === true,
+        estado: estadoDePlantilla(fila),
+        usos: conteo.get(fila.id as string) ?? 0,
+        actualizadoEn: (fila.actualizado_en as string | null) ?? (fila.creado_en as string),
+        secciones: pl?.campos.filter((c) => c.tipo === "seccion" && c.seccion).length ?? 0,
       };
     });
-    return { ok: true, plantillas };
+    return { ok: true, plantillas: opciones.soloListas ? plantillas.filter((p) => p.estado === "lista") : plantillas };
   } catch (e) {
     return { ok: false, error: mensajeDeError(e) };
   }
@@ -356,6 +388,350 @@ export async function publicarPlantillaHtml(plantillaId: string, publica: boolea
     return { ok: true };
   } catch (e) {
     registrarError("plantillas-html", e, { plantilla: plantillaId });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/* ============================================================
+   EL MÓDULO DE PLANTILLAS: CREAR, EDITAR, DUPLICAR
+   ============================================================
+   Hasta aquí una plantilla solo nacía de una invitación. Con el módulo de
+   Plantillas se crea directo, sin pedido: el equipo pega el HTML que hizo
+   fuera del sistema, lo convierte en plantilla editable y la deja lista para
+   usar en cualquier invitación. Todo con el permiso de editar invitaciones,
+   comprobado aquí.
+*/
+
+export interface FilaPlantillaHtml {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  codigoHtml: string;
+  /** Solo si el código ya está convertido en plantilla editable. */
+  plantillaHtml: PlantillaHtml | null;
+  tiposEvento: string[];
+  demoPublica: boolean;
+  estado: EstadoPlantilla;
+  creadoEn: string;
+  actualizadoEn: string;
+  creadaPor: string | null;
+}
+
+/** Crea una plantilla vacía (borrador): nombre y para qué eventos sirve. El código se pega después. */
+export async function crearPlantillaHtml(entrada: {
+  nombre: string;
+  descripcion?: string;
+  tiposEvento?: string[];
+}): Promise<ResultadoPlantilla<{ id: string }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "editar_invitaciones");
+
+    const limpia = limpiarFicha(entrada);
+    if (!limpia.ok) return { ok: false, error: limpia.error };
+    const { nombre, descripcion, tiposEvento } = limpia.ficha;
+
+    const { data, error } = await supabase
+      .from("plantillas_html")
+      .insert({
+        nombre, descripcion, tipos_evento: tiposEvento,
+        codigo_html: "", campos: [], valores: {},
+        creada_por: quien.id, creada_por_email: quien.email,
+      })
+      .select("id")
+      .single();
+    if (error || !data) return { ok: false, error: mensajeDeError(error?.message ?? "No se pudo crear.") };
+
+    await registrarAccion(supabase, quien, "plantilla_html:crear", "plantilla_html", data.id, { nombre, origen: "modulo" });
+    return { ok: true, id: data.id };
+  } catch (e) {
+    registrarError("plantillas-html", e, { paso: "crear" });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/** Una plantilla completa para el editor, con las direcciones de sus archivos para la vista previa. */
+export async function cargarPlantillaHtml(
+  plantillaId: string
+): Promise<ResultadoPlantilla<{ plantilla: FilaPlantillaHtml; archivos: Record<string, string> }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+
+    const { data: fila, error } = await supabase.from("plantillas_html").select("*").eq("id", plantillaId).single();
+    if (error || !fila) return { ok: false, error: mensajeDeError(error?.message ?? "Plantilla no encontrada.") };
+
+    const pl = sanearPlantillaHtml({ campos: fila.campos, valores: fila.valores });
+    const convertida = esPlantillaHtml(pl) ? pl : null;
+    const codigo = (fila.codigo_html as string) ?? "";
+
+    const ids = convertida ? idsDeMediosDePlantilla(codigo, convertida) : idsDeMediosDePlantilla(codigo, { campos: [], valores: {} });
+    const archivos = await urlsDeMediosDePlantilla(crearClienteAdmin(), plantillaId, ids);
+
+    return {
+      ok: true,
+      archivos,
+      plantilla: {
+        id: fila.id,
+        nombre: fila.nombre,
+        descripcion: fila.descripcion ?? null,
+        codigoHtml: codigo,
+        plantillaHtml: convertida,
+        tiposEvento: Array.isArray(fila.tipos_evento) ? fila.tipos_evento : [],
+        demoPublica: fila.demo_publica === true,
+        estado: estadoDePlantilla(fila),
+        creadoEn: fila.creado_en,
+        actualizadoEn: fila.actualizado_en ?? fila.creado_en,
+        creadaPor: fila.creada_por_email ?? null,
+      },
+    };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "cargar" });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/**
+ * Guarda la ficha y el contenido de una plantilla. El código llega ya
+ * liviano: sus imágenes y videos se subieron aparte (los marcadores
+ * `{{MEDIO_…}}` viajan en su lugar), igual que en una invitación.
+ *
+ * Si la plantilla estaba publicada en el catálogo público y cambia lo que se
+ * VE, se retira del catálogo: alguien la aprobó confirmando que no traía datos
+ * de nadie, y esa aprobación era de OTRA versión.
+ */
+export async function guardarPlantillaHtml(
+  plantillaId: string,
+  entrada: {
+    nombre: string;
+    descripcion?: string;
+    tiposEvento?: string[];
+    codigoHtml: string;
+    plantillaHtml?: PlantillaHtml | null;
+  }
+): Promise<ResultadoPlantilla<{ estado: EstadoPlantilla; retiradaDelCatalogo: boolean }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+
+    const limpia = limpiarFicha(entrada);
+    if (!limpia.ok) return { ok: false, error: limpia.error };
+    const { nombre, descripcion, tiposEvento } = limpia.ficha;
+
+    const codigo = typeof entrada.codigoHtml === "string" ? entrada.codigoHtml : "";
+    const errorPeso = errorDePesoCodigo(codigo, { contandoMedios: true });
+    if (errorPeso) return { ok: false, error: errorPeso };
+
+    // Convertida: lleva campos. Sin convertir (o sin código): borrador, sin campos.
+    const pl = codigo.trim() ? sanearPlantillaHtml(entrada.plantillaHtml) : undefined;
+    const convertida = esPlantillaHtml(pl) ? pl : undefined;
+
+    const { data: previa } = await supabase
+      .from("plantillas_html")
+      .select("codigo_html, campos, valores, demo_publica")
+      .eq("id", plantillaId)
+      .single();
+    if (!previa) return { ok: false, error: "Plantilla no encontrada." };
+
+    const cambio = cambioDeContenido(previa, { codigo, plantilla: convertida });
+    const retirar = previa.demo_publica === true && cambio;
+
+    const { error } = await supabase
+      .from("plantillas_html")
+      .update({
+        nombre, descripcion, tipos_evento: tiposEvento,
+        codigo_html: codigo,
+        campos: convertida?.campos ?? [],
+        valores: convertida?.valores ?? {},
+        ...(retirar ? { demo_publica: false } : {}),
+        actualizado_en: new Date().toISOString(),
+      })
+      .eq("id", plantillaId);
+    if (error) return { ok: false, error: mensajeDeError(error.message) };
+
+    await registrarAccion(supabase, quien, "plantilla_html:guardar", "plantilla_html", plantillaId, {
+      nombre, cambioDeContenido: cambio, retiradaDelCatalogo: retirar,
+    });
+    return {
+      ok: true,
+      estado: convertida ? "lista" : "borrador",
+      retiradaDelCatalogo: retirar,
+    };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "guardar" });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/** Una copia para partir de ella: mismo código y archivos, nombre nuevo, y nunca pública. */
+export async function duplicarPlantillaHtml(plantillaId: string): Promise<ResultadoPlantilla<{ id: string; nombre: string }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+
+    const { data: fila } = await supabase.from("plantillas_html").select("*").eq("id", plantillaId).single();
+    if (!fila) return { ok: false, error: "Plantilla no encontrada." };
+
+    const sufijo = " (copia)";
+    const nombre = `${String(fila.nombre).slice(0, 80 - sufijo.length)}${sufijo}`;
+    const { data: nueva, error } = await supabase
+      .from("plantillas_html")
+      .insert({
+        nombre,
+        descripcion: fila.descripcion ?? null,
+        codigo_html: fila.codigo_html,
+        campos: fila.campos,
+        valores: fila.valores,
+        tipos_evento: fila.tipos_evento ?? [],
+        creada_por: quien.id,
+        creada_por_email: quien.email,
+      })
+      .select("id")
+      .single();
+    if (error || !nueva) return { ok: false, error: mensajeDeError(error?.message ?? "No se pudo duplicar.") };
+
+    // Sus archivos, a la carpeta de la copia: si no se pueden copiar, no queda una copia rota.
+    const admin = crearClienteAdmin();
+    const { data: archivos } = await admin.storage.from(BUCKET).list(CARPETA(plantillaId), { limit: 1000 });
+    const falla = await copiarArchivos(
+      admin,
+      (archivos ?? []).map((a) => ({ desde: `${CARPETA(plantillaId)}/${a.name}`, hacia: `${CARPETA(nueva.id)}/${a.name}` }))
+    );
+    if (falla) {
+      await supabase.from("plantillas_html").delete().eq("id", nueva.id);
+      return { ok: false, error: falla };
+    }
+
+    await registrarAccion(supabase, quien, "plantilla_html:duplicar", "plantilla_html", nueva.id, {
+      origen: plantillaId, nombre,
+    });
+    return { ok: true, id: nueva.id, nombre };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "duplicar" });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+/* ---------- Los archivos de una plantilla (subida directa) ---------- */
+
+export interface PermisoSubidaPlantilla {
+  id: string;
+  ruta: string;
+  token: string;
+}
+
+/**
+ * El permiso de subida de los archivos de una plantilla: igual que con una
+ * invitación (el navegador sube directo al almacenamiento, sin pasar por una
+ * función, así que no hay tope de 4,5 MB), pero a la carpeta de la plantilla.
+ * La ruta sale de aquí, nunca del navegador.
+ */
+export async function prepararSubidaMediosDePlantilla(
+  plantillaId: string,
+  pedidos: { id: string; mime: string; bytes: number }[]
+): Promise<
+  | { ok: true; bucket: string; permisos: PermisoSubidaPlantilla[]; yaAlojados: string[] }
+  | { ok: false; error: string }
+> {
+  try {
+    const supabase = await crearClienteServidor();
+    await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+    if (!Array.isArray(pedidos) || pedidos.length === 0) return { ok: true, bucket: BUCKET, permisos: [], yaAlojados: [] };
+    if (pedidos.length > 60) return { ok: false, error: "Demasiados archivos en un solo código (máximo 60)." };
+
+    const { data: existe } = await supabase.from("plantillas_html").select("id").eq("id", plantillaId).single();
+    if (!existe) return { ok: false, error: "Plantilla no encontrada." };
+
+    for (const p of pedidos) {
+      if (!esIdDeMedio(String(p.id))) return { ok: false, error: "Identificador de archivo inválido." };
+      const problema = errorDeMedio(String(p.mime), Number(p.bytes));
+      if (problema) return { ok: false, error: problema };
+    }
+
+    const admin = crearClienteAdmin();
+    const alojados = await idsYaAlojadosDePlantilla(admin, plantillaId, pedidos.map((p) => p.id));
+    const permisos: PermisoSubidaPlantilla[] = [];
+    for (const p of pedidos) {
+      if (alojados.has(p.id)) continue;
+      const ruta = rutaDeMedioDePlantilla(plantillaId, p.id);
+      const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(ruta);
+      if (error || !data) return { ok: false, error: `No se pudo preparar la subida: ${error?.message ?? "sin detalle"}` };
+      permisos.push({ id: p.id, ruta, token: data.token });
+    }
+    return { ok: true, bucket: BUCKET, permisos, yaAlojados: [...alojados] };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "subida" });
+    return { ok: false, error: `No se pudo preparar la subida: ${(e as Error).message}`.slice(0, 300) };
+  }
+}
+
+/** Direcciones de lectura de archivos de la plantilla, para la vista previa tras subirlos. */
+export async function urlsDeMediosDeLaPlantilla(plantillaId: string, ids: string[]): Promise<Record<string, string>> {
+  try {
+    const supabase = await crearClienteServidor();
+    await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return {};
+    const limpios = (Array.isArray(ids) ? ids : []).filter((i) => esIdDeMedio(String(i)));
+    return await urlsDeMediosDePlantilla(crearClienteAdmin(), plantillaId, limpios);
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "urls" });
+    return {};
+  }
+}
+
+/* ---------- Usarla desde el módulo ---------- */
+
+export interface InvitacionParaUsar {
+  id: string;
+  slug: string;
+  estado: string;
+  /** ¿Ya es una invitación de código propio? */
+  esCodigo: boolean;
+  cliente: string;
+  tipoEvento: string;
+  plan: string;
+}
+
+/**
+ * Las invitaciones a las que se puede aplicar una plantilla: las más
+ * recientes que no están bloqueadas por la aprobación del cliente.
+ */
+export async function invitacionesParaUsar(): Promise<ResultadoPlantilla<{ invitaciones: InvitacionParaUsar[] }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    await exigirPermiso(supabase, "editar_invitaciones");
+
+    const { data, error } = await supabase
+      .from("invitaciones")
+      .select("id, slug, estado, plantilla, pedidos(tipo_evento, plan, clientes(nombre))")
+      .is("bloqueada_en", null)
+      .order("creado_en", { ascending: false })
+      .limit(80);
+    if (error) return { ok: false, error: error.message.slice(0, 200) };
+
+    type Cruda = {
+      id: string; slug: string; estado: string; plantilla: string;
+      pedidos: { tipo_evento: string; plan: string; clientes: { nombre: string } | { nombre: string }[] | null } | null;
+    };
+    const invitaciones = ((data ?? []) as unknown as Cruda[]).map((i) => {
+      const c = i.pedidos?.clientes;
+      return {
+        id: i.id,
+        slug: i.slug,
+        estado: i.estado,
+        esCodigo: esInvitacionDeCodigo(i.plantilla),
+        cliente: (Array.isArray(c) ? c[0]?.nombre : c?.nombre) ?? "Cliente",
+        tipoEvento: i.pedidos?.tipo_evento ?? "otro",
+        plan: i.pedidos?.plan ?? "",
+      };
+    });
+    return { ok: true, invitaciones };
+  } catch (e) {
+    registrarError("plantillas-html", e, { paso: "invitaciones" });
     return { ok: false, error: mensajeDeError(e) };
   }
 }

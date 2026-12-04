@@ -3,6 +3,7 @@ import {
   extraerMediosEmbebidos, tieneMediosEmbebidos,
 } from "@/lib/codigo-medios";
 import { prepararSubidaMedios, urlsDeMediosDeInvitacion } from "@/lib/acciones-codigo-medios";
+import { prepararSubidaMediosDePlantilla, urlsDeMediosDeLaPlantilla } from "@/lib/acciones-plantillas-html";
 
 /**
  * Saca del HTML pegado sus imágenes, videos, música y tipografías
@@ -16,8 +17,8 @@ import { prepararSubidaMedios, urlsDeMediosDeInvitacion } from "@/lib/acciones-c
  * Si algo falla a la mitad no se toca el HTML de quien llama: lo ya subido
  * se queda (el id sale del contenido, así que reintentar no duplica).
  */
-export async function alojarMediosDelCodigo(
-  invitacionId: string,
+async function alojarMedios(
+  destino: DestinoDeMedios,
   html: string,
   avisar: (texto: string) => void
 ): Promise<
@@ -40,8 +41,7 @@ export async function alojarMediosDelCodigo(
     };
   }
 
-  const permiso = await prepararSubidaMedios(
-    invitacionId,
+  const permiso = await destino.preparar(
     extraido.medios.map((m) => ({ id: m.id, mime: m.mime, bytes: m.bytes.length }))
   );
   if (!permiso.ok) return { ok: false, error: permiso.error };
@@ -71,6 +71,50 @@ export async function alojarMediosDelCodigo(
     }
   }
 
-  const archivos = await urlsDeMediosDeInvitacion(invitacionId, extraido.medios.map((m) => m.id));
+  const archivos = await destino.urls(extraido.medios.map((m) => m.id));
   return { ok: true, html: extraido.html, archivos };
+}
+
+
+/** A dónde van los archivos: la carpeta de un pedido o la de una plantilla. */
+interface DestinoDeMedios {
+  preparar: (
+    pedidos: { id: string; mime: string; bytes: number }[]
+  ) => Promise<
+    | { ok: true; bucket: string; permisos: { id: string; ruta: string; token: string }[]; yaAlojados: string[] }
+    | { ok: false; error: string }
+  >;
+  urls: (ids: string[]) => Promise<Record<string, string>>;
+}
+
+/** Los archivos del código de una INVITACIÓN (carpeta de su pedido). */
+export function alojarMediosDelCodigo(
+  invitacionId: string,
+  html: string,
+  avisar: (texto: string) => void
+) {
+  return alojarMedios(
+    {
+      preparar: (pedidos) => prepararSubidaMedios(invitacionId, pedidos),
+      urls: (ids) => urlsDeMediosDeInvitacion(invitacionId, ids),
+    },
+    html,
+    avisar
+  );
+}
+
+/** Los archivos del código de una PLANTILLA de la biblioteca (su propia carpeta). */
+export function alojarMediosDeLaPlantilla(
+  plantillaId: string,
+  html: string,
+  avisar: (texto: string) => void
+) {
+  return alojarMedios(
+    {
+      preparar: (pedidos) => prepararSubidaMediosDePlantilla(plantillaId, pedidos),
+      urls: (ids) => urlsDeMediosDeLaPlantilla(plantillaId, ids),
+    },
+    html,
+    avisar
+  );
 }

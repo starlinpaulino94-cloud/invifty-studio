@@ -7,19 +7,21 @@ import { esDelEquipo } from "@/lib/sesion";
 import { isoDesdeHace } from "@/lib/errores";
 import { cerrarSesion } from "@/lib/acciones";
 import {
-  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search, AlertTriangle,
+  LayoutDashboard, PlusCircle, Users, CalendarClock, BarChart3, LogOut, Palette, Wrench, Inbox, Globe, Search, AlertTriangle, BellRing, Handshake,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 const NAV = [
   { href: "/panel", etiqueta: "Tablero", Icono: LayoutDashboard },
+  { href: "/panel/novedades", etiqueta: "Novedades", Icono: BellRing },
   { href: "/panel/buscar", etiqueta: "Buscar", Icono: Search },
   { href: "/panel/pedidos/nuevo", etiqueta: "Crear pedido", Icono: PlusCircle },
   { href: "/panel/plantillas", etiqueta: "Plantillas", Icono: Palette },
   { href: "/panel/clientes", etiqueta: "Clientes", Icono: Users },
   { href: "/panel/leads", etiqueta: "Leads", Icono: Inbox },
   { href: "/panel/demos", etiqueta: "Demos", Icono: Globe },
+  { href: "/panel/agencias", etiqueta: "Agencias", Icono: Handshake },
   { href: "/panel/vencimientos", etiqueta: "Vencimientos", Icono: CalendarClock },
   { href: "/panel/metricas", etiqueta: "Métricas", Icono: BarChart3 },
   { href: "/panel/mantenimiento", etiqueta: "Mantenimiento", Icono: Wrench },
@@ -89,6 +91,19 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     erroresAbiertos = 0;
   }
 
+  // Novedades sin ver: la insignia dorada del menú. Si la migración aún no
+  // corrió, simplemente no hay insignia.
+  let novedadesSinVer = 0;
+  try {
+    const { count } = await supabase
+      .from("novedades")
+      .select("id", { count: "exact", head: true })
+      .is("vista_en", null);
+    novedadesSinVer = count ?? 0;
+  } catch {
+    novedadesSinVer = 0;
+  }
+
   return (
     <div className="min-h-dvh bg-gray-50 flex flex-col lg:flex-row">
       {/* Barra lateral / superior
@@ -121,6 +136,14 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             >
               <Icono className="w-4 h-4 text-[#D4AF37]" />
               {etiqueta}
+              {href === "/panel/novedades" && novedadesSinVer > 0 && (
+                <span
+                  aria-label={`${novedadesSinVer} novedades sin ver`}
+                  className="ml-auto rounded-full bg-[#D4AF37] text-black text-[10px] font-bold px-1.5 min-w-[18px] text-center py-0.5"
+                >
+                  {novedadesSinVer > 99 ? "99+" : novedadesSinVer}
+                </span>
+              )}
               {href === "/panel/errores" && erroresAbiertos > 0 && (
                 <span
                   aria-label={`${erroresAbiertos} errores abiertos`}

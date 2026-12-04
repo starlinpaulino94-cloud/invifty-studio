@@ -43,10 +43,19 @@ export const maxDuration = 300;
 
 export default async function PaginaEditorInvitacion({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ plantilla?: string }>;
 }) {
   const { id } = await params;
+  // «Usar en una invitación», desde el módulo de Plantillas: llega el id de la plantilla.
+  const { plantilla: plantillaPedida } = await searchParams;
+  const plantillaAUsar =
+    typeof plantillaPedida === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plantillaPedida)
+      ? plantillaPedida
+      : undefined;
 
   const supabase = await crearClienteServidor();
   const { data } = await supabase
@@ -187,6 +196,7 @@ export default async function PaginaEditorInvitacion({
       />
 
       <EditorInvitacion
+        plantillaAUsar={invitacion.bloqueada_en ? undefined : plantillaAUsar}
         invitacionId={invitacion.id}
         slugInicial={invitacion.slug}
         dominioInicial={invitacion.dominio ?? null}

@@ -9,6 +9,7 @@ import {
   PLANES, EXTRAS, TIPOS_EVENTO, formatoDOP, formatoFecha, nombreEstado, mensajeWhatsAppFormulario,
 } from "@/lib/planes";
 import { construirFormulario, contextoDePedido, preguntaVisible } from "@/config/formularios";
+import { PLANTILLAS } from "@/config/plantillas";
 import { formatearValor, textoDeBloque } from "@/lib/respuestas";
 import { Cliente, Confirmacion, EstadoPedido, Formulario, Invitacion, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import Confirmaciones from "@/components/panel/Confirmaciones";
@@ -26,7 +27,7 @@ import {
   SelectorEstado, BotonCopiar, BotonMensajeWhatsApp, BotonAnularPago,
 } from "@/components/panel/Interactivos";
 import {
-  ArrowLeft, Phone, Mail, Link2, StickyNote, Wallet, Image as ImageIcon, Download, Sparkles, FileText, Wand2, PenLine,
+  ArrowLeft, Phone, Mail, Link2, StickyNote, Wallet, Image as ImageIcon, Download, Sparkles, FileText, Wand2, PenLine, Palette,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +108,25 @@ export default async function FichaPedido({
   };
   const cliente = pedido.clientes;
   const formulario = pedido.formularios?.[0];
+
+  // Si el cliente llegó solo desde el espacio de plantillas: de qué agencia y qué eligió.
+  // Cada consulta falla sola si su migración no corrió: la ficha clásica nunca se cae.
+  let origenCatalogo: { agencia: string | null; plantilla: string } | null = null;
+  if (pedido.origen === "catalogo") {
+    let agencia: string | null = null;
+    if (pedido.agencia_id) {
+      const { data: ag } = await supabase.from("agencias").select("nombre").eq("id", pedido.agencia_id).maybeSingle();
+      agencia = (ag?.nombre as string | undefined) ?? null;
+    }
+    let plantilla = pedido.plantilla_elegida ?? "—";
+    const delSistema = PLANTILLAS.find((p) => p.id === pedido.plantilla_elegida);
+    if (delSistema) plantilla = delSistema.nombre;
+    else if (pedido.plantilla_elegida) {
+      const { data: h } = await supabase.from("plantillas_html").select("nombre").eq("id", pedido.plantilla_elegida).maybeSingle();
+      plantilla = (h?.nombre as string | undefined) ?? "Plantilla HTML (ya no existe)";
+    }
+    origenCatalogo = { agencia, plantilla };
+  }
   const pagos = (pedido.pagos ?? []).sort(
     (a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
   );
@@ -259,6 +279,16 @@ export default async function FichaPedido({
               {TIPOS_EVENTO[pedido.tipo_evento as TipoEvento]} · Plan {PLANES[pedido.plan as Plan].nombre} ·{" "}
               {pedido.fecha_evento ? `Evento: ${formatoFecha(pedido.fecha_evento)}` : "Sin fecha de evento"}
             </p>
+            {origenCatalogo && (
+              <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs bg-[#FBF6E6] text-[#7A5F14] rounded-xl px-3 py-2">
+                <Palette className="w-3.5 h-3.5" />
+                <span>
+                  Eligió <strong>«{origenCatalogo.plantilla}»</strong> en el espacio de plantillas
+                  {origenCatalogo.agencia && <> · Agencia <strong>{origenCatalogo.agencia}</strong></>}
+                  {" "}· El plan y el precio están por confirmar con el cliente
+                </span>
+              </p>
+            )}
             <div className="flex flex-wrap gap-3 mt-3 text-xs text-gray-600">
               <a
                 href={`https://wa.me/${cliente.telefono}`}

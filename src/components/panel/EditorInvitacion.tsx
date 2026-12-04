@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { EFECTOS_POR_DEFECTO } from "@/lib/tipos";
 import type { Cortesia, DatosInvitacion, EstadoInvitacion, FotoInvitacion } from "@/lib/tipos";
 import GestorFotos from "./GestorFotos";
@@ -20,6 +20,7 @@ import { COLORES_VESTIMENTA, sanearColoresVestimenta } from "@/config/vestimenta
 import { PLANTILLAS } from "@/config/plantillas";
 import { escribirEnRuta } from "@/lib/rutas";
 import { alojarMediosDelCodigo } from "./alojarMediosCodigo";
+import { usarPlantillaHtml } from "@/lib/acciones-plantillas-html";
 import { slugConSufijo, tieneSufijo } from "@/lib/slug";
 import { normalizarDominio } from "@/lib/dominios";
 import {
@@ -38,6 +39,7 @@ const input =
 const label = "block text-xs font-semibold text-gray-600 mb-1.5";
 
 export default function EditorInvitacion({
+  plantillaAUsar,
   invitacionId,
   slugInicial,
   dominioInicial,
@@ -54,6 +56,8 @@ export default function EditorInvitacion({
   capacidadesContratadas,
   cortesiasIniciales,
 }: {
+  /** Plantilla de la biblioteca que el equipo eligió en el módulo de Plantillas: se aplica al abrir. */
+  plantillaAUsar?: string;
   invitacionId: string;
   slugInicial: string;
   /** Dominio propio del cliente, si compró el extra. */
@@ -252,6 +256,42 @@ export default function EditorInvitacion({
     setDatos((d) => ({ ...d, plantillaHtml: p.plantillaHtml }));
     setArchivosCodigo((previos) => ({ ...previos, ...p.archivos }));
   };
+
+  /**
+   * Llegar desde «Usar en una invitación» (módulo de Plantillas): se aplica la
+   * plantilla elegida al abrir. Igual que desde la biblioteca, NO se guarda
+   * nada: el equipo la revisa y pulsa «Guardar cambios». Una sola vez, aunque
+   * React monte el efecto dos veces en desarrollo.
+   */
+  const yaAplicada = useRef(false);
+  useEffect(() => {
+    if (!plantillaAUsar || yaAplicada.current) return;
+    yaAplicada.current = true;
+    if (
+      codigoInicial?.trim() &&
+      !window.confirm(
+        "Esta invitación ya tiene código. Si sigues, la plantilla elegida lo reemplaza " +
+        "(no se guarda hasta que pulses «Guardar cambios»). ¿Continuar?"
+      )
+    ) return;
+    void usarPlantillaHtml(invitacionId, plantillaAUsar).then((r) => {
+      if (!r.ok) {
+        setMensaje({ tipo: "error", texto: r.error });
+        return;
+      }
+      setPlantilla(PLANTILLA_CODIGO);
+      setCodigoHtml(r.codigoHtml);
+      setDatos((d) => ({ ...d, plantillaHtml: r.plantillaHtml }));
+      setArchivosCodigo((previos) => ({ ...previos, ...r.archivos }));
+      setMensaje({
+        tipo: "ok",
+        texto:
+          `Plantilla «${r.nombre}» aplicada. ` +
+          (r.textosPorRevisar > 0 ? `${r.textosPorRevisar} textos vienen de la plantilla original: revísalos en «Personalizar». ` : "") +
+          "Pulsa «Guardar cambios» para conservarla.",
+      });
+    });
+  }, [plantillaAUsar, invitacionId, codigoInicial]);
 
   const guardar = () =>
     startGuardar(async () => {
