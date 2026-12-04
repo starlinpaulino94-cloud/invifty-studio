@@ -67,6 +67,12 @@ export interface Pedido {
   notas: string | null;
   /** Agencia por cuyo enlace llegó el cliente (si llegó por el espacio de plantillas). */
   agencia_id?: string | null;
+  /** A cuánto vendió la agencia esta invitación (lo declara ella); null = sin dato. */
+  precio_venta_agencia?: number | null;
+  /** Lo que le costó a la agencia el cupo gastado, congelado al gastarlo. */
+  costo_cupo?: number | null;
+  /** Plan del cupo que tiene gastado (null = ninguno). */
+  cupo_plan?: Plan | null;
   /** 'equipo' = lo creó el panel; 'catalogo' = el cliente eligió plantilla solo. */
   origen?: "equipo" | "catalogo";
   /** Id de la plantilla que escogió (del sistema o una HTML aprobada). */

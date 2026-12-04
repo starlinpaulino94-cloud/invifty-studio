@@ -35,10 +35,18 @@ export async function corregirCanal(
 
     const { data: antes } = await supabase
       .from("pedidos")
-      .select("canal, canal_detalle, agencia_id")
+      .select("canal, canal_detalle, agencia_id, cupo_plan")
       .eq("id", pedidoId)
       .single();
     if (!antes) return { ok: false, error: "Pedido no encontrado." };
+
+    // Un pedido que ya gastó un cupo no cambia de agencia a escondidas: el cupo es de la agencia actual.
+    if (antes.cupo_plan && (antes.agencia_id ?? null) !== canal.agenciaId) {
+      return {
+        ok: false,
+        error: "Este pedido ya gastó un cupo de su agencia actual. Para cambiarlo de agencia, cancela el pedido (el cupo vuelve si aún no se diseñó) o ajusta los cupos de ambas agencias con un motivo.",
+      };
+    }
 
     const mismoCanal =
       antes.canal === canal.canal &&

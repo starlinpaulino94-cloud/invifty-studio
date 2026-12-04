@@ -332,7 +332,12 @@ test("exportar canales exige sesión y usa el cliente de sesión (el RLS filtra)
   assert.match(src, /text\/csv; charset=utf-8/);
 });
 
-test("la ficha de agencia no promete lo que aún no existe", () => {
+test("la ficha de agencia enseña sus cupos y cuenta, y no promete el portal que aún no existe", () => {
   const src = readFileSync(path.join(raiz, "src/app/panel/agencias/[id]/page.tsx"), "utf8");
-  assert.match(src, /Fases 5 y 6/);
+  assert.match(src, /Cupos por plan/);
+  assert.match(src, /Estado de cuenta/);
+  assert.match(src, /Libro de movimientos/);
+  // «Entrar como la agencia» es de la Fase 6: se dice claro, no se finge.
+  assert.match(src, /Fase 6/);
+  assert.doesNotMatch(src, /<button[^>]*>[^<]*Entrar como/);
 });

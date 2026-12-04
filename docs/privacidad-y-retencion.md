@@ -28,6 +28,7 @@ y claves antes de escribir un log).
 | Entradas (recepción) | `entradas` | 6 meses después del evento | Historial operativo del día del evento |
 | Visitas | `visitas` | 12 meses | Ya son anónimas (hash irreversible por invitación, sin IP) |
 | Visitas al espacio de plantillas | `visitas_espacio` | 13 meses crudas; después solo el resumen diario por canal y agencia (`visitas_espacio_resumen`) | Medir qué canal trae gente; sin IP ni cookie: hash que cambia cada día. Lo purga el repaso diario con `purgar_visitas_espacio()` |
+| Libro de cupos, paquetes y abonos de agencias | `agencia_movimientos`, `agencia_paquetes`, `agencia_pagos` | 10 años; nunca se borran (los paquetes y abonos se anulan con motivo) | Son registro financiero de la agencia, como los pagos. No guardan datos personales del cliente final: el libro apunta al pedido solo por su id, sin clave foránea, así que si el cliente pide borrar sus datos el movimiento queda sin nombre |
 | Versiones y revisiones | `versiones`, `revisiones`, `comentarios` | Mientras exista la invitación | Evidencia de qué se aprobó; se va con la invitación (cascade) |
 | Auditoría e historial | `auditoria`, `historial_estados` | 5 años | Trazabilidad de acciones sensibles; inmutables por diseño |
 | Generaciones de IA | `generaciones` | 24 meses | Costos y calidad del proveedor; sin datos de contacto dentro |

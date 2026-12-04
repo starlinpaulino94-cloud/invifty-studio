@@ -22,7 +22,7 @@ import { puede, rolValido, type Permiso, type RolEquipo } from "./roles";
  * de invitados ni notas personales.
  */
 
-interface Firmante {
+export interface Firmante {
   id: string;
   email: string | null;
   rol: RolEquipo;

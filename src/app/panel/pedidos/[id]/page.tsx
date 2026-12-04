@@ -25,6 +25,7 @@ import { balancePagos, desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO
 import EnviarFormulario from "@/components/panel/EnviarFormulario";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
 import CorregirCanal from "@/components/panel/CorregirCanal";
+import PrecioDeVentaAgencia from "@/components/panel/PrecioDeVentaAgencia";
 import { PLATAFORMAS_ANUNCIO } from "@/lib/canales";
 import { BUCKET, HORAS_FIRMA, listarArchivos, rutaOriginal, urlsDeFoto } from "@/lib/fotos";
 import {
@@ -381,6 +382,24 @@ export default async function FichaPedido({
           </p>
         )}
       </div>
+
+      {/* Pedido de una agencia: su cupo y a cuánto vendió ella */}
+      {pedido.agencia_id && (
+        <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
+          <h2 className="font-serif text-lg text-gray-900">Agencia: cupo y precio de venta</h2>
+          <p className="text-sm text-gray-600 mt-1 mb-4">
+            {pedido.cupo_plan
+              ? <>Cupo <strong>gastado</strong> del plan {PLANES[pedido.cupo_plan as Plan]?.nombre ?? pedido.cupo_plan}
+                  {pedido.costo_cupo != null ? ` (le costó ${formatoDOP(Number(pedido.costo_cupo))})` : ""}.</>
+              : <>Todavía <strong>no ha gastado cupo</strong>: se gasta al confirmar el pago y enviar el formulario.</>}
+          </p>
+          <PrecioDeVentaAgencia
+            pedidoId={pedido.id}
+            valor={pedido.precio_venta_agencia == null ? null : Number(pedido.precio_venta_agencia)}
+            costoCupo={pedido.costo_cupo == null ? null : Number(pedido.costo_cupo)}
+          />
+        </div>
+      )}
 
       {/* Elegido solo por el cliente: todavía no tiene formulario hasta confirmar el pago */}
       {!formulario && pedido.origen === "catalogo" && (

@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { encolarAvisoEquipo } from "./avisos";
 import { cargarDatosDeReporte } from "./cargar-reporte";
-import { decidirAlertas, evaluarCondiciones } from "./alertas";
+import { condicionesDeCuposBajos, decidirAlertas, evaluarCondiciones } from "./alertas";
+import { saldosParaAlertas } from "./cupos";
 import { gananciasPorCanal } from "./ganancias";
 import { describirPeriodo } from "./periodos";
 import { construirResumenSemanal, lunesDeLaSemana, tocaResumen } from "./resumen-semanal";
@@ -36,16 +37,28 @@ export async function repasoDeCanales(admin: SupabaseClient, ahora: Date): Promi
   const { data: memoria, error: errorMemoria } = await admin.from("alertas_control").select("clave, activa");
   if (errorMemoria) return vacio; // sin memoria no se avisa: repetiría lo mismo cada día
 
-  const { data: agenciasData } = await admin.from("agencias").select("id, nombre, activa");
-  const agencias = ((agenciasData ?? []) as { id: string; nombre: string; activa: boolean }[]);
+  const { data: agenciasData } = await admin.from("agencias").select("id, nombre, activa, modelo");
+  const agenciasCon = ((agenciasData ?? []) as { id: string; nombre: string; activa: boolean; modelo?: string }[]);
+  const agencias = agenciasCon.map(({ id, nombre, activa }) => ({ id, nombre, activa }));
+  // Cupos bajos: si faltan las tablas de cupos (migración sin correr) simplemente no hay esa alerta.
+  const { data: libroData, error: errorLibro } = await admin.from("agencia_movimientos").select("agencia_id, plan, delta").limit(50000);
+  const saldosBajos = errorLibro
+    ? []
+    : saldosParaAlertas(
+        agenciasCon.map((a) => ({ ...a, modelo: a.modelo ?? "cupos" })),
+        (libroData ?? []) as { agencia_id: string; plan: string; delta: number }[]
+      );
   const ahoraMs = ahora.getTime();
   const base = urlBase();
 
   /* ---------- alertas ---------- */
-  const condiciones = evaluarCondiciones({
-    pedidos: datos.pedidos.map((p) => ({ ...p })),
-    pagos: datos.pagos, gastos: datos.gastos, agencias, ahoraMs,
-  });
+  const condiciones = [
+    ...evaluarCondiciones({
+      pedidos: datos.pedidos.map((p) => ({ ...p })),
+      pagos: datos.pagos, gastos: datos.gastos, agencias, ahoraMs,
+    }),
+    ...condicionesDeCuposBajos(saldosBajos),
+  ];
   const previo = ((memoria ?? []) as { clave: string; activa: boolean }[]);
   const { disparar, resolver } = decidirAlertas(condiciones, previo);
   const resultado = { ...vacio };
@@ -86,7 +99,8 @@ export async function repasoDeCanales(admin: SupabaseClient, ahora: Date): Promi
         .map((c) => nombreDe.get(c.clave.split(":")[1]!) ?? "una agencia");
       const r = construirResumenSemanal({
         semana: a.filas, anterior: b.filas, totalSemana: a.total, totalAnterior: b.total,
-        agenciasInactivas: inactivas, cuposBajos: [],
+        agenciasInactivas: inactivas,
+        cuposBajos: condiciones.filter((c) => c.activa && c.clave.startsWith("cupos_bajos:")).map((c) => c.titulo),
         pctSinClasificar: datos.pedidos.length > 0 ? Math.round((sin / datos.pedidos.length) * 1000) / 10 : 0,
         periodo: describirPeriodo({ id: "7d", ...semana }),
       });
