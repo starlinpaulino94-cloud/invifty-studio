@@ -6,6 +6,7 @@ import { exigirPermiso, registrarAccion, registrarCambioEstado } from "./auditor
 import { balancePagos } from "./pagos";
 import { reglaEnvioFormulario } from "./agencias";
 import { registrarError } from "./registro";
+import { asegurarCupo } from "./cupos-servidor";
 
 /**
  * ENVIAR EL FORMULARIO DE UN PEDIDO ELEGIDO EN EL ESPACIO DE PLANTILLAS
@@ -16,12 +17,17 @@ import { registrarError } from "./registro";
  * enviado». Sin pago confirmado solo se puede con un motivo, que queda en
  * la auditoría.
  *
+ * Si el pedido viene de una agencia con cupos, aquí se gasta su cupo. Sin cupo
+ * el pedido queda pendiente de aprobación: el equipo lo autoriza escribiendo
+ * un motivo (`autorizacionCupo`), que queda en el libro y en la auditoría.
+ *
  * Nunca lanza hacia la pantalla: devuelve { ok, error }.
  */
 export async function enviarFormularioDePedido(
   pedidoId: string,
-  motivo?: string
-): Promise<{ ok: boolean; error?: string }> {
+  motivo?: string,
+  autorizacionCupo?: string
+): Promise<{ ok: boolean; error?: string; pendienteDeCupo?: boolean }> {
   try {
     const supabase = await crearClienteServidor();
     const quien = await exigirPermiso(supabase, "cambiar_estado");
@@ -42,6 +48,11 @@ export async function enviarFormularioDePedido(
     );
     const regla = reglaEnvioFormulario(abonado, motivo);
     if (!regla.ok) return { ok: false, error: regla.error };
+
+    // Pedido de una agencia: este es el momento de gastar su cupo (pago confirmado + formulario).
+    // Primero el cupo: si falla el formulario, reintentar no gasta dos (idempotente).
+    const cupo = await asegurarCupo(supabase, quien, pedidoId, { autorizacion: autorizacionCupo ?? null });
+    if (!cupo.ok) return { ok: false, error: cupo.error, pendienteDeCupo: cupo.pendiente };
 
     const token = crypto.randomUUID().replace(/-/g, "");
     const { error } = await supabase.from("formularios").insert({ pedido_id: pedidoId, token });

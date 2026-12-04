@@ -138,6 +138,15 @@ export function EditarPedido({ pedido }: { pedido: Pedido }) {
           <p className="text-[11px] text-gray-400 mt-1">
             Cambiar el plan vuelve a congelar el contrato con el catálogo de hoy.
           </p>
+          {pedido.cupo_plan && (
+            <div className="mt-2">
+              <label className={etiqueta}>Si la agencia no tiene cupos del plan nuevo: motivo para autorizarlo</label>
+              <input name="autorizacion_cupo" maxLength={300} placeholder="Opcional" className={campo} />
+              <p className="text-[11px] text-gray-400 mt-1">
+                Este pedido ya gastó un cupo: al cambiar de plan vuelve el del plan anterior y se gasta uno del nuevo.
+              </p>
+            </div>
+          )}
         </div>
         <div>
           <label className={etiqueta}>Fecha del evento</label>

@@ -15,6 +15,7 @@ import { exigirPermiso, registrarAccion, registrarCambioEstado } from "./auditor
 import { crearClienteAdmin } from "./supabase/admin";
 import { BUCKET } from "./fotos";
 import { registrarError } from "./registro";
+import { asegurarCupo, devolverCupoSiCorresponde, moverCupoPorCambioDePlan, revisarCupo } from "./cupos-servidor";
 import { canalDeFormData, resolverCanalManual } from "./canal-pedido";
 import { etiquetaDeCanal } from "./canales";
 import type { EstadoPedido, Pago, Plan } from "./tipos";
@@ -165,7 +166,7 @@ export async function cambiarEstado(pedidoId: string, estado: EstadoPedido) {
 
   const { data: pedido } = await supabase
     .from("pedidos")
-    .select("estado, plan, fecha_entrega")
+    .select("estado, plan, fecha_entrega, agencia_id")
     .eq("id", pedidoId)
     .single();
   if (!pedido) throw new Error("Pedido no encontrado");
@@ -181,6 +182,13 @@ export async function cambiarEstado(pedidoId: string, estado: EstadoPedido) {
 
   const cambios: Record<string, unknown> = { estado };
 
+  // Un pedido de agencia no avanza hacia producción sin haber gastado su cupo.
+  // (Idempotente: si ya lo gastó al enviar el formulario, no hace nada.)
+  if (pedido.agencia_id && ["formulario_enviado", "formulario_completado", "en_diseno"].includes(estado)) {
+    const cupo = await asegurarCupo(supabase, quien, pedidoId);
+    if (!cupo.ok) throw new Error(cupo.error);
+  }
+
   if (estado === "entregada" && !pedido.fecha_entrega) {
     const hoy = new Date().toISOString().slice(0, 10);
     cambios.fecha_entrega = hoy;
@@ -191,6 +199,11 @@ export async function cambiarEstado(pedidoId: string, estado: EstadoPedido) {
   if (error) throw new Error(error.message);
 
   await registrarCambioEstado(supabase, quien, "pedido", pedidoId, estadoActual, estado);
+
+  // Cancelado antes de diseñar: el cupo vuelve a la agencia (después del diseño no).
+  if (estado === "cancelado" && pedido.agencia_id) {
+    await devolverCupoSiCorresponde(supabase, quien, pedidoId, estadoActual, estado);
+  }
 
   revalidatePath("/panel");
   revalidatePath(`/panel/pedidos/${pedidoId}`);
@@ -207,6 +220,8 @@ export async function marcarFormularioEnviado(pedidoId: string) {
 
   if (pedido?.estado === "nuevo") {
     const quien = await exigirPermiso(supabase, "cambiar_estado");
+    const cupo = await asegurarCupo(supabase, quien, pedidoId);
+    if (!cupo.ok) throw new Error(cupo.error);
     await supabase.from("pedidos").update({ estado: "formulario_enviado" }).eq("id", pedidoId);
     await registrarCambioEstado(
       supabase, quien, "pedido", pedidoId, "nuevo", "formulario_enviado",
@@ -424,6 +439,12 @@ export async function actualizarPedido(pedidoId: string, formData: FormData) {
   if (!anterior) throw new Error("Ese pedido no existe.");
 
   const cambioDePlan = anterior.plan !== plan;
+  // Si ya gastó un cupo, el plan nuevo también necesita su cupo: se comprueba ANTES de cambiar nada.
+  const autorizacionCupo = String(formData.get("autorizacion_cupo") ?? "").trim() || null;
+  if (cambioDePlan) {
+    const hay = await revisarCupo(supabase, pedidoId, plan as Plan, autorizacionCupo, { paraCambioDePlan: true });
+    if (!hay.ok) throw new Error(hay.error);
+  }
   const fila: Record<string, unknown> = {
     tipo_evento: tipoEvento, plan, fecha_evento: fechaEvento, precio, extras,
   };
@@ -442,6 +463,10 @@ export async function actualizarPedido(pedidoId: string, formData: FormData) {
     plan, precio, tipo_evento: tipoEvento,
     ...(cambioDePlan ? { plan_anterior: anterior.plan, contrato_recongelado: true } : {}),
   });
+  if (cambioDePlan) {
+    const movido = await moverCupoPorCambioDePlan(supabase, quien, pedidoId, plan as Plan, autorizacionCupo);
+    if (movido.error) throw new Error(movido.error);
+  }
   revalidatePath(`/panel/pedidos/${pedidoId}`);
 }
 
@@ -466,6 +491,9 @@ export async function eliminarPedido(pedidoId: string, confirmacion: string) {
     .maybeSingle();
   if (!pedido) throw new Error("Ese pedido no existe.");
   const invitacion = (pedido.invitaciones as { id: string; slug: string }[] | null)?.[0];
+
+  // Si aún no se había empezado a diseñar, el cupo de la agencia vuelve (como una cancelación).
+  await devolverCupoSiCorresponde(supabase, quien, pedidoId, String(pedido.estado), "cancelado");
 
   // El rastro, ANTES de que desaparezca contra qué escribirlo.
   await registrarAccion(supabase, quien, "pedido:eliminar", "pedido", pedidoId, {

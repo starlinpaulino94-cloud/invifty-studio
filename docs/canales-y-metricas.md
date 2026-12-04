@@ -68,7 +68,7 @@ Todo en pesos dominicanos (RD$).
 
 ## Agencias
 
-El portal de agencias llega en la Fase 6; la función `economiaDeAgencia` (en `lib/ganancias.ts`) ya tiene las cuentas y sus pruebas.
+La ficha de cada agencia (`/panel/agencias/<id>`) ya muestra estas cuentas con datos reales (Fase 5); el portal de la propia agencia llega en la Fase 6. Las reglas del libro de cupos están en [`cupos-de-agencias.md`](./cupos-de-agencias.md). Las cuentas viven en `economiaDeAgencia` (`lib/ganancias.ts`).
 
 | Métrica | Fórmula |
 |---|---|
