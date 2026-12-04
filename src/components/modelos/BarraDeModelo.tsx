@@ -1,28 +1,44 @@
 import Link from "next/link";
-import { SelectorPlan } from "./SelectorEvento";
-import { CATALOGO, TIPOS_EVENTO } from "@/lib/planes";
-import type { Plan, TipoEvento } from "@/lib/tipos";
+import { ArrowLeft } from "lucide-react";
+import ElegirPlantilla from "./ElegirPlantilla";
+import { EVENTO_EN_FRASE } from "@/config/vitrina";
+import type { TipoEvento } from "@/lib/tipos";
 
 /**
- * La barra de arriba de un modelo en vivo: volver al catálogo, qué se está
- * viendo y el cambio de plan. Va por ENCIMA del sobre de apertura (z-200):
- * el cliente puede cambiar de plan sin abrirlo primero.
+ * La barra de arriba de un modelo en vivo: volver a las plantillas, qué se
+ * está viendo y el botón para elegirla. Va por ENCIMA del sobre de apertura
+ * (z-200): quien llegó hasta aquí puede decidir sin abrirlo primero.
+ *
+ * Sin planes ni precios: el espacio se comparte con agencias.
  */
 export default function BarraDeModelo({
-  nombre, base, evento, plan,
-}: { nombre: string; base: string; evento: TipoEvento; plan: Plan }) {
+  id, nombre, evento, agencia,
+}: { id: string; nombre: string; evento: TipoEvento; agencia: string | null }) {
+  const q = new URLSearchParams({ evento });
+  if (agencia) q.set("ag", agencia);
+
   return (
-    <header className="sticky top-0 z-[200] bg-white/95 backdrop-blur border-b border-gray-200 font-sans">
-      <div className="max-w-5xl mx-auto px-5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link href={`/modelos?evento=${evento}&plan=${plan}`} className="text-xs font-semibold text-gray-700 hover:text-gray-900">
-          ← Modelos
+    <header className="sticky top-0 z-[200] bg-[#0B0B0C]/92 backdrop-blur-md border-b border-white/10 font-sans text-[#F6F3EC]">
+      <div className="max-w-5xl mx-auto px-4 sm:px-5 py-2.5 flex items-center gap-3 sm:gap-5">
+        <Link
+          href={`/modelos?${q.toString()}#plantillas`}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D8D0BF] hover:text-white shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Plantillas</span>
         </Link>
-        <p className="text-xs text-gray-500 min-w-0 truncate">
-          <span className="font-semibold text-gray-900">{nombre}</span> · Ejemplo: {TIPOS_EVENTO[evento]} · Plan{" "}
-          {CATALOGO[plan].nombre}
+        <p className="text-xs text-[#A29A8A] min-w-0 truncate flex-1">
+          <span className="font-semibold text-[#F6F3EC]">{nombre}</span>
+          <span className="hidden sm:inline"> · Ejemplo de {EVENTO_EN_FRASE[evento].toLowerCase()}</span>
         </p>
-        <div className="ml-auto min-w-0 max-w-full">
-          <SelectorPlan base={base} evento={evento} plan={plan} />
+        <div className="shrink-0">
+          <ElegirPlantilla
+            plantilla={id}
+            nombrePlantilla={nombre}
+            tipoEvento={evento}
+            nombreEvento={EVENTO_EN_FRASE[evento]}
+            agencia={agencia}
+            etiqueta="Elegir"
+          />
         </div>
       </div>
     </header>

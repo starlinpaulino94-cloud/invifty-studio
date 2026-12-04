@@ -7,6 +7,7 @@ import { datosDeModelo, esTipoDeEvento, fotosDeModelo } from "@/config/modelos";
 import { PLANTILLAS } from "@/config/plantillas";
 import { urlFuentes } from "@/config/diseno";
 import { ORDEN_PLANES } from "@/lib/planes";
+import { codigoDeEnlace } from "@/lib/agencias";
 import type { Plan, TipoEvento } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +18,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * UN MODELO EN VIVO, con datos de ejemplo del evento elegido y las secciones
- * que el plan elegido incluye. Público y sin datos reales.
+ * UN MODELO EN VIVO, con datos de ejemplo del evento elegido. Público y sin
+ * datos reales ni precios. (Los enlaces viejos con ?plan= siguen funcionando:
+ * el plan solo decide qué secciones de ejemplo se ven.)
  *
  * Las confirmaciones que se envíen aquí NO se guardan: el proveedor marca la
  * invitación como vista previa (igual que la del editor).
@@ -28,7 +30,7 @@ export default async function ModeloEnVivo({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ evento?: string; plan?: string }>;
+  searchParams: Promise<{ evento?: string; plan?: string; ag?: string }>;
 }) {
   const { id } = await params;
   const q = await searchParams;
@@ -47,7 +49,7 @@ export default async function ModeloEnVivo({
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link rel="stylesheet" href={urlFuentes(datos.tipografia)} />
 
-      <BarraDeModelo nombre={meta.nombre} base={`/modelos/${id}`} evento={evento} plan={plan} />
+      <BarraDeModelo id={id} nombre={meta.nombre} evento={evento} agencia={codigoDeEnlace(q.ag)} />
 
       <ProveedorInvitacion slug="" esBorrador>
         <Renderizador plantilla={id} datos={datos} fotos={fotos} />

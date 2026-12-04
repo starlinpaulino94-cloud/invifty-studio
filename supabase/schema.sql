@@ -1302,3 +1302,82 @@ drop policy if exists "equipo lee latidos" on public.latidos;
 create policy "equipo lee latidos" on public.latidos
   for select to authenticated using (public.es_del_equipo());
 -- Se escribe solo desde el servidor (clave secreta).
+
+-- =====================================================================
+-- AGENCIAS, ELECCIÓN DE PLANTILLA Y NOVEDADES DEL PANEL
+-- (la misma migración 20261207090000_agencias-y-eleccion.sql)
+-- =====================================================================
+
+-- ---------- 1. AGENCIAS ----------
+
+create table if not exists public.agencias (
+  id         uuid primary key default gen_random_uuid(),
+  nombre     text not null check (char_length(nombre) between 2 and 80),
+  -- Va en el enlace: minúsculas, números y guiones. Única.
+  codigo     text not null unique check (codigo ~ '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'),
+  contacto   text check (contacto is null or char_length(contacto) <= 120),
+  notas      text check (notas is null or char_length(notas) <= 500),
+  activa     boolean not null default true,
+  creado_en  timestamptz not null default now()
+);
+
+alter table public.agencias enable row level security;
+
+drop policy if exists "equipo acceso total agencias" on public.agencias;
+create policy "equipo acceso total agencias" on public.agencias
+  for all to authenticated
+  using (public.es_del_equipo()) with check (public.es_del_equipo());
+
+-- ---------- 2. PEDIDOS: ORIGEN Y ELECCIÓN ----------
+
+alter table public.pedidos
+  add column if not exists agencia_id uuid references public.agencias(id) on delete set null,
+  add column if not exists origen text not null default 'equipo',
+  add column if not exists plantilla_elegida text,
+  add column if not exists clave_eleccion text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conname = 'pedidos_origen_check' and conrelid = 'public.pedidos'::regclass
+  ) then
+    alter table public.pedidos
+      add constraint pedidos_origen_check check (origen in ('equipo', 'catalogo'));
+  end if;
+end $$;
+
+create index if not exists pedidos_agencia_idx on public.pedidos (agencia_id) where agencia_id is not null;
+create unique index if not exists pedidos_clave_eleccion_idx
+  on public.pedidos (clave_eleccion) where clave_eleccion is not null;
+
+-- ---------- 3. NOVEDADES ----------
+
+create table if not exists public.novedades (
+  id          uuid primary key default gen_random_uuid(),
+  tipo        text not null,                 -- plantilla_elegida / formulario_completado / …
+  titulo      text not null,
+  detalle     text,
+  -- Ruta del panel a la que lleva (/panel/pedidos/<id>).
+  ruta        text,
+  creado_en   timestamptz not null default now(),
+  -- Quién la marcó como vista y cuándo; null = pendiente de ver.
+  vista_en    timestamptz,
+  vista_por   uuid
+);
+
+create index if not exists novedades_pendientes_idx on public.novedades (creado_en desc) where vista_en is null;
+create index if not exists novedades_recientes_idx on public.novedades (creado_en desc);
+
+alter table public.novedades enable row level security;
+
+-- El equipo las lee y las marca como vistas; se crean solo desde el
+-- servidor (clave secreta), igual que los avisos.
+drop policy if exists "equipo lee novedades" on public.novedades;
+create policy "equipo lee novedades" on public.novedades
+  for select to authenticated using (public.es_del_equipo());
+
+drop policy if exists "equipo marca novedades" on public.novedades;
+create policy "equipo marca novedades" on public.novedades
+  for update to authenticated
+  using (public.es_del_equipo()) with check (public.es_del_equipo());

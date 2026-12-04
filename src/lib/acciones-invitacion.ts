@@ -17,7 +17,9 @@ import { normalizarDominio, dominioValido } from "./dominios";
 import { calcularVencimiento } from "./vencimientos";
 import type { DatosInvitacion, Plan, TipoEvento } from "./tipos";
 import { urlBase as resolverUrlBase } from "./url";
-import { errorDePesoCodigo, esInvitacionDeCodigo } from "./codigo";
+import { errorDePesoCodigo, esInvitacionDeCodigo, PLANTILLA_CODIGO } from "./codigo";
+import { tipoDePlantillaElegida } from "./agencias";
+import { usarPlantillaHtml } from "./acciones-plantillas-html";
 import { tieneMediosEmbebidos } from "./codigo-medios";
 
 /**
@@ -88,6 +90,30 @@ export async function generarInvitacion(pedidoId: string) {
     .select("id")
     .single();
   if (error) throw new Error(`No se pudo generar la invitación: ${error.message}`);
+
+  // El cliente eligió una plantilla HTML del equipo en el espacio compartido:
+  // se aplica ahora, para que el equipo abra el editor con SU diseño ya puesto.
+  // Si algo falla no se bloquea nada: la invitación queda con la plantilla
+  // sugerida y el pedido dice qué había elegido.
+  if (tipoDePlantillaElegida(pedido.plantilla_elegida) === "html") {
+    try {
+      const aplicada = await usarPlantillaHtml(nueva.id, pedido.plantilla_elegida as string);
+      if (aplicada.ok) {
+        await supabase
+          .from("invitaciones")
+          .update({
+            plantilla: PLANTILLA_CODIGO,
+            codigo_html: aplicada.codigoHtml,
+            datos: { ...datos, plantillaHtml: aplicada.plantillaHtml },
+          })
+          .eq("id", nueva.id);
+      } else {
+        registrarError("elegir-plantilla", aplicada.error, { paso: "aplicar", pedido: pedidoId });
+      }
+    } catch (e) {
+      registrarError("elegir-plantilla", e, { paso: "aplicar", pedido: pedidoId });
+    }
+  }
 
   revalidatePath(`/panel/pedidos/${pedidoId}`);
   redirect(`/panel/invitaciones/${nueva.id}`);

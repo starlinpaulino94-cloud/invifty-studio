@@ -39,6 +39,7 @@ export type TipoAviso =
   | "portal_textos"
   | "portal_password"
   | "pago_reportado"
+  | "plantilla_elegida"
   | "error_nuevo";
 
 export interface ContextoAviso {
@@ -114,6 +115,12 @@ export function construirAviso(
       texto: `<strong>${nombre}</strong> dice haber transferido${detalle ? ` <strong>${detalle}</strong>` : ""}. Revisa el comprobante contra el banco y confírmalo o recházalo — el balance no se mueve hasta entonces.`,
       boton: "Revisar en la ficha →",
     },
+    plantilla_elegida: {
+      asunto: `🎨 ${ctx.nombre} eligió una plantilla`,
+      titulo: "🎨 Un cliente eligió su plantilla",
+      texto: `<strong>${nombre}</strong> eligió una plantilla desde el espacio compartido${detalle ? ` (${detalle})` : ""} y ya está llenando su formulario. Escríbele por WhatsApp para confirmar el plan y el precio.`,
+      boton: "Ver el pedido →",
+    },
     error_nuevo: {
       asunto: `⚠️ Error en Studio — ${ctx.nombre}`,
       titulo: "⚠️ Error nuevo en Invifty Studio",
@@ -141,6 +148,63 @@ export function construirAviso(
   };
 }
 
+/* ============================================================
+   NOVEDADES: el timbre del panel
+   ============================================================ */
+
+/**
+ * Lo que se ve en la campana del panel. Sale del MISMO sitio que el correo
+ * (encolarAvisoEquipo), así que toda novedad que ya avisaba por email aparece
+ * también dentro del sistema, y al revés: con el correo sin configurar el
+ * equipo sigue enterándose al abrir el panel.
+ *
+ * Texto plano (React lo escapa al pintarlo) y sin datos de contacto del
+ * cliente: ni teléfono ni correo, igual que el email.
+ */
+export function construirNovedad(
+  tipo: TipoAviso,
+  ctx: ContextoAviso
+): { titulo: string; detalle: string | null; ruta: string } {
+  const n = ctx.nombre;
+  const titulos: Record<TipoAviso, string> = {
+    formulario_completado: `${n} completó su formulario`,
+    revision_aprobada: `${n} aprobó su invitación`,
+    revision_cambios: `${n} pidió cambios en su invitación`,
+    comentario_nuevo: `Comentario nuevo de ${n}`,
+    portal_activado: `${n} activó su portal`,
+    portal_colaborador: `Colaborador nuevo en la cuenta de ${n}`,
+    portal_textos: `${n} editó los textos de su invitación`,
+    portal_password: `${n} restableció su contraseña`,
+    pago_reportado: `${n} reportó un pago`,
+    plantilla_elegida: `${n} eligió una plantilla`,
+    error_nuevo: `Error nuevo en ${n}`,
+  };
+  return { titulo: titulos[tipo], detalle: ctx.detalle?.trim() || null, ruta: ctx.rutaPanel };
+}
+
+/**
+ * Deja la novedad en la tabla. Nunca lanza: si la tabla aún no está migrada
+ * o falla la base, se anota y quien llama sigue (el cliente no debe notar que
+ * al equipo no le llegó el timbre).
+ */
+export async function registrarNovedad(
+  admin: SupabaseClient,
+  tipo: TipoAviso,
+  ctx: ContextoAviso
+): Promise<void> {
+  // Los errores tienen su propia pantalla; meterlos aquí solo duplicaría ruido.
+  if (tipo === "error_nuevo") return;
+  try {
+    const n = construirNovedad(tipo, ctx);
+    const { error } = await admin.from("novedades").insert({
+      tipo, titulo: n.titulo, detalle: n.detalle, ruta: n.ruta,
+    });
+    if (error) registrarError("novedades", error, { tipo, codigo: error.code, paso: "registrar" });
+  } catch (e) {
+    registrarError("novedades", e, { tipo, paso: "registrar" });
+  }
+}
+
 export interface ReferenciaAviso {
   tipo: "pedido" | "invitacion" | "revision" | "cliente" | "error";
   id: string;
@@ -151,8 +215,9 @@ export interface ReferenciaAviso {
  * intenta enviarlo YA, sin bloquear a quien llama. Si el intento no
  * llega, la fila queda pendiente y el repaso diario la barre.
  *
- * Sin NOTIFICACIONES_EMAIL configurado no se encola nada: una cola que
- * crece sin nadie que la reciba solo acumula basura.
+ * Sin NOTIFICACIONES_EMAIL configurado no se encola ningún CORREO (una cola
+ * que crece sin nadie que la reciba solo acumula basura), pero la novedad
+ * del panel sí queda registrada.
  */
 export async function encolarAvisoEquipo(
   admin: SupabaseClient,
@@ -160,6 +225,10 @@ export async function encolarAvisoEquipo(
   ctx: ContextoAviso,
   referencia: ReferenciaAviso
 ): Promise<void> {
+  // El timbre del panel va PRIMERO y no depende del correo: sin Resend
+  // configurado el equipo igual se entera al abrir el panel.
+  await registrarNovedad(admin, tipo, ctx);
+
   const config = configuracionEnvio();
   if (!config) return;
 

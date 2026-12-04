@@ -193,7 +193,7 @@ historia de la pareja y en los detalles largos.
   se almacena: solo se guarda el texto resultante. Conviene mencionarlo en la
   política de privacidad de la web pública.
 
-### Aviso por email cuando un cliente completa su formulario
+### Aviso por email cuando un cliente elige, completa su formulario o aprueba
 
 1. Crea una cuenta gratis en [resend.com](https://resend.com) (3,000 emails/mes gratis).
 2. Copia tu API key en la variable `RESEND_API_KEY` (en `.env.local` y en Vercel).
@@ -375,12 +375,35 @@ itinerario y mesa de regalos; desde Luxury: video de portada.
   cumpleaños, baby shower, bautizo, primera comunión, graduación, empresarial y otro. Lo que cada plan pregunta sale de
   las secciones que incluye.
 
-**Catálogo público de modelos** (`/modelos`, sin sesión, no indexable): para mandarle al
-cliente. Elige tipo de evento y plan y ve cada diseño en vivo, con datos de ejemplo y las
-secciones que ese plan incluye. Solo usa fotos con licencia verificada
-(`docs/creditos-fotos-muestra.md`). Las plantillas HTML aparecen ahí solo si el equipo
-las **aprobó** (botón «Publicar en el catálogo» de la biblioteca): nacen de la invitación
-de un cliente real y la aprobación confirma que no traen sus datos.
+**El espacio de plantillas** (`/modelos`, sin sesión, no indexable) es lo primero que ve el
+cliente de una agencia, y está hecho para enamorar: portada oscura con dorado, las plantillas
+como protagonistas (cada tarjeta usa la paleta y las letras reales del diseño), filtros por
+tipo de evento y un solo camino. **No muestra precios**: el plan y el precio se confirman con
+cada cliente por WhatsApp. Cada plantilla se puede ver en vivo (`/modelos/<id>`) y todo lo que
+se ve es de ejemplo; solo usa fotos con licencia verificada (`docs/creditos-fotos-muestra.md`).
+Las plantillas HTML aparecen ahí solo si el equipo las **aprobó** («Publicar en el catálogo»
+de la biblioteca): nacen de la invitación de un cliente real y la aprobación confirma que no
+traen sus datos.
+
+**Agencias y elección de plantilla.** El equipo crea cada agencia en `/panel/agencias` y le da
+su enlace (`/modelos?ag=<codigo>`); el código viaja por todos los vínculos de la página. Cuando
+el cliente pulsa **«Elegir esta plantilla»** deja su nombre y WhatsApp (con aviso de contacto) y
+`POST /api/public/elegir` crea, en un solo paso, su ficha, su pedido —con la plantilla elegida,
+la agencia y `origen = catalogo`, plan Popular por defecto y precio 0, por confirmar— y su
+formulario, y lo lleva directo a él. La ruta se defiende sola: honeypot, freno por IP, clave de
+idempotencia (el doble clic no duplica) y una plantilla HTML solo se acepta si está aprobada.
+Al llenar el formulario todo llega al panel como cualquier pedido, marcado con la agencia, para
+revisar la invitación antes de publicarla; **al generarla se usa la plantilla que el cliente
+escogió** (si era una HTML del equipo, se aplica sola). Una agencia en pausa sigue mostrando las
+plantillas, pero lo que se elija ya no se le atribuye. Permiso: el mismo de las demos
+(`marcar_demos`). Requiere la migración `20261207090000_agencias-y-eleccion`.
+
+**Novedades: el timbre del panel** (`/panel/novedades`). Todo lo que ya avisaba por correo
+(un cliente eligió plantilla, llenó el formulario, aprobó o pidió cambios, reportó un pago…)
+queda además como **novedad dentro del panel**, con una insignia dorada en el menú. Se registra
+siempre, tenga o no el correo configurado: el correo es un canal más, no el único. La página
+dice en grande si el correo de avisos **no está activo** y qué variables faltan
+(`RESEND_API_KEY` y `NOTIFICACIONES_EMAIL`, ver «Aviso por email»).
 
 **Seguridad: por qué va aislado.** Ese HTML lo escribe una herramienta externa y
 puede traer JavaScript. Servido tal cual compartiría origen con `/panel`, así que

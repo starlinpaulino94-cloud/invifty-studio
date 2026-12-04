@@ -257,10 +257,17 @@ export function derivarDatosInvitacion(
    * que su pedido tiene —plan más cortesías— y lo demás queda apagado.
    * Sin él no se aplica ningún plan (las vistas previas y las pruebas).
    */
-  pedido?: Plan | { plan: Plan | string; capacidades_contratadas?: unknown; cortesias?: unknown }
+  pedido?: Plan | { plan: Plan | string; capacidades_contratadas?: unknown; cortesias?: unknown; plantilla_elegida?: unknown }
 ): { datos: DatosInvitacion; plantilla: string } {
   const r = respuestas;
-  const plantilla = sugerirPlantilla(tipoEvento, r);
+  // Si el cliente eligió su plantilla en el espacio compartido, esa manda
+  // sobre la que se sugeriría por el estilo del formulario. (Una plantilla
+  // HTML del equipo no es una de estas: se aplica aparte al generar.)
+  const elegida = typeof pedido === "object" ? pedido.plantilla_elegida : undefined;
+  const plantilla =
+    typeof elegida === "string" && PLANTILLAS.some((p) => p.id === elegida)
+      ? elegida
+      : sugerirPlantilla(tipoEvento, r);
   const meta = plantillaMeta(plantilla);
 
   const rsvpRaw = (r["config_rsvp"] ?? {}) as { fecha_limite?: string; acompanantes?: string };
