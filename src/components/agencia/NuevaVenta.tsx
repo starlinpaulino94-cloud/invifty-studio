@@ -17,11 +17,10 @@ interface Resultado { enlace: string; nombre: string; aviso?: string; repetido?:
  * no duplica nada (la misma clave por intento); el equipo recibe una novedad al instante.
  */
 export default function NuevaVenta({
-  planes, plantillas, nombreAgencia,
+  planes, plantillas,
 }: {
   planes: { plan: Plan; puede: boolean; disponibles: number }[];
   plantillas: Record<string, { id: string; nombre: string }[]>;
-  nombreAgencia: string;
 }) {
   const clave = useRef(crypto.randomUUID().replace(/-/g, ""));
   const [tipo, setTipo] = useState<TipoEvento>("boda");

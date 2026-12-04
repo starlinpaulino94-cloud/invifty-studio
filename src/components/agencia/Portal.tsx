@@ -535,7 +535,7 @@ export default function Portal({ ruta, datos, base, ahoraMs, soloLectura, urlBas
           {soloLectura ? (
             <p className="text-sm text-gray-600 bg-white border border-gray-100 rounded-2xl p-5">Estás viendo el portal en modo soporte (solo lectura): aquí la agencia registra sus ventas.</p>
           ) : (
-            <NuevaVenta planes={planes} plantillas={plantillas ?? {}} nombreAgencia="" />
+            <NuevaVenta planes={planes} plantillas={plantillas ?? {}} />
           )}
         </div>
       );
