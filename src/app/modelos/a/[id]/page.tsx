@@ -6,6 +6,7 @@ import BarraDeModelo from "@/components/modelos/BarraDeModelo";
 import { datosDeModelo, esTipoDeEvento, fotosDeModelo } from "@/config/modelos";
 import { contratoDePedido } from "@/lib/capacidades";
 import { ORDEN_PLANES } from "@/lib/planes";
+import { codigoDeEnlace } from "@/lib/agencias";
 import { plantillaPublica } from "@/lib/plantillas-publicas";
 import { seccionesDelPedido } from "@/lib/secciones";
 import type { Plan, TipoEvento } from "@/lib/tipos";
@@ -27,7 +28,7 @@ export default async function ModeloHtmlEnVivo({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ evento?: string; plan?: string }>;
+  searchParams: Promise<{ evento?: string; plan?: string; ag?: string }>;
 }) {
   const { id } = await params;
   const q = await searchParams;
@@ -43,7 +44,7 @@ export default async function ModeloHtmlEnVivo({
 
   return (
     <>
-      <BarraDeModelo nombre={demo.nombre} base={`/modelos/a/${id}`} evento={evento} plan={plan} />
+      <BarraDeModelo id={id} nombre={demo.nombre} evento={evento} agencia={codigoDeEnlace(q.ag)} />
       <ProveedorInvitacion slug="" esBorrador>
         <CodigoPropio
           html={demo.codigoHtml}

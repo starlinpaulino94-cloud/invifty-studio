@@ -27,7 +27,7 @@ debe.
 | Editar invitaciones | ✅ | ✅ | — | ✅ | ✅ | — |
 | Publicar / despublicar | ✅ | ✅ | — | ✅ | — | — |
 | Convertir leads | ✅ | ✅ | ✅ | ✅ | — | — |
-| Marcar demos | ✅ | ✅ | — | ✅ | — | — |
+| Marcar demos y gestionar agencias | ✅ | ✅ | — | ✅ | — | — |
 | Mantenimiento | ✅ | ✅ | — | — | — | — |
 | Gestionar cuentas del portal | ✅ | ✅ | — | — | — | — |
 | Editar fichas (cliente y pedido) | ✅ | ✅ | ✅ | ✅ | — | — |

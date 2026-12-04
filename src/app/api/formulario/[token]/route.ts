@@ -78,6 +78,9 @@ export async function GET(
     bloques,
     limiteFotos: Number.isFinite(limiteFotos) ? limiteFotos : null,
     plan: pedido.plan,
+    // Quien llegó solo desde el espacio de plantillas no ha oído hablar de planes
+    // (no se le enseñaron precios): el plan lo confirma el equipo después.
+    mostrarPlan: pedido.origen !== "catalogo",
     tipoEvento: pedido.tipo_evento,
     nombreCliente: pedido.clientes?.nombre ?? "",
     fotos: archivos.map((a) => ({ nombre: a.nombre, ruta: rutaOriginal(pedido.id, a.nombre) })),

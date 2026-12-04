@@ -13,6 +13,8 @@ interface DatosFormulario {
   bloques: Bloque[];
   limiteFotos: number | null;
   plan: string;
+  /** false = no hablarle de planes (llegó desde el espacio de plantillas). */
+  mostrarPlan?: boolean;
   tipoEvento: string;
   nombreCliente: string;
   fotos: { nombre: string; ruta: string; url?: string }[];
@@ -261,7 +263,7 @@ export default function Asistente({ token }: { token: string }) {
         <div className="text-center max-w-md mx-auto animate-aparecer">
           <Sparkles className="w-8 h-8 text-[#D4AF37] mx-auto mb-6" />
           <span className="text-[11px] uppercase tracking-[0.4em] text-[#D4AF37] block mb-3 font-semibold">
-            Invifty · Plan {datos.plan}
+            {datos.mostrarPlan === false ? "Invifty · Tu invitación" : `Invifty · Plan ${datos.plan}`}
           </span>
           <h1 className="font-serif text-3xl sm:text-5xl text-white mb-4 leading-tight">
             ¡Hola, {datos.nombreCliente.split(" ")[0]}!

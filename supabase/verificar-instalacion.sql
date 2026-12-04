@@ -9,7 +9,7 @@
 with esperado(tabla, columnas, indices, politicas) as (
   values
     ('clientes',       6, 2, 2),
-    ('pedidos',       18, 4, 2),
+    ('pedidos',       22, 6, 2),
     ('pagos',         16, 3, 2),
     ('formularios',    8, 3, 2),
     ('invitaciones',  15, 5, 2),
@@ -38,7 +38,9 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('aportes',         7, 2, 2),
     ('plantillas_html', 12, 2, 1),
     ('errores_app',    15, 4, 1),
-    ('latidos',         2, 1, 1)
+    ('latidos',         2, 1, 1),
+    ('agencias',        7, 2, 1),
+    ('novedades',       8, 3, 2)
 )
 select
   e.tabla,
