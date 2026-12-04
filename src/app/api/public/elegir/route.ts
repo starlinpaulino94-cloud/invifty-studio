@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { PLANTILLAS } from "@/config/plantillas";
 import { validarEleccion, tipoDePlantillaElegida, notaDeEleccion, PLAN_AL_ELEGIR } from "@/lib/agencias";
+import {
+  COOKIE_PRIMER_CONTACTO, canalDeEntrada, etiquetaDeCanal, limpiarUtm, resolverConflicto,
+  type AgenciaComprobada,
+} from "@/lib/canales";
 import { snapshotDeContrato } from "@/lib/capacidades";
 import { TIPOS_EVENTO } from "@/lib/planes";
 import { encolarAvisoEquipo } from "@/lib/avisos";
@@ -15,8 +19,14 @@ import { urlBase } from "@/lib/url";
  * Lo que pasa cuando, en el espacio de plantillas que una agencia le
  * compartió, el cliente pulsa «Elegir esta plantilla» y deja su nombre y su
  * WhatsApp: se crea su ficha, su pedido (con la plantilla elegida y la
- * agencia de la que vino) y su formulario, se le avisa al equipo y se le
- * devuelve el enlace del formulario para que lo llene ahora mismo.
+ * agencia de la que vino y su canal de origen) y se le avisa al equipo. NO se
+ * le entrega el formulario: el equipo confirma el plan y el pago con él por
+ * WhatsApp y solo entonces se lo envía desde la ficha del pedido.
+ *
+ * El CANAL sale de su primer contacto (lib/canales.ts): la cookie propia que
+ * dejó /modelos si es vigente (primer contacto gana, 30 días) o, si el
+ * navegador no la guardó, la agencia que viaja en la solicitud. La agencia
+ * se comprueba SIEMPRE en la base: una pausada o inexistente no atribuye.
  *
  * Es pública sin sesión A PROPÓSITO, así que se defiende sola:
  *  - validación estricta (lib/agencias.ts, probada aparte);
@@ -35,12 +45,6 @@ const FRENO = { max: 12, ventanaS: 10 * 60 };
 
 const ERROR_GENERICO = "No se pudo continuar. Inténtalo de nuevo en un momento.";
 
-type Admin = ReturnType<typeof crearClienteAdmin>;
-
-async function tokenDelPedido(admin: Admin, pedidoId: string): Promise<string | null> {
-  const { data } = await admin.from("formularios").select("token").eq("pedido_id", pedidoId).maybeSingle();
-  return (data?.token as string | undefined) ?? null;
-}
 
 export async function POST(req: NextRequest) {
   const admin = crearClienteAdmin();
@@ -57,24 +61,22 @@ export async function POST(req: NextRequest) {
 
   // Honeypot: un humano no ve el campo; un bot que rellena todo se delata.
   if (body && typeof body === "object" && (body as Record<string, unknown>).web) {
-    return NextResponse.json({ ok: true, formulario: "/" });
+    return NextResponse.json({ ok: true });
   }
 
   const resultado = validarEleccion(body);
   if (!resultado.ok) return NextResponse.json({ error: resultado.error }, { status: 400 });
   const e = resultado.eleccion;
+  const utmDeSolicitud = limpiarUtm((body as Record<string, unknown>).utm);
 
   try {
-    // Doble clic o reintento: el pedido ya existe, se le devuelve el mismo enlace.
+    // Doble clic o reintento: el pedido ya existe y su canal NO se toca.
     const { data: previo } = await admin
       .from("pedidos")
       .select("id")
       .eq("clave_eleccion", e.clave)
       .maybeSingle();
-    if (previo) {
-      const token = await tokenDelPedido(admin, previo.id as string);
-      if (token) return NextResponse.json({ ok: true, formulario: `/f/${token}` });
-    }
+    if (previo) return NextResponse.json({ ok: true });
 
     // La plantilla: su nombre, y si es HTML, que el equipo la haya aprobado.
     let nombrePlantilla: string;
@@ -92,21 +94,32 @@ export async function POST(req: NextRequest) {
       nombrePlantilla = html.nombre as string;
     }
 
-    // La agencia: si el código no existe o está desactivada, el cliente entra igual, sin agencia.
-    let agenciaId: string | null = null;
+    // Primer contacto: la cookie vigente manda; si no hay, lo que trae la solicitud.
+    const ahora = Date.now();
+    const { toque } = resolverConflicto(
+      req.cookies.get(COOKIE_PRIMER_CONTACTO)?.value,
+      e.agencia || Object.keys(utmDeSolicitud).length > 0
+        ? { ag: e.agencia, utm: utmDeSolicitud, t: ahora }
+        : null,
+      ahora
+    );
+
+    // La agencia del primer contacto: si el código no existe o está pausada, el cliente entra igual, sin agencia.
+    let agencia: AgenciaComprobada | null = null;
     let agenciaNombre: string | null = null;
-    if (e.agencia) {
+    if (toque?.ag) {
       const { data: ag } = await admin
         .from("agencias")
-        .select("id, nombre")
-        .eq("codigo", e.agencia)
+        .select("id, nombre, codigo")
+        .eq("codigo", toque.ag)
         .eq("activa", true)
         .maybeSingle();
       if (ag) {
-        agenciaId = ag.id as string;
+        agencia = { id: ag.id as string, codigo: ag.codigo as string };
         agenciaNombre = ag.nombre as string;
       }
     }
+    const canal = canalDeEntrada({ agencia, utm: toque?.utm, sinSenal: "directo" });
 
     // Cliente: un WhatsApp = una persona. Si el número ya tiene ficha, el pedido se suma a ella.
     let clienteId: string;
@@ -119,7 +132,9 @@ export async function POST(req: NextRequest) {
         .insert({
           nombre: e.nombre,
           telefono: e.telefono,
-          como_nos_conocio: agenciaNombre ? `Agencia: ${agenciaNombre}` : "Espacio de plantillas",
+          como_nos_conocio: agenciaNombre
+            ? `Agencia: ${agenciaNombre}`
+            : `Espacio de plantillas (${etiquetaDeCanal(canal.canal, canal.detalle)})`,
         })
         .select("id")
         .single();
@@ -139,7 +154,11 @@ export async function POST(req: NextRequest) {
         notas: notaDeEleccion({ plantilla: e.plantilla, nombrePlantilla, agencia: agenciaNombre }),
         estado: "nuevo",
         origen: "catalogo",
-        agencia_id: agenciaId,
+        agencia_id: canal.agenciaId,
+        canal: canal.canal,
+        canal_detalle: canal.detalle,
+        utm: canal.utm,
+        primer_contacto_en: new Date(toque?.t ?? ahora).toISOString(),
         plantilla_elegida: e.plantilla,
         clave_eleccion: e.clave,
         capacidades_contratadas: snapshotDeContrato(PLAN_AL_ELEGIR, new Date()),
@@ -149,17 +168,9 @@ export async function POST(req: NextRequest) {
 
     if (errorPedido || !pedido) {
       // Clave repetida a la vez desde dos pestañas: el otro intento ya lo creó.
-      if (errorPedido?.code === "23505") {
-        const { data: ganador } = await admin.from("pedidos").select("id").eq("clave_eleccion", e.clave).maybeSingle();
-        const token = ganador ? await tokenDelPedido(admin, ganador.id as string) : null;
-        if (token) return NextResponse.json({ ok: true, formulario: `/f/${token}` });
-      }
+      if (errorPedido?.code === "23505") return NextResponse.json({ ok: true });
       throw new Error(`pedido: ${errorPedido?.message ?? "sin respuesta"} (${errorPedido?.code ?? "?"})`);
     }
-
-    const token = crypto.randomUUID().replace(/-/g, "");
-    const { error: errorForm } = await admin.from("formularios").insert({ pedido_id: pedido.id, token });
-    if (errorForm) throw new Error(`formulario: ${errorForm.message}`);
 
     // Aviso al equipo: queda en la campana del panel y, si el correo está activo, por email.
     await encolarAvisoEquipo(
@@ -167,7 +178,7 @@ export async function POST(req: NextRequest) {
       "plantilla_elegida",
       {
         nombre: e.nombre,
-        detalle: [TIPOS_EVENTO[e.tipoEvento], nombrePlantilla, agenciaNombre ? `agencia ${agenciaNombre}` : null]
+        detalle: [TIPOS_EVENTO[e.tipoEvento], nombrePlantilla, etiquetaDeCanal(canal.canal, agenciaNombre ?? canal.detalle)]
           .filter(Boolean)
           .join(" · "),
         rutaPanel: `/panel/pedidos/${pedido.id}`,
@@ -176,7 +187,7 @@ export async function POST(req: NextRequest) {
       { tipo: "pedido", id: pedido.id as string }
     );
 
-    return NextResponse.json({ ok: true, formulario: `/f/${token}` }, { status: 201 });
+    return NextResponse.json({ ok: true }, { status: 201 });
   } catch (err) {
     registrarError("elegir-plantilla", err, { plantilla: e.plantilla, agencia: e.agencia ?? "" });
     return NextResponse.json({ error: ERROR_GENERICO }, { status: 500 });

@@ -190,6 +190,32 @@ export function notaDeEleccion(opciones: {
 }
 
 /* ============================================================
+   ENVIAR EL FORMULARIO (solo con el pago confirmado)
+   ============================================================ */
+
+export type ReglaEnvioFormulario =
+  | { ok: true; conPago: boolean; motivo: string | null }
+  | { ok: false; error: string };
+
+/**
+ * Al elegir plantilla el cliente ya NO recibe el formulario: el equipo se lo
+ * envía cuando el pago está confirmado (decisión del 2026-12-04). Con pago
+ * (abonado > 0) se envía sin más. Sin pago, solo con una autorización
+ * explícita: un motivo de verdad, que queda en la auditoría.
+ */
+export function reglaEnvioFormulario(abonado: number, motivo: unknown): ReglaEnvioFormulario {
+  if (Number.isFinite(abonado) && abonado > 0) return { ok: true, conPago: true, motivo: null };
+  const m = typeof motivo === "string" ? motivo.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  if (m.length < 5) {
+    return {
+      ok: false,
+      error: "Todavía no hay un pago confirmado. Registra el pago, o escribe el motivo para enviarlo sin pago.",
+    };
+  }
+  return { ok: true, conPago: false, motivo: m };
+}
+
+/* ============================================================
    EL RESUMEN POR AGENCIA
    ============================================================ */
 

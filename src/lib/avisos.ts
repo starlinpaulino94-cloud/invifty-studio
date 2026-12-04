@@ -118,7 +118,7 @@ export function construirAviso(
     plantilla_elegida: {
       asunto: `🎨 ${ctx.nombre} eligió una plantilla`,
       titulo: "🎨 Un cliente eligió su plantilla",
-      texto: `<strong>${nombre}</strong> eligió una plantilla desde el espacio compartido${detalle ? ` (${detalle})` : ""} y ya está llenando su formulario. Escríbele por WhatsApp para confirmar el plan y el precio.`,
+      texto: `<strong>${nombre}</strong> eligió una plantilla desde el espacio compartido${detalle ? ` (${detalle})` : ""}. Todavía NO tiene el formulario: escríbele por WhatsApp para confirmar el plan y el pago, y cuando el pago esté confirmado, envíaselo desde la ficha del pedido.`,
       boton: "Ver el pedido →",
     },
     error_nuevo: {

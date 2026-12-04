@@ -2,6 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { esHostPropio, seSirveEnCualquierDominio } from "@/lib/dominios";
 import { urlBase } from "@/lib/url";
+import {
+  COOKIE_PRIMER_CONTACTO, VENTANA_DIAS, resolverConflicto, serializarToque, toqueDeParametros,
+} from "@/lib/canales";
 
 /**
  * Proxy (middleware) de Next.js:
@@ -9,6 +12,9 @@ import { urlBase } from "@/lib/url";
  *    propio de un cliente (el extra "Dominio Web Propio").
  *  - Mantiene fresca la sesión de Supabase (refresco de cookies).
  *  - Protege todas las rutas /panel: sin sesión → /login.
+ *  - Guarda el PRIMER CONTACTO de quien entra al espacio de plantillas
+ *    (/modelos): la agencia y el UTM del enlace, en una cookie propia de 30
+ *    días. Un segundo enlace no la pisa (lib/canales.ts, regla 2).
  *
  * El orden importa: lo del dominio va primero y no consulta la base de
  * datos ni la sesión, así que una petición desde el dominio de un cliente
@@ -54,6 +60,29 @@ export default async function proxy(request: NextRequest) {
       },
     }
   );
+
+  // Primer contacto: solo en el espacio de plantillas y solo cuando el enlace
+  // trae algo (?ag= o utm_*). La cookie es propia, httpOnly (el navegador no
+  // la expone al JavaScript) y solo la lee /api/public/elegir. Quien llama a
+  // la API NO puede darle valor: lo que dice se vuelve a comprobar en la base
+  // (la agencia tiene que existir y estar activa).
+  if (ruta === "/modelos" || ruta.startsWith("/modelos/")) {
+    const ahora = Date.now();
+    const { toque, escribir } = resolverConflicto(
+      request.cookies.get(COOKIE_PRIMER_CONTACTO)?.value,
+      toqueDeParametros(request.nextUrl.searchParams, ahora),
+      ahora
+    );
+    if (toque && escribir) {
+      respuesta.cookies.set(COOKIE_PRIMER_CONTACTO, serializarToque(toque), {
+        maxAge: VENTANA_DIAS * 24 * 60 * 60,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      });
+    }
+  }
 
   const esPanel = ruta.startsWith("/panel");
   const esLogin = ruta.startsWith("/login");

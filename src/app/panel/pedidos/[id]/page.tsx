@@ -21,7 +21,8 @@ import Visitas from "@/components/panel/Visitas";
 import { resumirVisitas } from "@/lib/visitas";
 import { urlBase as resolverUrlBase } from "@/lib/url";
 import MiniaturaInvitacion from "@/components/MiniaturaInvitacion";
-import { desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO } from "@/lib/pagos";
+import { balancePagos, desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO } from "@/lib/pagos";
+import EnviarFormulario from "@/components/panel/EnviarFormulario";
 import { BUCKET, HORAS_FIRMA, listarArchivos, rutaOriginal, urlsDeFoto } from "@/lib/fotos";
 import {
   SelectorEstado, BotonCopiar, BotonMensajeWhatsApp, BotonAnularPago,
@@ -263,7 +264,7 @@ export default async function FichaPedido({
       {nuevo && formulario && (
         <div className="bg-[#0D0D0F] text-white rounded-2xl p-6">
           <div className="flex items-center gap-2 text-[#D4AF37] text-sm font-semibold mb-2">
-            <Sparkles className="w-4 h-4" /> ¡Pedido creado! Envía el formulario al cliente:
+            <Sparkles className="w-4 h-4" /> ¡Listo! Envía el formulario al cliente:
           </div>
           <p className="text-white/60 text-xs mb-4 break-all">{urlFormulario}</p>
           <BotonMensajeWhatsApp pedidoId={pedido.id} mensaje={mensaje} telefono={cliente.telefono} />
@@ -352,6 +353,18 @@ export default async function FichaPedido({
           </p>
         )}
       </div>
+
+      {/* Elegido solo por el cliente: todavía no tiene formulario hasta confirmar el pago */}
+      {!formulario && pedido.origen === "catalogo" && (
+        <div className="bg-[#FBF6E6] border border-[#EBDDB0] rounded-2xl p-6">
+          <h2 className="font-serif text-lg text-gray-900">Pendiente de pago</h2>
+          <p className="text-sm text-[#7A5F14] mt-1 mb-4">
+            El cliente eligió su plantilla pero <strong>aún no tiene el formulario</strong>. Confirma el plan y el pago
+            con él por WhatsApp, registra el pago y entonces envíaselo.
+          </p>
+          <EnviarFormulario pedidoId={pedido.id} hayPago={balancePagos(pagos) > 0} />
+        </div>
+      )}
 
       {/* Link del formulario */}
       {formulario && !nuevo && (
