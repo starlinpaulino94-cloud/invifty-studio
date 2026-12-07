@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Handshake, AlertTriangle } from "lucide-react";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { ahoraEnMs, enlaceDeAgencia } from "@/lib/agencias";
+import { cargarDemosDeAgencias } from "@/lib/cargar-demos-agencia";
+import { hoyEnRD } from "@/lib/fechas";
+import DemosDeLaAgencia from "@/components/panel/DemosDeLaAgencia";
 import { cargarDatosDeReporte } from "@/lib/cargar-reporte";
 import { describirPeriodo, resolverPeriodo } from "@/lib/periodos";
 import { DIAS_INACTIVIDAD, rankingDeAgencias } from "@/lib/reporte-canales";
@@ -109,6 +112,9 @@ export default async function FichaDeAgencia({
   const ids = delAgencia.slice(0, 200).map((p) => p.id);
   const { data: nombresData } = ids.length ? await supabase.from("pedidos").select("id, clientes(nombre)").in("id", ids) : { data: [] };
   const nombreDe = new Map(((nombresData ?? []) as unknown as { id: string; clientes: { nombre: string } | null }[]).map((x) => [x.id, x.clientes?.nombre ?? "—"]));
+
+  // Las demos que se le han hecho: si la migración aún no se corrió, simplemente no se muestran.
+  const { demos: demosDeLaAgencia, error: errorDeDemos } = await cargarDemosDeAgencias(supabase, { agenciaId: id });
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -300,6 +306,8 @@ export default async function FichaDeAgencia({
           </section>
         </>
       )}
+
+      {!errorDeDemos && <DemosDeLaAgencia agenciaId={id} demos={demosDeLaAgencia} hoy={hoyEnRD()} ahoraMs={ahora} />}
 
       <p className="text-[11px] text-gray-400">
         «Entrar como la agencia» abre su portal tal como ella lo ve, en solo lectura y con una franja visible; cada uso queda en la auditoría.
