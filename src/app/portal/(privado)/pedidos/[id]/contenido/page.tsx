@@ -4,6 +4,7 @@ import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { tienePermiso } from "@/lib/cuentas";
 import { puedeEditarContenido, CAMPOS_CONTENIDO } from "@/lib/edicion";
 import FormContenido from "@/components/portal/FormContenido";
+import { CLIENTE_EDITA_TEXTOS } from "@/config/portal";
 import type { DatosInvitacion } from "@/lib/tipos";
 import { ArrowLeft } from "lucide-react";
 
@@ -21,6 +22,8 @@ export default async function PaginaContenido({
 }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  // Decisión del dueño: el cliente no edita la invitación (config/portal.ts).
+  if (!CLIENTE_EDITA_TEXTOS) notFound();
 
   const supabase = await crearClienteServidor();
   const {

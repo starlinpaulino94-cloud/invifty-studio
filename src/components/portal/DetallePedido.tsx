@@ -9,6 +9,7 @@ import {
 } from "@/lib/planes";
 import type { EstadoCapacidad } from "@/lib/planes";
 import type { Plan, TipoEvento, EstadoPedido } from "@/lib/tipos";
+import { CLIENTE_EDITA_TEXTOS } from "@/config/portal";
 import {
   ArrowLeft, FileText, ExternalLink, Users, Wallet, Sparkles, PenLine, Check, Clock, Type, Armchair,
 } from "lucide-react";
@@ -181,7 +182,7 @@ export default function DetallePedido({
                 detalle="Los datos de tu celebración"
               />
             )}
-            {puedeEditarTextos && !invitacion.bloqueada_en && (
+            {CLIENTE_EDITA_TEXTOS && puedeEditarTextos && !invitacion.bloqueada_en && (
               <EnlacePortal
                 href={`/portal/pedidos/${pedido.id}/contenido`}
                 Icono={Type}

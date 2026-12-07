@@ -16,7 +16,7 @@ const SECCIONES = [
  * EL MENÚ DE UN EVENTO EN EL PORTAL DEL CLIENTE
  * ==============================================
  * Celular: barra fija abajo (al alcance del pulgar, con la zona segura del teléfono). PC: pestañas arriba.
- * «Textos» y «Personas» viven dentro de «Más» (y «Pagos» en el Resumen).
+ * «Personas con acceso» vive dentro de «Más» (y «Pagos» en el Resumen). El cliente no edita la invitación (config/portal.ts).
  */
 export default function MenuPedido({ base }: { base: string }) {
   const actual = usePathname();

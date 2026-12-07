@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261217090000_invitados-y-mesas. AVISO: borra lo que el cliente anotó en esas
+-- Vuelta atrás de 20261218090000_invitados-y-mesas. AVISO: borra lo que el cliente anotó en esas
 -- columnas (personas, teléfono, nota, grupo, mesa de cada invitado y el número de cada mesa).
 drop index if exists public.invitados_mesa_idx;
 alter table public.invitados

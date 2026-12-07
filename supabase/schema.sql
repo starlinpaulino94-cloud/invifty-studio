@@ -2098,7 +2098,17 @@ alter table public.cuentas_agencia
   add column if not exists acuerdo_aceptado_en timestamptz,
   add column if not exists acuerdo_aceptado_por uuid;
 
--- ---------- INVITADOS Y MESAS: participantes del cliente y mesas numeradas (20261217090000) ----------
+-- =====================================================================
+-- ORIGEN «PAYPAL»: EL CLIENTE VOLVIÓ DE PAGAR EN INVIFTY WEB
+-- (la misma migración 20261217090000_origen-paypal.sql)
+-- =====================================================================
+-- La lista completa se repite a propósito: reemplaza a la anterior entera.
+
+alter table public.pedidos drop constraint if exists pedidos_origen_check;
+alter table public.pedidos
+  add constraint pedidos_origen_check check (origen in ('equipo', 'catalogo', 'portal_agencia', 'paypal'));
+
+-- ---------- INVITADOS Y MESAS: participantes del cliente y mesas numeradas (20261218090000) ----------
 alter table public.mesas
   add column if not exists numero integer check (numero between 1 and 999);
 
@@ -2122,4 +2132,3 @@ alter table public.invitados
   add column if not exists mesa_id  uuid references public.mesas(id) on delete set null;
 
 create index if not exists invitados_mesa_idx on public.invitados (mesa_id) where mesa_id is not null;
-

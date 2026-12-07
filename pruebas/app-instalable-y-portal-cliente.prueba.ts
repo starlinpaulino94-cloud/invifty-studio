@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { CLIENTE_EDITA_TEXTOS } from "@/config/portal";
+import { puedeEditarContenido } from "@/lib/edicion";
 import path from "node:path";
 
 const raiz = path.resolve(import.meta.dirname, "..");
@@ -111,11 +113,30 @@ test("los campos del portal del cliente miden 16 px en el celular", () => {
 });
 
 test("la migración de invitados y mesas: repetible, con rollback, numera las mesas que ya había y no borra invitados al borrar una mesa", () => {
-  const m = fuente("supabase/migrations/20261217090000_invitados-y-mesas.sql");
+  const m = fuente("supabase/migrations/20261218090000_invitados-y-mesas.sql");
   assert.match(m, /add column if not exists numero/);
   assert.match(m, /mesa_id  uuid references public\.mesas\(id\) on delete set null/);
   assert.match(m, /create unique index if not exists mesas_numero_idx/);
-  assert.ok(existsSync(path.join(raiz, "supabase/rollback/20261217090000_invitados-y-mesas.sql")));
+  assert.ok(existsSync(path.join(raiz, "supabase/rollback/20261218090000_invitados-y-mesas.sql")));
   assert.match(fuente("supabase/schema.sql"), /invitados\.mesa_id|add column if not exists mesa_id  uuid references public\.mesas/);
-  assert.match(fuente("docs/migraciones.md"), /20261217090000_invitados-y-mesas/);
+  assert.match(fuente("docs/migraciones.md"), /20261218090000_invitados-y-mesas/);
+});
+
+test("decisión del dueño: el cliente NO edita nada de la invitación (solo su lista de invitados)", () => {
+  assert.equal(CLIENTE_EDITA_TEXTOS, false);
+  // Ni sin candado ni con él: con el interruptor apagado, el servidor lo rechaza.
+  const r = puedeEditarContenido({ bloqueada_en: null });
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? "" : r.motivo, /cuida el equipo/);
+  // La acción que guarda textos pasa por esa misma comprobación.
+  const a = fuente("src/lib/acciones-portal.ts");
+  const cuerpo = a.slice(a.indexOf("export async function guardarContenidoInvitacion"));
+  assert.match(cuerpo, /puedeEditarContenido\(invitacion\)/);
+  // La pantalla de textos no existe y ningún enlace la ofrece.
+  assert.match(fuente("src/app/portal/(privado)/pedidos/[id]/contenido/page.tsx"), /if \(!CLIENTE_EDITA_TEXTOS\) notFound\(\);/);
+  assert.match(fuente("src/components/portal/DetallePedido.tsx"), /CLIENTE_EDITA_TEXTOS && puedeEditarTextos/);
+  assert.match(fuente("src/app/portal/(privado)/pedidos/[id]/mas/page.tsx"), /CLIENTE_EDITA_TEXTOS \? \[/);
+  // Con el interruptor encendido volvería la edición con su candado de siempre.
+  assert.equal(puedeEditarContenido({ bloqueada_en: null }, true).ok, true);
+  assert.equal(puedeEditarContenido({ bloqueada_en: "2026-08-20T00:00:00Z" }, true).ok, false);
 });

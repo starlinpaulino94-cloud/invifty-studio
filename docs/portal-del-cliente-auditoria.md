@@ -1,8 +1,8 @@
 # El portal del cliente: ¿se lleva el control total desde el celular? (auditoría)
 
-Revisado contra el código. **Veredicto honesto:** desde el celular el cliente ya lleva el control **de sus invitados, sus
-mesas, la puerta y el seguimiento de confirmaciones**; **no** controla el diseño, la fecha, el lugar ni el horario de la
-invitación, y eso es una decisión del producto, no un olvido (ver «Lo que a propósito NO puede hacer»).
+Revisado contra el código. **Decisión del dueño:** el cliente **no edita nada de la invitación**; su portal es para **crear, editar
+y administrar la lista de sus invitados** (con sus mesas y la puerta del evento). Desde el celular lo lleva todo: invitados,
+mesas, puerta y seguimiento de confirmaciones. Cualquier cambio a la invitación lo pide al equipo.
 
 ## Antes de esta revisión (lo que encontré)
 
@@ -27,7 +27,7 @@ El service worker solo muestra «sin conexión»: **no guarda datos** (nada de t
 | **Invitados** | Personas / vienen / sin responder / no vienen; buscar; filtrar (incl. «sin mesa»); tocar para editar (nombre, **personas**, **teléfono**, **grupo**, **nota**, **mesa**); **recordar por WhatsApp** a quien no ha respondido (con su teléfono); agregar de uno en uno o **pegando una lista** («Familia Pérez x4», «Juan (3)», «María +2»); **descargar en Excel** |
 | **Mesas** | Crear mesas (varias de una vez, **numeradas solas**); sentar **hogares** e **invitados sueltos** (uno por uno o varios a la vez); sillas ocupadas/libres con aviso de **sobrecupo**; levantar a alguien; renombrar / cambiar número y sillas; «por sentar»; **copiar, mandar por WhatsApp o imprimir** el plano |
 | **Puerta** | Familias (hogares) con su enlace y código QR; registro de entrada el día del evento (Premium/Luxury) |
-| **Más** | Textos de la invitación, plan y pagos, personas con acceso, recordatorios, mesa de regalos, galería, pedir un cambio al equipo, instalar la app |
+| **Más** | Plan y pagos, personas con acceso, recordatorios, mesa de regalos, galería, **pedir un cambio al equipo**, instalar la app |
 
 Las mismas pantallas siguen en el enlace secreto `/lista/<token>` (para el anfitrión sin cuenta): usan los mismos componentes y la
 misma carga de datos (`src/lib/cargar-lista.ts`), así que nunca muestran cosas distintas.
@@ -40,16 +40,16 @@ misma carga de datos (`src/lib/cargar-lista.ts`), así que nunca muestran cosas 
 - Borrar una mesa **no borra** a nadie: quienes estaban ahí quedan «sin mesa».
 - El teléfono de un invitado es dato personal del cliente: solo lo ve él y el equipo (ver `docs/privacidad-y-retencion.md`).
 
-## Lo que a propósito NO puede hacer (decisión de producto existente)
-`src/lib/edicion.ts` lo dice: el cliente edita **textos** (título, subtítulo, frase, historia, vestimenta, hashtag, despedida) y solo
-**mientras la invitación no esté aprobada**. **No** edita: la plantilla, la paleta, las fotos, la **fecha**, el **lugar**, el **horario**
-ni el cronograma — mueven coordinación y vencimientos, y se piden al equipo. Desde «Más» hay un botón que abre WhatsApp con el mensaje
-de «quiero pedir un cambio» ya escrito.
-**Si quieres «control total» de verdad**, el siguiente paso sería dejar que el cliente edite fecha, hora y lugar con un aviso al equipo
-y auditoría; es una decisión tuya (afecta vencimientos y a los invitados que ya recibieron la invitación), por eso no lo cambié.
+## Lo que el cliente NO puede hacer (decisión del dueño)
+**Nada de la invitación**: ni textos, ni fecha, ni lugar, ni horario, ni plantilla, paleta, fotos o cronograma. Antes el portal dejaba editar
+siete textos (título, subtítulo, frase, historia, vestimenta, hashtag y despedida) mientras no estuviera aprobada; **se apagó**. Es un solo
+interruptor, `CLIENTE_EDITA_TEXTOS` en `src/config/portal.ts` (apagado): la pantalla `/portal/pedidos/<id>/contenido` da 404, ningún
+enlace la ofrece y la acción del servidor la rechaza aunque alguien la llame a mano. Encenderlo devuelve la edición de textos con su
+candado de siempre. Para cambiar algo, el cliente usa «Pedir un cambio en mi invitación» (abre WhatsApp con el mensaje escrito) y lo
+hace el equipo desde el panel.
 
 ## Lo que no se pudo verificar
 - No lo probé en un teléfono real ni con tu Supabase: lo vi en capturas a 390 px y 1280 px con datos de ejemplo y con pruebas del código.
 - El instalador depende del navegador (en Chrome Android aparece el botón; en iPhone son pasos manuales; algunos navegadores no lo ofrecen).
-- La migración `20261217090000_invitados-y-mesas` debe correrse; hasta entonces el código sigue funcionando pero guarda a los invitados
+- La migración `20261218090000_invitados-y-mesas` debe correrse; hasta entonces el código sigue funcionando pero guarda a los invitados
   sin personas/teléfono/mesa y las mesas se numeran solo en pantalla.

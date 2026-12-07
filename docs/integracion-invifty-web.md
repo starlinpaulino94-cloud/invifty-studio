@@ -1,6 +1,7 @@
 # Integración Invifty Web ↔ Studio
 
-Studio es la fuente de verdad; la web consume. Tres endpoints públicos, sin
+Studio es la fuente de verdad; la web consume. Tres endpoints públicos de lectura/captación
+(más el del pago con PayPal, §4), sin
 clave (una clave dentro del JavaScript público dejaría de ser secreta en el
 primer F12; las defensas reales son CORS, validación, honeypot y freno).
 
@@ -127,6 +128,67 @@ El lead aparece en `/panel/leads` con su embudo (nuevo → contactado →
 calificado → convertido/perdido). "Convertir en cliente" crea o reutiliza
 el cliente por teléfono y deja el rastro; el pedido se crea aparte, con
 decisión del equipo — ningún pedido nace solo.
+
+---
+
+## 4. Pago con PayPal → formulario — `/empezar` y `POST /api/public/empezar`
+
+La web cobra con **enlaces de pago de PayPal** (uno por plan). Al terminar de pagar, el cliente
+vuelve a Studio, deja sus datos de contacto (**paso 1**) y llena las características de su evento
+(**paso 2**), sin pasar por WhatsApp:
+
+```
+invifty.com (planes) ──► PayPal (paga) ──► studio.invifty.com/empezar?plan=<id>   (paso 1: contacto)
+                                              │  POST /api/public/empezar
+                                              ▼
+                                         crea cliente + pedido + formulario
+                                              │
+                                              ▼
+                                  studio.invifty.com/f/<token>                    (paso 2: el evento)
+```
+
+### Configuración en PayPal (una vez por enlace de pago)
+
+En cada enlace de pago, la dirección a la que se devuelve al cliente al terminar es:
+
+| Plan en la web | Plan en Studio | Enlace de pago (web) | Dirección de retorno |
+|---|---|---|---|
+| `esencial` ($25) | Esencial | `Q39565674TWKA` | `https://studio.invifty.com/empezar?plan=esencial` |
+| `popular` ($49) | Popular | `7CLS9XVM5SW7Q` | `https://studio.invifty.com/empezar?plan=popular` |
+| `premium` ($79) | Premium | `S6Q3NJLBMEBTS` | `https://studio.invifty.com/empezar?plan=premium` |
+| `a-medida` ($129) | **Luxury** | `DJJ8H2NDVZJNN` | `https://studio.invifty.com/empezar?plan=a-medida` |
+
+El `plan` de la dirección es el **id de la web** (`a-medida`, no `luxury`); el mapeo vive en
+`lib/pago-paypal.ts` (`PLANES_WEB`) y está probado en `pruebas/pago-paypal.prueba.ts`.
+
+### Qué crea `POST /api/public/empezar`
+
+`{ plan, nombre, telefono, email?, tipo_evento, consentimiento: true, clave_idempotencia, web: "" }`
+(mismas defensas que `/leads`: honeypot `web`, idempotencia, freno de 8 envíos / 10 min por IP).
+
+- **Cliente**: uno por teléfono (si ya existe, el pedido se suma a su ficha; el correo solo se completa si faltaba).
+- **Pedido**: `origen = 'paypal'`, `estado = 'formulario_enviado'`, `precio = 0` y una nota con el plan y los
+  dólares que pagó. Studio cobra en pesos y la web en dólares: **no se mezclan**; el equipo registra el pago real.
+- **Formulario**: con su token; responde `{ ok: true, token }` y la página lleva al cliente a `/f/<token>`.
+- Recargar o pulsar dos veces devuelve **el mismo** formulario (clave guardada en la pestaña).
+
+### ⚠️ El pago llega SIN VERIFICAR
+
+PayPal devuelve al cliente a una dirección fija y la web no tiene servidor: **nadie puede comprobar** que
+esa persona pagó. Quien conozca `/empezar?plan=…` podría abrirla sin pagar. Por eso:
+
+1. El pedido nace marcado «pago por verificar» (nota del pedido, aviso `pago_paypal` en la campana y
+   banner amarillo en la ficha mientras no haya pago registrado).
+2. **Nada se produce hasta confirmarlo en PayPal.** Si no aparece el cobro, el pedido no se produce.
+3. Para verificar de forma automática haría falta un *webhook* de PayPal (app en PayPal Developer + su clave
+   secreta en las variables de Studio, nunca en la web). No está hecho todavía.
+
+### Para desplegarlo
+
+1. Aplicar `supabase/migrations/20261217090000_origen-paypal.sql` en Supabase (permite `origen = 'paypal'`;
+   debe imprimir «✅ OK»). **Sin ella, crear el pedido falla** y el cliente ve un error genérico.
+2. Configurar las cuatro direcciones de retorno de la tabla anterior en PayPal.
+3. Probar con un pago real de $25 y comprobar que aparece el pedido en `/panel` con su banner.
 
 ## Para probar en local
 

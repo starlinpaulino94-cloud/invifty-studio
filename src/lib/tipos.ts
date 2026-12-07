@@ -73,8 +73,11 @@ export interface Pedido {
   costo_cupo?: number | null;
   /** Plan del cupo que tiene gastado (null = ninguno). */
   cupo_plan?: Plan | null;
-  /** 'equipo' = lo creó el panel; 'catalogo' = el cliente eligió plantilla solo. */
-  origen?: "equipo" | "catalogo";
+  /**
+   * 'equipo' = lo creó el panel; 'catalogo' = el cliente eligió plantilla solo;
+   * 'paypal' = llegó de pagar con PayPal en Invifty Web (pago por verificar).
+   */
+  origen?: "equipo" | "catalogo" | "paypal";
   /** Id de la plantilla que escogió (del sistema o una HTML aprobada). */
   plantilla_elegida?: string | null;
   /** De dónde vino el cliente (lib/canales.ts). Los pedidos viejos son «sin_clasificar». */

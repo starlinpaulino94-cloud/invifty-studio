@@ -95,7 +95,7 @@ personales no queda bloqueado. Reescribirlo o borrarlo a mano sigue bloqueado
 
 ## Teléfonos, notas y grupos de los invitados (portal del cliente)
 
-Desde la migración `20261217090000_invitados-y-mesas`, el cliente puede anotar en cada invitado su **teléfono**, una **nota** (p. ej. una
+Desde la migración `20261218090000_invitados-y-mesas`, el cliente puede anotar en cada invitado su **teléfono**, una **nota** (p. ej. una
 alergia) y un **grupo**. Son datos de **terceros** (los invitados) que carga el cliente: se usan solo para su propia organización (el
 recordatorio por WhatsApp se abre desde su teléfono, Invifty no manda nada), no salen en el CSV del equipo ni en los reportes, y
 siguen la misma retención que la lista de invitados (se eliminan con el pedido, `on delete cascade`). El service worker de la app **no

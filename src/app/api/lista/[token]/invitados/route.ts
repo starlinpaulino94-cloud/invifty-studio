@@ -88,7 +88,7 @@ export async function POST(
   let { error } = await supabase
     .from("invitados")
     .upsert(filas, { onConflict: "invitacion_id,nombre_normalizado", ignoreDuplicates: true });
-  // Migración de invitados y mesas (20261217090000) sin correr: se guarda sin «personas» en vez de fallar.
+  // Migración de invitados y mesas (20261218090000) sin correr: se guarda sin «personas» en vez de fallar.
   if (error?.code === "42703" || error?.code === "PGRST204") {
     ({ error } = await supabase.from("invitados").upsert(
       filas.map(({ personas: _personas, ...resto }) => resto),

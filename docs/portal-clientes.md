@@ -118,3 +118,7 @@ Más), y se puede **instalar en el teléfono**. Detalle, reglas y lo que NO pued
 Para el equipo: el cliente puede cargar teléfonos de sus invitados; no los vemos salvo que entremos como soporte, y se borran con el
 evento (ver `docs/privacidad-y-retencion.md`).
 
+> **Importante:** desde esta actualización el cliente **ya no edita los textos de su invitación** (`CLIENTE_EDITA_TEXTOS = false` en
+> `src/config/portal.ts`). Lo de arriba sobre el permiso `editar_invitacion` y el aviso «📝 Textos editados» queda inactivo mientras
+> el interruptor esté apagado: el cliente solo administra su lista de invitados, sus mesas y la puerta.
+
