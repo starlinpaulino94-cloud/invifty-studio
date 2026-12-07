@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * EMPEZAR — /empezar?plan=<esencial|popular|premium|a-medida>
+ * EMPEZAR — /empezar?plan=<esencial|popular|premium>
  * ============================================================
  * Aquí aterriza el cliente al terminar de pagar en PayPal (cada enlace de
  * pago de Invifty Web devuelve a la dirección de su plan). Es el PASO 1 de 2:

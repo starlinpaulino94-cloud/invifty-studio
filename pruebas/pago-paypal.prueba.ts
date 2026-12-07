@@ -36,15 +36,14 @@ const cuerpoValido = {
 
 /* ---------- Mapa de planes ---------- */
 
-test("los cuatro planes de la web existen y cada uno apunta a un plan real de Studio", () => {
-  assert.deepEqual(Object.keys(PLANES_WEB).sort(), ["a-medida", "esencial", "popular", "premium"]);
+test("los tres planes que la web cobra con PayPal existen y cada uno apunta a un plan real de Studio", () => {
+  assert.deepEqual(Object.keys(PLANES_WEB).sort(), ["esencial", "popular", "premium"]);
   for (const [id, p] of Object.entries(PLANES_WEB)) {
     assert.ok(p.plan in CATALOGO, `«${id}» apunta a un plan que Studio no tiene: ${p.plan}`);
   }
 });
 
-test("«A medida» de la web es el plan Luxury de Studio, y los demás se llaman igual", () => {
-  assert.equal(PLANES_WEB["a-medida"].plan, "luxury");
+test("los planes de la web se llaman igual que en Studio", () => {
   assert.equal(PLANES_WEB.esencial.plan, "esencial");
   assert.equal(PLANES_WEB.popular.plan, "popular");
   assert.equal(PLANES_WEB.premium.plan, "premium");
@@ -52,12 +51,19 @@ test("«A medida» de la web es el plan Luxury de Studio, y los demás se llaman
 
 test("los planes de la web se pagan en dólares crecientes y no se repiten", () => {
   const usd = Object.values(PLANES_WEB).map((p) => p.usd);
-  assert.deepEqual(usd, [25, 49, 79, 129]);
+  assert.deepEqual(usd, [25, 49, 79]);
   assert.equal(new Set(usd).size, usd.length);
 });
 
+test("«A medida» (Luxury) no se cobra con PayPal: se cotiza por WhatsApp", () => {
+  for (const id of ["a-medida", "luxury"]) {
+    assert.ok(!planWebValido(id), `«${id}» no debe ser un plan cobrable con PayPal`);
+    assert.ok(!validarInicioPago({ ...cuerpoValido, plan: id }).ok, `«${id}» no debe crear un pedido`);
+  }
+});
+
 test("solo se aceptan ids de plan exactos (nada de propiedades heredadas del objeto)", () => {
-  for (const bueno of ["esencial", "popular", "premium", "a-medida"]) assert.ok(planWebValido(bueno));
+  for (const bueno of ["esencial", "popular", "premium"]) assert.ok(planWebValido(bueno));
   const malos: unknown[] = ["", "ESENCIAL", "luxury", "constructor", "__proto__", "toString", "hasOwnProperty", undefined, null, 7, {}];
   for (const malo of malos) {
     assert.ok(!planWebValido(malo), `se coló ${String(malo)}`);

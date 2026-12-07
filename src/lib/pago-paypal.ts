@@ -27,16 +27,18 @@ import type { Plan, TipoEvento } from "./tipos";
 
 /**
  * Los planes tal como los llama la web y a qué plan de Studio corresponden.
- * La web vende en dólares y se llama «A medida» a lo que Studio llama «Luxury»;
- * Studio cobra en pesos. Para no mezclar monedas, el pedido entra con precio 0
- * y el monto en USD que pagó queda escrito en sus notas: el equipo registra el
- * pago real (en pesos) cuando lo confirme.
+ * La web vende en dólares y Studio cobra en pesos. Para no mezclar monedas, el
+ * pedido entra con precio 0 y el monto en USD que pagó queda escrito en sus
+ * notas: el equipo registra el pago real (en pesos) cuando lo confirme.
+ *
+ * «A medida» (el plan Luxury de Studio) NO está aquí A PROPÓSITO: es un diseño
+ * desde cero con precio «Desde» que se cotiza por WhatsApp, no se cobra con un
+ * botón de PayPal. Por eso /empezar?plan=a-medida no es una dirección válida.
  */
 export const PLANES_WEB: Readonly<Record<string, { plan: Plan; nombre: string; usd: number }>> = {
   esencial: { plan: "esencial", nombre: "Esencial", usd: 25 },
   popular: { plan: "popular", nombre: "Popular", usd: 49 },
   premium: { plan: "premium", nombre: "Premium", usd: 79 },
-  "a-medida": { plan: "luxury", nombre: "A medida", usd: 129 },
 };
 
 /** ¿Es un plan que la web cobra con PayPal? Acepta solo los ids exactos. */
