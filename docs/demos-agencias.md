@@ -1,33 +1,61 @@
 # Demos personalizadas para agencias
 
-Una invitación de muestra que se le regala a cada agencia. Es una plantilla del
-catálogo con los datos de ejemplo de siempre y, **al final de todo** (nunca en
-la portada), una sección discreta de créditos: «ORGANIZACIÓN Y COORDINACIÓN»,
-logo, nombre, botón de WhatsApp, teléfono y, si los hay, Instagram y zona.
+La invitación de muestra que se le regala a cada agencia. Es una **invitación
+de boda a medida, hecha para impresionar**: sobre que se abre (con música o en
+silencio), portada con pétalos, cuenta regresiva viva, historia, mapa, programa
+desplegable, paleta de vestimenta, galería con visor, mesa de regalos,
+confirmación con confeti y música sintetizada. Y **al final de todo** (nunca en
+la portada), una sección discreta de créditos de la agencia: «ORGANIZACIÓN Y
+COORDINACIÓN», logo, nombre, botón de WhatsApp, teléfono y, si los hay,
+Instagram y zona.
 
 Se ve en `/demo/<slug>` (pública para quien tiene el enlace, sin índice en
-buscadores). No lleva barra del catálogo, aviso de borrador ni la firma de la
-plataforma: no nombra a Invifty. Las confirmaciones que se envíen NO se guardan.
+buscadores). No lleva barra del catálogo ni aviso de borrador, y no nombra a
+la plataforma en nada visible. Las confirmaciones que se envíen NO se guardan.
+
+## Personalizarla para un invitado
+
+`/demo/<slug>?para=Familia Pérez` pone el nombre en el sobre, en la portada y
+en el formulario de confirmación. Es lo que más impresiona en una llamada:
+se la mandas a la agencia con SU nombre, o con el de un cliente suyo.
+
+## Dónde vive
+
+- `src/lib/demo-lujo/` — la invitación: `estilos.ts`, `cuerpo.ts`, `guion.ts` y
+  `index.ts` (que arma el HTML, calcula la fecha y escribe los créditos). Es un
+  solo HTML autocontenido que corre en el iframe aislado de la plataforma, como
+  cualquier invitación de código propio. La fecha es siempre un sábado a unos
+  4 meses vista: la cuenta regresiva nunca está vencida.
+- `src/config/demos-agencias.ts` — una entrada por agencia.
+- Las fotos son las 7 de boda con licencia verificada de `public/muestra/`.
 
 ## Añadir una agencia
 
-1. **Logo**: guárdalo en `public/agencias/` como PNG **negro sobre fondo
-   transparente** (~360 px de ancho). Si viene en negro sobre blanco, conviértelo
-   (lo oscuro pasa a ser opacidad). El logo se pinta con el color de texto de la
-   paleta del diseño, así que también se lee sobre plantillas oscuras.
-2. **Datos**: agrega una entrada en `src/config/demos-agencias.ts`. Instagram y
-   zona son opcionales: si no los tienen, no pongas el campo y la línea no sale
-   (nunca se inventan).
-3. Comparte `/demo/<slug>`. Para enseñar otro diseño o evento sin tocar código:
-   `?plantilla=editorial` o `?evento=xv_anos`.
+1. **Logo**: `node scripts/logo-agencia.mjs <imagen> <slug>`. Vuelve transparente
+   lo blanco, recorta y deja el PNG en `public/agencias/<slug>.png` y el mismo
+   PNG como data URI en `src/config/logos-agencias/<slug>.ts` (así la demo lo
+   lleva dentro, sin depender de rutas). El logo se pinta con el color de texto
+   de la paleta, así que se lee igual sobre fondo claro u oscuro.
+2. **Datos**: agrega una entrada en `src/config/demos-agencias.ts` con
+   `diseno: "lujo"` e importa el logo del paso anterior. Instagram y zona son
+   opcionales: si no los tienen, no pongas el campo y la línea no sale (nunca
+   se inventan).
+3. Comparte `/demo/<slug>` (o con `?para=`).
 
-`npm test` comprueba que la plantilla, el logo y el WhatsApp existan y que
-ningún texto de la demo mencione a Invifty.
+`diseno: "plantilla"` arma la demo con una plantilla del catálogo
+(`?plantilla=`, `?evento=`): más sencilla, útil para enseñar otro diseño.
+
+`npm test` comprueba que los créditos sean lo último, que lo que falte se
+omita, que el nombre del enlace no pueda inyectar nada, que no se nombre a la
+plataforma y que las fotos sean las verificadas.
 
 ## Límites conocidos
 
-- Los diseños de **código propio** (HTML pegado a mano) no pasan por el marco
-  común y no muestran esta sección.
-- El enlace «Política de privacidad» del formulario de confirmación apunta a la
-  web de Invifty (es un requisito legal del formulario, no texto de la
-  invitación).
+- Los atributos `data-invifty-rsvp` / `data-invifty-mensaje` del formulario
+  existen en el código fuente: son el contrato que hace que la confirmación
+  llegue al panel. No se ven en la invitación.
+- El enlace «Política de privacidad» del formulario de las plantillas del
+  catálogo apunta a la web de la plataforma (requisito legal). El diseño "lujo"
+  no lo lleva: sus confirmaciones no se guardan.
+- La música es sintetizada en el navegador (una caja de música). Con una
+  canción real, la invitación de código propio admite la suya.
