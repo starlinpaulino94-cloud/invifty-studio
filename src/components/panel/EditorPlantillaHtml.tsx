@@ -9,19 +9,20 @@ import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import UsarEnInvitacion from "./UsarEnInvitacion";
 import PanelFotosPlantilla from "./PanelFotosPlantilla";
-import { prepararImagen } from "./prepararImagen";
+import { medirCajasDeFotos } from "./medirCajasDeFotos";
 import { alojarMediosDeLaPlantilla } from "./alojarMediosCodigo";
 import { conFotoCambiada } from "@/lib/fotos-codigo";
 import {
   borrarPlantillaHtml, duplicarPlantillaHtml, guardarPlantillaHtml, publicarPlantillaHtml,
   type FilaPlantillaHtml,
 } from "@/lib/acciones-plantillas-html";
-import { MARCADORES_DISPONIBLES, PLANTILLA_CODIGO, errorDePesoCodigo, revisarCodigo } from "@/lib/codigo";
+import { MARCADORES_DISPONIBLES, PLANTILLA_CODIGO, aplicarMarcadores, errorDePesoCodigo, revisarCodigo } from "@/lib/codigo";
+import { fechaLarga } from "@/lib/fechas";
 import { datosDeModelo, fotosDeModelo } from "@/config/modelos";
 import { contratoDePedido } from "@/lib/capacidades";
 import { seccionesDelPedido } from "@/lib/secciones";
 import { ORDEN_PLANES, ORDEN_TIPOS_EVENTO, PLANES, TIPOS_EVENTO } from "@/lib/planes";
-import { esPlantillaHtml } from "@/lib/plantilla-html";
+import { aplicarCampos, esPlantillaHtml } from "@/lib/plantilla-html";
 import { haceTiempo } from "@/lib/tiempo";
 import type { DatosInvitacion, Plan, TipoEvento } from "@/lib/tipos";
 
@@ -161,11 +162,23 @@ export default function EditorPlantillaHtml({
     }
   };
 
+  /* ---- La forma del marco de cada foto, medida en el propio diseño ---- */
+  const medirMarcos = () => {
+    const html = aplicarMarcadores(
+      aplicarCampos(codigo, datos.plantillaHtml, datos, { seccionDisponible: (sid) => (idsDelPlan as string[]).includes(sid) }),
+      {
+        fotos,
+        archivos,
+        titulo: datos.titulo,
+        fecha: datos.fechaEvento ? fechaLarga(datos.fechaEvento) : "",
+      }
+    );
+    return medirCajasDeFotos(html);
+  };
+
   /* ---- Cambiar una foto del bloque __xvFotos ---- */
-  const cambiarFoto = async (clave: string, archivo: File): Promise<string | null> => {
-    const lista = await prepararImagen(archivo);
-    if (!lista.ok) return lista.error;
-    const conFoto = conFotoCambiada(codigo, clave, lista.dataUri);
+  const cambiarFoto = async (clave: string, dataUri: string): Promise<string | null> => {
+    const conFoto = conFotoCambiada(codigo, clave, dataUri);
     if (!conFoto) return "No se encontró esa foto en el código. Revisa que el bloque __xvFotos siga completo.";
     // El mismo camino que al pegar código: sube directo al almacenamiento y deja un marcador.
     const alojado = await alojar(conFoto);
@@ -407,7 +420,7 @@ export default function EditorPlantillaHtml({
           </Tarjeta>
 
           {/* Fotos del diseño (solo si el HTML las reparte con __xvFotos) */}
-          <PanelFotosPlantilla codigo={codigo} archivos={archivos} alCambiar={cambiarFoto} />
+          <PanelFotosPlantilla codigo={codigo} archivos={archivos} medirCajas={medirMarcos} alCambiar={cambiarFoto} />
 
           {/* 3. Datos de muestra */}
           <Tarjeta titulo="3 · Probarla con datos de muestra" subtitulo="La vista previa usa una invitación de ejemplo. Cambia el evento y el plan para ver cómo se comporta con cada uno.">

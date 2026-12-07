@@ -3,29 +3,37 @@
 import { useState } from "react";
 import { AlertTriangle, ImageIcon, Loader2, Upload } from "lucide-react";
 import { fotosDelCodigo, type FotoDelCodigo } from "@/lib/fotos-codigo";
+import EncuadreDeFoto from "./EncuadreDeFoto";
+import { prepararImagen } from "./prepararImagen";
 
 /**
  * LAS FOTOS DEL DISEÑO
  * ====================
  * Para un HTML que reparte sus fotos con `__xvFotos({ 2: "…", 3: "…" })`
  * (lib/fotos-codigo.ts): muestra cada una y deja cambiarla subiendo otra.
- * El trabajo de subir y guardar lo hace quien lo usa (`alCambiar`); aquí solo
- * se elige el archivo y se muestra el resultado.
+ * Al elegir una foto se abre la ventana de encuadre (EncuadreDeFoto) con la
+ * forma exacta del marco del diseño, medida en el diseño mismo (`medirCajas`),
+ * para que la foto no salga recortada. El trabajo de subir y guardar lo hace
+ * quien lo usa (`alCambiar`).
  */
 export default function PanelFotosPlantilla({
   codigo,
   archivos,
+  medirCajas,
   alCambiar,
 }: {
   codigo: string;
   /** id de archivo → dirección firmada, para mostrar lo ya alojado. */
   archivos: Record<string, string>;
-  /** Cambia la foto `clave`. Devuelve un texto de error, o null si salió bien. */
-  alCambiar: (clave: string, archivo: File) => Promise<string | null>;
+  /** Forma (ancho / alto) del marco de cada foto en el diseño, por clave. `{}` si no se pudo medir. */
+  medirCajas: () => Promise<Record<string, number>>;
+  /** Cambia la foto `clave` por esta imagen ya encuadrada (`data:`). Devuelve un error, o null si salió bien. */
+  alCambiar: (clave: string, dataUri: string) => Promise<string | null>;
 }) {
   const fotos = fotosDelCodigo(codigo);
   const [subiendo, setSubiendo] = useState<string | null>(null);
   const [errores, setErrores] = useState<Record<string, string>>({});
+  const [encuadrando, setEncuadrando] = useState<{ clave: string; archivo: File; ratio?: number } | null>(null);
 
   if (fotos.length === 0) return null;
 
@@ -34,13 +42,39 @@ export default function PanelFotosPlantilla({
     return f.valor; // `data:` o dirección completa
   };
 
-  const cambiar = async (clave: string, archivo: File | undefined) => {
-    if (!archivo || subiendo) return;
+  const ponerError = (clave: string, texto: string) => setErrores((e) => ({ ...e, [clave]: texto }));
+
+  /** Sube la imagen ya lista y deja la foto cambiada. */
+  const subir = async (clave: string, dataUri: string) => {
     setSubiendo(clave);
-    setErrores((e) => ({ ...e, [clave]: "" }));
-    const error = await alCambiar(clave, archivo);
+    const error = await alCambiar(clave, dataUri);
     setSubiendo(null);
-    if (error) setErrores((e) => ({ ...e, [clave]: error }));
+    if (error) ponerError(clave, error);
+  };
+
+  const elegir = async (clave: string, archivo: File | undefined) => {
+    if (!archivo || subiendo) return;
+    ponerError(clave, "");
+    setSubiendo(clave); // mientras se mide el marco en el diseño
+    try {
+      if (archivo.type === "image/gif") {
+        // Un GIF se sube tal cual: encuadrarlo lo dejaría quieto.
+        const lista = await prepararImagen(archivo);
+        setSubiendo(null);
+        if (!lista.ok) return ponerError(clave, lista.error);
+        return void (await subir(clave, lista.dataUri));
+      }
+      if (!archivo.type.startsWith("image/") || archivo.type.includes("svg")) {
+        setSubiendo(null);
+        return ponerError(clave, "Solo imágenes PNG, JPG, WebP, GIF o AVIF. Un SVG es código y no se aloja.");
+      }
+      const cajas = await medirCajas().catch(() => ({}) as Record<string, number>);
+      setSubiendo(null);
+      setEncuadrando({ clave, archivo, ratio: cajas[clave] });
+    } catch {
+      setSubiendo(null);
+      ponerError(clave, "No se pudo preparar la foto.");
+    }
   };
 
   return (
@@ -89,7 +123,7 @@ export default function PanelFotosPlantilla({
                   className="sr-only"
                   disabled={!!subiendo}
                   onChange={(e) => {
-                    void cambiar(f.clave, e.target.files?.[0]);
+                    void elegir(f.clave, e.target.files?.[0]);
                     e.target.value = "";
                   }}
                 />
@@ -104,6 +138,20 @@ export default function PanelFotosPlantilla({
           );
         })}
       </ul>
+      {encuadrando && (
+        <EncuadreDeFoto
+          key={`${encuadrando.clave}-${encuadrando.archivo.name}-${encuadrando.archivo.size}`}
+          archivo={encuadrando.archivo}
+          ratioDiseno={encuadrando.ratio}
+          etiqueta={`la foto ${encuadrando.clave}`}
+          alCancelar={() => setEncuadrando(null)}
+          alAceptar={(dataUri) => {
+            const { clave } = encuadrando;
+            setEncuadrando(null);
+            void subir(clave, dataUri);
+          }}
+        />
+      )}
     </section>
   );
 }
