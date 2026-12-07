@@ -5,9 +5,8 @@ import { ProveedorInvitacion } from "@/components/invitacion/base/Contexto";
 import BarraDeModelo from "@/components/modelos/BarraDeModelo";
 import { datosDeModelo, esTipoDeEvento, fotosDeModelo } from "@/config/modelos";
 import { contratoDePedido } from "@/lib/capacidades";
-import { ORDEN_PLANES } from "@/lib/planes";
 import { codigoDeEnlace } from "@/lib/agencias";
-import { plantillaPublica } from "@/lib/plantillas-publicas";
+import { plantillaPublica, planDeMuestraHtml } from "@/lib/plantillas-publicas";
 import { seccionesDelPedido } from "@/lib/secciones";
 import type { Plan, TipoEvento } from "@/lib/tipos";
 
@@ -36,7 +35,8 @@ export default async function ModeloHtmlEnVivo({
   if (!demo) notFound();
 
   const evento: TipoEvento = esTipoDeEvento(q.evento) ? q.evento : (demo.tiposEvento.find(esTipoDeEvento) as TipoEvento | undefined) ?? "boda";
-  const plan: Plan = (ORDEN_PLANES as string[]).includes(q.plan ?? "") ? (q.plan as Plan) : "popular";
+  // Sin ?plan=, el más completo: así se ven TODAS las secciones de la plantilla.
+  const plan: Plan = planDeMuestraHtml(q.plan);
 
   // Los textos atados a datos del pedido toman el ejemplo del evento elegido.
   const datos = { ...datosDeModelo(evento, "editorial", plan), plantillaHtml: demo.plantillaHtml };
