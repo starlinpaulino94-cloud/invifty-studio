@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bloque, Pregunta, preguntaVisible } from "@/config/formularios";
 import { CampoTexto, CampoSeleccion, CampoLista, CampoRsvp, CampoFotos } from "./Campos";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
+import EnlacesLegales from "@/components/EnlacesLegales";
 
 interface DatosFormulario {
   estado: string;
@@ -398,6 +399,7 @@ export default function Asistente({ token }: { token: string }) {
             )}
           </button>
         </div>
+        <EnlacesLegales prefijo="Tus datos y fotos se usan solo para tu invitación." className="mt-3 text-white/35" />
       </div>
     </div>
   );

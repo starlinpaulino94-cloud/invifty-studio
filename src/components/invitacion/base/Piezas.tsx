@@ -12,6 +12,7 @@ import { sumarHoras, fechaCompacta, HORAS_EVENTO, HORA_POR_DEFECTO, ZONA_HORARIA
 import { fechaVencida } from "@/lib/fechas";
 import type { PreguntaRsvp } from "@/lib/rsvp";
 import { FotoInvitacion } from "@/lib/tipos";
+import { URL_PRIVACIDAD } from "@/config/contacto";
 
 /* ============================================================
    CUENTA REGRESIVA
@@ -776,6 +777,13 @@ export function Rsvp({
           </>
         )}
       </button>
+
+      <p className="text-[11px] leading-relaxed text-center" style={{ color: "var(--inv-texto-suave)" }}>
+        Tu nombre y tu respuesta se guardan para que los anfitriones organicen el evento.{" "}
+        <a href={URL_PRIVACIDAD} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          Política de privacidad
+        </a>
+      </p>
     </form>
   );
 }
