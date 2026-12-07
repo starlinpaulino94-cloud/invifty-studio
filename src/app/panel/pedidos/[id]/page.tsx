@@ -447,6 +447,18 @@ export default async function FichaPedido({
         </div>
       )}
 
+      {/* Llegó de pagar con PayPal en la web: el formulario ya está abierto, pero el cobro no está comprobado */}
+      {pedido.origen === "paypal" && balancePagos(pagos) <= 0 && (
+        <div className="bg-[#FBF6E6] border border-[#EBDDB0] rounded-2xl p-6">
+          <h2 className="font-serif text-lg text-gray-900">Pago por verificar en PayPal</h2>
+          <p className="text-sm text-[#7A5F14] mt-1">
+            Este cliente llegó desde PayPal y ya puede llenar su formulario, pero <strong>la web no puede comprobar
+            que pagó</strong>. Confirma el cobro en PayPal antes de producir su invitación y registra el pago aquí. Si no
+            aparece en PayPal, no se produce.
+          </p>
+        </div>
+      )}
+
       {/* Elegido solo por el cliente: todavía no tiene formulario hasta confirmar el pago */}
       {!formulario && pedido.origen === "catalogo" && (
         <div className="bg-[#FBF6E6] border border-[#EBDDB0] rounded-2xl p-6">

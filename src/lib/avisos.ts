@@ -40,6 +40,7 @@ export type TipoAviso =
   | "portal_password"
   | "pago_reportado"
   | "plantilla_elegida"
+  | "pago_paypal"
   | "agencia_activada"
   | "agencia_pide_cupos"
   | "venta_portal_agencia"
@@ -144,6 +145,12 @@ export function construirAviso(
       texto: `<strong>${nombre}</strong> eligió una plantilla desde el espacio compartido${detalle ? ` (${detalle})` : ""}. Todavía NO tiene el formulario: escríbele por WhatsApp para confirmar el plan y el pago, y cuando el pago esté confirmado, envíaselo desde la ficha del pedido.`,
       boton: "Ver el pedido →",
     },
+    pago_paypal: {
+      asunto: `💳 ${ctx.nombre} llegó de pagar con PayPal`,
+      titulo: "💳 Un cliente llegó de pagar con PayPal",
+      texto: `<strong>${nombre}</strong> volvió de PayPal${detalle ? ` (${detalle})` : ""} y ya está llenando el formulario de su invitación. <strong>El pago está por verificar</strong>: la web no puede comprobarlo. Confírmalo en PayPal antes de producir y registra el pago desde la ficha.`,
+      boton: "Verificar y ver el pedido →",
+    },
     alerta_control: {
       asunto: `🚨 ${ctx.nombre}`,
       titulo: `🚨 ${nombre}`,
@@ -215,6 +222,7 @@ export function construirNovedad(
     portal_password: `${n} restableció su contraseña`,
     pago_reportado: `${n} reportó un pago`,
     plantilla_elegida: `${n} eligió una plantilla`,
+    pago_paypal: `${n} llegó de pagar con PayPal (por verificar)`,
     alerta_control: n,
     resumen_semanal: n,
     error_nuevo: `Error nuevo en ${n}`,
