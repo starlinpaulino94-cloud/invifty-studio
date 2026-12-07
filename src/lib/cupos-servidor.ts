@@ -6,7 +6,7 @@ import { PRECIO_MAYORISTA_SUGERIDO } from "@/config/mayorista";
 import type { Plan } from "./tipos";
 import {
   esPlan, saldosPorPlan, netoDePedido, decidirConsumo, decidirDevolucion, decidirCambioDePlan, usaCupos, costoDeCupo,
-  claveConsumo, claveDevolucion, claveCambioPlan, type Movimiento, type MotivoMovimiento,
+  claveConsumo, claveDevolucion, claveCambioPlan, costoConRegalos, regalosSinGastar, type Movimiento, type MotivoMovimiento,
 } from "./cupos";
 
 /**
@@ -49,7 +49,28 @@ export type ResultadoCupo =
   | { ok: true; consumido: boolean; autorizado?: boolean }
   | { ok: false; error: string; pendiente: boolean };
 
+/**
+ * Lo que cuesta el cupo que se gasta AHORA. Los regalos de Invifty (cortesías) se gastan PRIMERO y
+ * salen en 0: regalos pendientes = lo regalado de ese plan − los pedidos que ya gastaron uno gratis
+ * (cupo_plan = plan y costo_cupo = 0; si el pedido se cancela y el cupo vuelve, deja de contar solo).
+ * Una carrera entre dos ventas simultáneas puede dar «gratis» a las dos con un solo regalo pendiente:
+ * solo afecta la etiqueta de costo, no el saldo, que la base protege.
+ */
 async function costoActual(supabase: SupabaseClient, agenciaId: string, plan: Plan): Promise<number> {
+  const { data: regalos } = await supabase
+    .from("agencia_movimientos").select("delta").eq("agencia_id", agenciaId).eq("plan", plan).eq("motivo", "cortesia");
+  const regaladas = ((regalos as { delta: number }[] | null) ?? []).reduce((s, r) => s + (r.delta > 0 ? r.delta : 0), 0);
+  let pendientes = 0;
+  if (regaladas > 0) {
+    const { count } = await supabase
+      .from("pedidos").select("id", { count: "exact", head: true })
+      .eq("agencia_id", agenciaId).eq("cupo_plan", plan).eq("costo_cupo", 0);
+    pendientes = regalosSinGastar(regaladas, count ?? 0);
+  }
+  return costoConRegalos(pendientes, await costoNormalActual(supabase, agenciaId, plan));
+}
+
+async function costoNormalActual(supabase: SupabaseClient, agenciaId: string, plan: Plan): Promise<number> {
   const { data } = await supabase
     .from("agencia_paquetes")
     .select("plan, precio_unitario, estado, creado_en")

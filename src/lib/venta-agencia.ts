@@ -146,6 +146,7 @@ export const TIPOS_AVISO_AGENCIA = [
   { id: "formulario_completo", nombre: "Cuando mi cliente llena su formulario" },
   { id: "publicada", nombre: "Cuando se publica una de mis invitaciones" },
   { id: "cupos_bajos", nombre: "Cuando me quedan pocos cupos de un plan" },
+  { id: "regalo", nombre: "Cuando Invifty me regala invitaciones" },
 ] as const;
 export type TipoAvisoAgencia = (typeof TIPOS_AVISO_AGENCIA)[number]["id"];
 

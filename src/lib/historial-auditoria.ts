@@ -25,7 +25,7 @@ export const ETIQUETAS_ACCION: Record<string, string> = {
   "cupo:abono": "Se registró un abono",
   "cupo:anular_abono": "Se anuló un abono",
   "cupo:ajuste": "Ajuste manual de cupos",
-  "cupo:cortesia": "Cortesía de cupos",
+  "cupo:cortesia": "Se regalaron invitaciones a la agencia",
   "cupo:consumir": "Se gastó un cupo",
   "cupo:devolver": "Se devolvió un cupo",
   "cupo:no_devuelto": "No se devolvió el cupo (el diseño ya había empezado)",

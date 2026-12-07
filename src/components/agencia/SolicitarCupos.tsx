@@ -11,7 +11,7 @@ export default function SolicitarCupos({ planSugerido }: { planSugerido?: string
   const [ocupado, empezar] = useTransition();
   const [error, setError] = useState("");
   const [enviado, setEnviado] = useState(false);
-  const campo = "w-full border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none min-h-11";
+  const campo = "w-full border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2.5 text-base sm:text-sm bg-white focus:outline-none min-h-11";
 
   return (
     <form
@@ -46,7 +46,7 @@ export default function SolicitarCupos({ planSugerido }: { planSugerido?: string
         </div>
       </div>
       <div className="flex items-center gap-3 flex-wrap">
-        <button type="submit" disabled={ocupado} className="inline-flex items-center gap-2 text-sm font-semibold bg-[#0D0D0F] text-white px-4 min-h-11 rounded-xl hover:bg-black disabled:opacity-50">
+        <button type="submit" disabled={ocupado} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto text-sm font-semibold bg-[#0D0D0F] text-white px-4 min-h-12 rounded-xl hover:bg-black disabled:opacity-50">
           {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 text-[#D4AF37]" />} Enviar solicitud
         </button>
         {enviado && <span role="status" className="text-xs text-emerald-700">Listo: el equipo ya recibió tu solicitud.</span>}

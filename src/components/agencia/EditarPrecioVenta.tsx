@@ -35,7 +35,7 @@ export default function EditarPrecioVenta({ pedidoId, valor, costoCupo }: { pedi
           <input
             id="epv-precio" type="number" min={1} step="0.01" inputMode="decimal" value={texto} required
             onChange={(e) => { setTexto(e.target.value); setHecho(false); }}
-            className="w-44 border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none min-h-11"
+            className="w-44 border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-base sm:text-sm bg-white focus:outline-none min-h-11"
           />
         </div>
         <button type="submit" disabled={ocupado} className="inline-flex items-center gap-2 text-sm font-semibold bg-[#0D0D0F] text-white px-4 min-h-11 rounded-xl disabled:opacity-50">

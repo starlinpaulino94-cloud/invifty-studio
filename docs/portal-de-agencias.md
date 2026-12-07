@@ -100,3 +100,12 @@ Diferencias con la tarjeta, a propósito:
 `supabase/probar-recorrido-agencias.sql` (en cada CI, 18 comprobaciones) recorre en una base real, con dos agencias a la vez: compra de cupos → venta desde el portal → formulario → diseño → publicación → cancelación antes de diseñar (el cupo vuelve) → solicitud de cupos y aprobación. Comprueba **cero cruces** (cada agencia ve solo lo suyo), **cuadre en 0** (libro = comprado − vendido + devuelto; ganancia del portal = ganancia del equipo; un cupo como máximo por pedido), que la agencia ve su invitación **publicada con su enlace** y que repetir una venta no duplica ni cobra dos veces. Una prueba en memoria (`pruebas/venta-agencia.prueba.ts`) hace lo mismo con las funciones puras.
 
 **Lo que esa prueba NO es:** un recorrido real con la aplicación, Supabase de verdad y un celular. Para eso está `docs/recorrido-de-prueba-agencias.md`, que es la **puerta de la Fase 7** y la tienes que hacer tú (o una persona de confianza).
+
+## Diseño para el celular y para la PC
+
+La agencia lleva el control desde su teléfono, así que el portal se diseña **primero para el celular** y se adapta a la PC:
+
+- **Celular (menos de 768 px):** barra fija abajo, al alcance del pulgar: Resumen, Invitaciones, **Vender (+)** al centro, Cupos y «Más» (hoja con Ganancias, Mi enlace, Estado de cuenta, Avisos, Ayuda). Respeta la zona segura del iPhone. Botones de acción a todo el ancho, campos de 16 px (si no, el iPhone hace zoom al tocarlos) y cifras de dinero que se achican en vez de partirse en dos renglones.
+- **PC y tablet:** pestañas arriba con todo a la vista, contenido centrado con el mismo ancho que la cabecera y la lista de invitaciones en dos columnas.
+- Verificado con capturas a 360 px, 390 px y 1280 px (sin desborde horizontal en ninguna pantalla) y probado el menú «Más» (abre, cierra con Escape o al navegar). No se probó en teléfonos reales: abre el portal en el tuyo y dime qué se siente raro.
+- Las cortesías se ven como «🎁 Regalo de Invifty» (Resumen, Cupos y el detalle de la invitación); la razón interna no se muestra (la vista de la agencia ni siquiera trae la nota).

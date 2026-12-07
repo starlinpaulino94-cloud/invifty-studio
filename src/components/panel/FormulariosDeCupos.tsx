@@ -3,9 +3,9 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { registrarPaquete, registrarAbono, ajustarCupos, guardarModeloDeAgencia } from "@/lib/acciones-cupos";
+import { registrarPaquete, registrarAbono, ajustarCupos, regalarCupos, guardarModeloDeAgencia } from "@/lib/acciones-cupos";
 import { PRECIO_MAYORISTA_SUGERIDO } from "@/config/mayorista";
-import { PLANES_CUPO } from "@/lib/cupos";
+import { PLANES_CUPO, RAZONES_CORTESIA, MAX_CORTESIA } from "@/lib/cupos";
 import { PLANES } from "@/lib/planes";
 import type { Plan } from "@/lib/tipos";
 
@@ -130,16 +130,47 @@ export function FormularioAbono({ agenciaId }: { agenciaId: string }) {
   );
 }
 
+export function FormularioCortesia({ agenciaId }: { agenciaId: string }) {
+  const [razon, setRazon] = useState<string>(RAZONES_CORTESIA[0].id);
+  return (
+    <Formulario agenciaId={agenciaId} titulo="🎁 Regalar invitaciones" accion={regalarCupos} textoBoton="Regalar"
+      ayuda="Suma cupos de regalo a la agencia: no son una compra, no suman deuda y se gastan primero (le salen gratis). Ella ve «Regalo de Invifty» y recibe un correo; la razón es solo para nosotros.">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div>
+          <label htmlFor="rg-plan" className={label}>Plan *</label>
+          <select id="rg-plan" name="plan" defaultValue="popular" className={input}>
+            {PLANES_CUPO.map((p) => <option key={p} value={p}>{nombrePlan(p)}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="rg-cant" className={label}>Cuántas *</label>
+          <input id="rg-cant" name="cantidad" type="number" inputMode="numeric" min={1} max={MAX_CORTESIA} step={1} required className={input} />
+        </div>
+        <div className="col-span-2">
+          <label htmlFor="rg-razon" className={label}>Razón *</label>
+          <select id="rg-razon" name="razon" value={razon} onChange={(e) => setRazon(e.target.value)} className={input}>
+            {RAZONES_CORTESIA.map((r) => <option key={r.id} value={r.id}>{r.texto}</option>)}
+          </select>
+        </div>
+        <div className="col-span-2 sm:col-span-4">
+          <label htmlFor="rg-detalle" className={label}>{razon === "otra" ? "Explica la razón *" : "Detalle (opcional)"}</label>
+          <input id="rg-detalle" name="detalle" maxLength={250} required={razon === "otra"} minLength={razon === "otra" ? 5 : undefined}
+            placeholder="Ej.: vendió 12 en noviembre" className={input} />
+        </div>
+      </div>
+    </Formulario>
+  );
+}
+
 export function FormularioAjuste({ agenciaId }: { agenciaId: string }) {
   return (
-    <Formulario agenciaId={agenciaId} titulo="Ajuste o cortesía de cupos" accion={ajustarCupos} textoBoton="Aplicar"
-      ayuda="Suma o resta cupos sin que haya una compra. Siempre con motivo: queda en el libro y en la auditoría.">
+    <Formulario agenciaId={agenciaId} titulo="Ajuste de cupos" accion={ajustarCupos} textoBoton="Aplicar"
+      ayuda="Corrige el conteo (suma o resta) sin que haya una compra. Para REGALAR invitaciones usa «Regalar invitaciones». Siempre con motivo: queda en el libro y en la auditoría.">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div>
           <label htmlFor="aj-tipo" className={label}>Tipo *</label>
           <select id="aj-tipo" name="tipo" defaultValue="ajuste" className={input}>
             <option value="ajuste">Ajuste (corrige el conteo)</option>
-            <option value="cortesia">Cortesía (regalo, solo suma)</option>
           </select>
         </div>
         <div>

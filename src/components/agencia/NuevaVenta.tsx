@@ -6,7 +6,7 @@ import { nuevaVentaAgencia } from "@/lib/acciones-venta-agencia";
 import { TIPOS_EVENTO, ORDEN_TIPOS_EVENTO, PLANES } from "@/lib/planes";
 import type { Plan, TipoEvento } from "@/lib/tipos";
 
-const campo = "w-full border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none min-h-11";
+const campo = "w-full border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2.5 text-base sm:text-sm bg-white focus:outline-none min-h-11";
 const etiqueta = "block text-xs font-semibold text-gray-600 mb-1";
 
 interface Resultado { enlace: string; nombre: string; aviso?: string; repetido?: boolean }
@@ -106,7 +106,7 @@ export default function NuevaVenta({
           <select id="nv-plan" name="plan" value={plan} onChange={(e) => setPlan(e.target.value as Plan)} className={campo}>
             {planes.map((p) => (
               <option key={p.plan} value={p.plan} disabled={!p.puede}>
-                {PLANES[p.plan].nombre} — {p.puede ? (p.disponibles > 0 ? `${p.disponibles} cupos` : "disponible") : "sin cupos"}
+                {PLANES[p.plan].nombre} — {p.puede ? (p.disponibles > 0 ? `${p.disponibles} ${p.disponibles === 1 ? "cupo" : "cupos"}` : "disponible") : "sin cupos"}
               </option>
             ))}
           </select>
@@ -126,7 +126,7 @@ export default function NuevaVenta({
       </div>
       <p className="text-[11px] text-gray-500">Al registrar la venta se gasta <strong>un cupo</strong> del plan elegido, se crea el formulario de tu cliente y le avisamos al equipo de Invifty.</p>
       <div className="flex items-center gap-3 flex-wrap">
-        <button type="submit" disabled={ocupado || ninguno} className="inline-flex items-center gap-2 text-sm font-semibold bg-[#0D0D0F] text-white px-5 min-h-11 rounded-xl hover:bg-black disabled:opacity-50">
+        <button type="submit" disabled={ocupado || ninguno} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto text-sm font-semibold bg-[#0D0D0F] text-white px-5 min-h-12 rounded-xl hover:bg-black disabled:opacity-50">
           {ocupado && <Loader2 className="w-4 h-4 animate-spin" />} Registrar venta y obtener el formulario
         </button>
       </div>

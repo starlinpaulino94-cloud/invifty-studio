@@ -102,11 +102,11 @@ test("solicitud de cupos: plan, cantidad entera y nota corta; el rechazo exige m
 /* ---------- avisos (7.3) ---------- */
 
 test("las preferencias de avisos: todo encendido salvo que se apague con false", () => {
-  assert.deepEqual(sanearPreferencias(undefined), { formulario_completo: true, publicada: true, cupos_bajos: true });
-  assert.deepEqual(sanearPreferencias({ publicada: false, cupos_bajos: "false", formulario_completo: 0 }), { formulario_completo: true, publicada: false, cupos_bajos: true });
+  assert.deepEqual(sanearPreferencias(undefined), { formulario_completo: true, publicada: true, cupos_bajos: true, regalo: true });
+  assert.deepEqual(sanearPreferencias({ publicada: false, cupos_bajos: "false", formulario_completo: 0 }), { formulario_completo: true, publicada: false, cupos_bajos: true, regalo: true });
   assert.equal(debeAvisar({ publicada: false }, "publicada"), false);
   assert.equal(debeAvisar({ publicada: false }, "cupos_bajos"), true);
-  assert.equal(TIPOS_AVISO_AGENCIA.length, 3);
+  assert.equal(TIPOS_AVISO_AGENCIA.length, 4);
 });
 
 test("el correo a la agencia no lleva datos sensibles y escapa el nombre", () => {
@@ -247,7 +247,7 @@ test("dos agencias venden a la vez: cero cruces y el portal cuadra con las cuent
     pedidos: a.pedidos,
     movimientos: a.libro.map((m, i) => ({ id: String(i), plan: m.plan, delta: m.delta, motivo: m.motivo, pedido_id: m.pedidoId ?? null, cliente_nombre: null, creado_en: m.creado })),
     paquetes: [{ id: "p", plan: "popular", cantidad: a.libro.filter((m) => m.delta > 0).reduce((s, m) => s + m.delta, 0), precio_unitario: costoPaquete, total: 0, estado: "activo", creado_en: "2026-12-01T00:00:00Z" }],
-    abonos: [], historial: [], solicitudes: [], avisos: { formulario_completo: true, publicada: true, cupos_bajos: true },
+    abonos: [], historial: [], solicitudes: [], avisos: { formulario_completo: true, publicada: true, cupos_bajos: true, regalo: true },
   });
 
   compra(agencias.A, 3); compra(agencias.B, 1);
