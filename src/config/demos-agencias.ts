@@ -1,5 +1,6 @@
 import type { CreditosAgencia } from "@/lib/creditos-agencia";
 import type { TipoEvento } from "@/lib/tipos";
+import { LOGO_STUDIO_PARTY_YIM } from "./logos-agencias/studio-party-yim";
 
 /**
  * DEMOS PERSONALIZADAS PARA AGENCIAS
@@ -20,16 +21,25 @@ import type { TipoEvento } from "@/lib/tipos";
 export interface DemoAgencia {
   /** Lo que va en la dirección: /demo/<slug>. */
   slug: string;
-  /** Plantilla del catálogo con la que se arma la demo. */
+  /**
+   * "lujo": la invitación a medida de escaparate (lib/demo-lujo), la que se le
+   * manda a las agencias. "plantilla": una plantilla del catálogo con datos de
+   * ejemplo (más sencilla; sirve para enseñar otro diseño).
+   */
+  diseno: "lujo" | "plantilla";
+  /** Plantilla del catálogo para el diseño "plantilla" (y para ?plantilla=). */
   plantilla: string;
-  /** Tipo de evento de los datos de ejemplo. */
+  /** Tipo de evento de los datos de ejemplo del diseño "plantilla". */
   evento: TipoEvento;
   creditos: CreditosAgencia;
+  /** El logo como data URI: el diseño "lujo" lo lleva dentro del propio HTML. */
+  logoDataUri: string;
 }
 
 export const DEMOS_AGENCIAS: DemoAgencia[] = [
   {
     slug: "studio-party-by-yim",
+    diseno: "lujo",
     plantilla: "botanica",
     evento: "boda",
     creditos: {
@@ -41,6 +51,7 @@ export const DEMOS_AGENCIAS: DemoAgencia[] = [
       // instagram: "@…",  // no lo tenemos: la línea se omite
       // zona: "…",        // tampoco: se omite
     },
+    logoDataUri: LOGO_STUDIO_PARTY_YIM,
   },
 ];
 
