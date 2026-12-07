@@ -16,6 +16,7 @@ import EditarPrecioVenta from "./EditarPrecioVenta";
 import FormularioAvisos from "./FormularioAvisos";
 import EnlaceAgencia from "./EnlaceAgencia";
 import BotonImprimir from "@/components/panel/BotonImprimir";
+import BotonInstalar from "@/components/BotonInstalar";
 
 /**
  * LAS PANTALLAS DEL PORTAL DE LA AGENCIA (v1: ver y controlar)
@@ -81,6 +82,8 @@ function Resumen({ datos, base, ahoraMs, soloLectura }: { datos: DatosPortal; ba
           <Link href={`${base}/enlace`} className="inline-flex items-center justify-center mt-4 min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">Ver mi enlace</Link>
         </div>
       )}
+
+      {!soloLectura && <BotonInstalar nombre="Invifty Agencias" />}
 
       {!soloLectura && (
         <Link href={`${base}/nueva-venta`} className="hidden md:inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">

@@ -2097,3 +2097,29 @@ alter table public.cuentas_agencia
   add column if not exists acuerdo_version text check (acuerdo_version is null or char_length(acuerdo_version) <= 40),
   add column if not exists acuerdo_aceptado_en timestamptz,
   add column if not exists acuerdo_aceptado_por uuid;
+
+-- ---------- INVITADOS Y MESAS: participantes del cliente y mesas numeradas (20261217090000) ----------
+alter table public.mesas
+  add column if not exists numero integer check (numero between 1 and 999);
+
+-- Numerar las existentes, por orden de creación, sin chocar con alguna ya numerada.
+update public.mesas m
+   set numero = r.n + coalesce((select max(x.numero) from public.mesas x where x.invitacion_id = m.invitacion_id), 0)
+  from (
+    select id, row_number() over (partition by invitacion_id order by creado_en, id) as n
+      from public.mesas where numero is null
+  ) r
+ where m.id = r.id and m.numero is null;
+
+create unique index if not exists mesas_numero_idx
+  on public.mesas (invitacion_id, numero) where numero is not null;
+
+alter table public.invitados
+  add column if not exists personas integer not null default 1 check (personas between 1 and 20),
+  add column if not exists telefono text check (telefono is null or char_length(telefono) <= 30),
+  add column if not exists nota     text check (nota is null or char_length(nota) <= 200),
+  add column if not exists grupo    text check (grupo is null or char_length(grupo) <= 40),
+  add column if not exists mesa_id  uuid references public.mesas(id) on delete set null;
+
+create index if not exists invitados_mesa_idx on public.invitados (mesa_id) where mesa_id is not null;
+

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
-  UserCheck, UserX, Clock, Users, Loader2, Plus, X, Copy, Check, MessageCircle,
+  UserCheck, UserX, Clock, Users, Copy, Check, MessageCircle,
 } from "lucide-react";
 import { fechaLarga } from "@/lib/fechas";
 import { normalizarNombre } from "@/lib/nombres";
@@ -13,8 +12,11 @@ import Recepcion, { type EntradaDeLista } from "./Recepcion";
 import GaleriaAnfitrion from "./GaleriaAnfitrion";
 import Recordatorios from "./Recordatorios";
 import Mesas from "./Mesas";
+import ListaInvitados from "./ListaInvitados";
 import MesaRegalosAnfitrion from "./MesaRegalosAnfitrion";
-import type { MesaBase } from "@/lib/mesas";
+import type { MesaNumerada } from "@/lib/plano-de-mesas";
+import type { HogarAsignable } from "@/lib/mesas";
+import type { InvitadoCompleto, RespuestaDeInvitado } from "@/lib/invitados";
 
 /**
  * EL PANEL DEL ANFITRIÓN
@@ -49,6 +51,10 @@ export default function PanelInvitados({
   qrIncluido = false,
   mesas = null,
   mesaRegalos = false,
+  invitadosCompletos = [],
+  respuestas = {},
+  hogaresAsignables = [],
+  urlInvitacion,
 }: {
   token: string;
   titulo: string;
@@ -71,45 +77,20 @@ export default function PanelInvitados({
   /** El plan incluye el QR por invitación y el registro de entrada. */
   qrIncluido?: boolean;
   /** Mesas (seating). null = migración sin correr: la sección no sale. */
-  mesas?: { lista: MesaBase[]; asignaciones: Record<string, string | null> } | null;
+  mesas?: MesaNumerada[] | null;
   /** Mesa de regalos, si el contrato la incluye y la migración corrió. */
   mesaRegalos?: boolean;
+  /** La lista con personas, teléfono, nota, grupo y mesa de cada invitado. */
+  invitadosCompletos?: InvitadoCompleto[];
+  /** Última respuesta de cada nombre (clave: nombre normalizado). */
+  respuestas?: Record<string, RespuestaDeInvitado>;
+  /** Los hogares con la mesa en la que van. */
+  hogaresAsignables?: HogarAsignable[];
+  /** La dirección pública de la invitación (para el recordatorio por WhatsApp). */
+  urlInvitacion: string;
 }) {
-  const router = useRouter();
-  const [pendiente, empezar] = useTransition();
   const [grupo, setGrupo] = useState<Grupo>("vienen");
-  const [texto, setTexto] = useState("");
-  const [abriendo, setAbriendo] = useState(false);
-  const [error, setError] = useState("");
   const [copiado, setCopiado] = useState(false);
-
-  const refrescar = () => empezar(() => router.refresh());
-
-  const anadir = async () => {
-    setError("");
-    const res = await fetch(`/api/lista/${token}/invitados`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto }),
-    });
-    const cuerpo = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(cuerpo.error ?? "No se pudo guardar.");
-      return;
-    }
-    setTexto("");
-    setAbriendo(false);
-    refrescar();
-  };
-
-  const quitar = async (id: string) => {
-    await fetch(`/api/lista/${token}/invitados`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    refrescar();
-  };
 
   const copiarPendientes = async () => {
     await navigator.clipboard.writeText(cruce.sinResponder.map((p) => p.nombre).join("\n"));
@@ -234,7 +215,7 @@ export default function PanelInvitados({
           </div>
         )}
 
-        {/* ---------- Cargar a quién invitaste ---------- */}
+        {/* ---------- A quién invitaste (editable: personas, teléfono, nota, mesa) ---------- */}
         <div className={`${tarjeta} p-5`}>
           <div className="flex items-center justify-between gap-3 mb-1">
             <h2 className="text-white text-sm font-medium">A quién invitaste</h2>
@@ -243,69 +224,18 @@ export default function PanelInvitados({
           <p className="text-white/40 text-xs mb-4">
             {cruce.sinLista
               ? "Carga tu lista y sabrás en todo momento a quién le falta confirmar. Es opcional."
-              : "Cada confirmación se cruza sola con esta lista."}
+              : "Cada confirmación se cruza sola con esta lista. Toca a alguien para editarlo."}
           </p>
-
-          {!abriendo ? (
-            <button
-              onClick={() => setAbriendo(true)}
-              className="flex items-center gap-2 text-xs text-[#D4AF37] border border-[#D4AF37]/40 rounded-full px-4 py-2 hover:bg-[#D4AF37]/10 transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Añadir nombres
-            </button>
-          ) : (
-            <div>
-              <textarea
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                rows={6}
-                autoFocus
-                placeholder={"Un nombre por línea:\n\nMaría Pérez\nJuan y Ana\nFamilia Rodríguez"}
-                className="w-full bg-black/40 border border-white/15 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-white text-sm focus:outline-none resize-y"
-              />
-              {error && <p className="text-red-300 text-xs mt-2">{error}</p>}
-              <div className="flex gap-2 mt-3">
-                <button
-                  onClick={anadir}
-                  disabled={pendiente || texto.trim().length < 2}
-                  className="flex items-center gap-2 bg-[#D4AF37] hover:bg-[#F2D06B] disabled:opacity-50 text-black text-xs font-semibold uppercase tracking-[0.15em] px-5 py-2.5 rounded-full transition-colors"
-                >
-                  {pendiente && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Guardar
-                </button>
-                <button
-                  onClick={() => {
-                    setAbriendo(false);
-                    setError("");
-                  }}
-                  className="text-xs text-white/50 px-4 py-2.5 hover:text-white transition-colors"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          )}
-
-          {invitados.length > 0 && (
-            <ul className="flex flex-wrap gap-2 mt-5">
-              {invitados.map((i) => (
-                <li
-                  key={i.id}
-                  className="group flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full pl-3 pr-1.5 py-1"
-                >
-                  <span className="text-xs text-white/70">{i.nombre}</span>
-                  <button
-                    onClick={() => quitar(i.id)}
-                    aria-label={`Quitar a ${i.nombre}`}
-                    className="text-white/25 hover:text-red-400 transition-colors p-0.5"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ListaInvitados
+            token={token}
+            invitados={invitadosCompletos}
+            respuestas={respuestas}
+            mesas={mesas}
+            hogares={hogaresAsignables}
+            titulo={titulo}
+            urlInvitacion={urlInvitacion}
+            publicada={publicada}
+          />
         </div>
 
         {/* ---------- Hogares y la puerta ---------- */}
@@ -317,20 +247,20 @@ export default function PanelInvitados({
             confirmadosPorHogar={confirmadosPorHogar}
             qrIncluido={qrIncluido}
           />
-          {mesas && hogares.length > 0 && (
-            <Mesas
-              token={token}
-              titulo={titulo}
-              mesas={mesas.lista}
-              hogares={hogares.map((h) => ({
-                id: h.id,
-                nombre: h.nombre,
-                cupo: h.cupo,
-                mesa_id: mesas.asignaciones[h.id] ?? null,
-              }))}
-              confirmadosPorHogar={confirmadosPorHogar}
-              respondieron={recordatorios?.hogaresQueRespondieron ?? Object.keys(confirmadosPorHogar)}
-            />
+          {mesas && (hogares.length > 0 || invitadosCompletos.length > 0) && (
+            <div className="mt-6">
+              <h2 className="text-white text-sm font-medium flex items-center gap-2 mb-3">Mesas</h2>
+              <Mesas
+                token={token}
+                titulo={titulo}
+                mesas={mesas}
+                hogares={hogaresAsignables}
+                invitados={invitadosCompletos}
+                respuestas={respuestas}
+                confirmadosPorHogar={confirmadosPorHogar}
+                respondieron={recordatorios?.hogaresQueRespondieron ?? Object.keys(confirmadosPorHogar)}
+              />
+            </div>
           )}
           {qrIncluido && hogares.length + entradas.length > 0 && (
             <Recepcion
@@ -339,11 +269,10 @@ export default function PanelInvitados({
               entradas={entradas}
               confirmadosPorHogar={confirmadosPorHogar}
               mesaDeHogar={Object.fromEntries(
-                hogares
+                hogaresAsignables
                   .map((h) => {
-                    const mesaId = mesas?.asignaciones[h.id];
-                    const mesa = mesaId ? mesas?.lista.find((m) => m.id === mesaId) : null;
-                    return [h.id, mesa?.nombre ?? ""] as const;
+                    const mesa = h.mesa_id ? mesas?.find((m) => m.id === h.mesa_id) : null;
+                    return [h.id, mesa ? (mesa.numero ? `Mesa ${mesa.numero}` : mesa.nombre) : ""] as const;
                   })
                   .filter(([, nombre]) => nombre)
               )}

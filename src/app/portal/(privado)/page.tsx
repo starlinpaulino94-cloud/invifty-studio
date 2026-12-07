@@ -4,6 +4,7 @@ import { crearClienteServidor } from "@/lib/supabase/servidor";
 import { PLANES, nombreEstado, formatoFecha, TIPOS_EVENTO } from "@/lib/planes";
 import type { Plan, TipoEvento, EstadoPedido } from "@/lib/tipos";
 import { FileText, ExternalLink, Users, Eye, ChevronRight } from "lucide-react";
+import BotonInstalar from "@/components/BotonInstalar";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,8 @@ export default async function PaginaPortal() {
           Aquí está todo lo tuyo: tu invitación, tus invitados y tus enlaces.
         </p>
       </div>
+
+      <BotonInstalar nombre="Invifty" oscuro />
 
       {!pedidos?.length ? (
         <div className="bg-white/5 border border-white/10 rounded-3xl p-8 text-center">
@@ -104,10 +107,10 @@ export default async function PaginaPortal() {
                 )}
                 {invitacion?.token_lista && (
                   <Enlace
-                    href={`/lista/${invitacion.token_lista}`}
+                    href={`/portal/pedidos/${pedido.id}/invitados`}
                     Icono={Users}
-                    titulo="Mis invitados"
-                    detalle="Lista, confirmaciones y recepción"
+                    titulo="Mis invitados y mesas"
+                    detalle="Lista, confirmaciones, mesas y recepción"
                   />
                 )}
                 {!formularioPendiente && !invitacion && (

@@ -91,7 +91,7 @@ export default async function proxy(request: NextRequest) {
   // activación (/activar) queda fuera a propósito: es pública por diseño,
   // su credencial es el token de un solo uso del enlace.
   const esEntradaPortal = ruta.startsWith("/portal/entrar");
-  const esPortal = ruta.startsWith("/portal") && !esEntradaPortal;
+  const esPortal = (ruta === "/portal" || ruta.startsWith("/portal/")) && !esEntradaPortal;
   // El portal de la agencia: puerta propia (/agencia/entrar) y todo lo demás exige sesión.
   const esEntradaAgencia = ruta.startsWith("/agencia/entrar");
   const esAgencia = (ruta === "/agencia" || ruta.startsWith("/agencia/")) && !esEntradaAgencia;

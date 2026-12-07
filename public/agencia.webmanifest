@@ -1,0 +1,18 @@
+{
+  "name": "Invifty Agencias",
+  "short_name": "Agencias",
+  "description": "Tus ventas, tus cupos y tus ganancias con Invifty, siempre a la mano.",
+  "id": "/agencia/",
+  "start_url": "/agencia/",
+  "scope": "/agencia/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "es",
+  "background_color": "#FAF8F3",
+  "theme_color": "#0D0D0F",
+  "icons": [
+    { "src": "/pwa/agencia-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/agencia-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa/agencia-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
