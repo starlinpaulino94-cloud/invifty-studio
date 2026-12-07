@@ -8,7 +8,10 @@ import {
 import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import UsarEnInvitacion from "./UsarEnInvitacion";
+import PanelFotosPlantilla from "./PanelFotosPlantilla";
+import { prepararImagen } from "./prepararImagen";
 import { alojarMediosDeLaPlantilla } from "./alojarMediosCodigo";
+import { conFotoCambiada } from "@/lib/fotos-codigo";
 import {
   borrarPlantillaHtml, duplicarPlantillaHtml, guardarPlantillaHtml, publicarPlantillaHtml,
   type FilaPlantillaHtml,
@@ -156,6 +159,22 @@ export default function EditorPlantillaHtml({
       setMensaje(null);
       return { ok: false, error: `No se pudo subir el archivo: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}.` };
     }
+  };
+
+  /* ---- Cambiar una foto del bloque __xvFotos ---- */
+  const cambiarFoto = async (clave: string, archivo: File): Promise<string | null> => {
+    const lista = await prepararImagen(archivo);
+    if (!lista.ok) return lista.error;
+    const conFoto = conFotoCambiada(codigo, clave, lista.dataUri);
+    if (!conFoto) return "No se encontró esa foto en el código. Revisa que el bloque __xvFotos siga completo.";
+    // El mismo camino que al pegar código: sube directo al almacenamiento y deja un marcador.
+    const alojado = await alojar(conFoto);
+    if (!alojado.ok) return alojado.error;
+    setCodigo(alojado.html);
+    setSucio(true);
+    setMensaje({ tipo: "ok", texto: `Foto ${clave} cambiada. Pulsa «Guardar plantilla» para conservarla.` });
+    setTimeout(() => setMensaje(null), 6000);
+    return null;
   };
 
   /* ---- Guardar ---- */
@@ -386,6 +405,9 @@ export default function EditorPlantillaHtml({
               </p>
             </details>
           </Tarjeta>
+
+          {/* Fotos del diseño (solo si el HTML las reparte con __xvFotos) */}
+          <PanelFotosPlantilla codigo={codigo} archivos={archivos} alCambiar={cambiarFoto} />
 
           {/* 3. Datos de muestra */}
           <Tarjeta titulo="3 · Probarla con datos de muestra" subtitulo="La vista previa usa una invitación de ejemplo. Cambia el evento y el plan para ver cómo se comporta con cada uno.">
