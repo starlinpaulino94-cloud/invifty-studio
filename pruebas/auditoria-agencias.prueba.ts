@@ -87,6 +87,6 @@ test("cualquier saldo del pasado se reconstruye desde el libro: a una fecha, inc
 
 test("la pantalla de historial existe y se llega desde la ficha y desde el pedido", () => {
   assert.match(fuente("src/app/panel/agencias/[id]/page.tsx"), /\/panel\/agencias\/\$\{id\}\/historial/);
-  assert.match(fuente("src/app/panel/pedidos/[id]/page.tsx"), /Cambios de canal, cupo y precio/);
+  assert.match(fuente("src/app/panel/pedidos/[id]/page.tsx"), /Cambios de canal, cupo, precio y vencimiento/);
   assert.match(fuente("src/app/panel/agencias/[id]/historial/page.tsx"), /saldosAlCorte\(movs, corte\)/);
 });

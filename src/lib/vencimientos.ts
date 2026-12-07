@@ -199,3 +199,70 @@ export function repasarVencimientos<T extends PedidoVigencia>(
 
   return { aMarcarVencidas, aAvisar };
 }
+
+/* ============================================================
+   CAMBIAR A MANO LA FECHA DE VENCIMIENTO
+   ============================================================ */
+
+/** Hasta dónde se puede mover: más allá es casi seguro un error de tecleo (2062 en vez de 2026). */
+export const MAX_ANIOS_VENCIMIENTO = 5;
+const ESTADOS_CON_VENCIMIENTO: EstadoPedido[] = ["entregada", "activa", "vencida"];
+
+export type DecisionVencimiento =
+  | {
+      ok: true;
+      fecha: string;
+      /** Si al mover la fecha el pedido debe cambiar de estado (renovada → activa, o ya pasada → vencida). */
+      estadoNuevo: EstadoPedido | null;
+      motivo: string;
+    }
+  | { ok: false; error: string };
+
+/** «YYYY-MM-DD» que existe de verdad en el calendario (no el 31 de febrero). */
+export function esFechaReal(valor: unknown): valor is string {
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [a, m, d] = valor.split("-").map(Number);
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
+}
+
+/**
+ * ¿Se puede poner esta fecha de vencimiento a este pedido, y qué más cambia?
+ *  - solo una invitación ya entregada tiene vencimiento;
+ *  - no puede ser anterior a la entrega ni a más de 5 años;
+ *  - exige un motivo (queda en la auditoría, junto con la fecha de antes y la de ahora);
+ *  - si estaba «vencida» y la nueva fecha no ha pasado, el pedido vuelve a «activa» (es una
+ *    renovación); si estaba viva y la nueva fecha ya pasó, queda «vencida» al instante en vez de
+ *    esperar al repaso de la noche.
+ */
+export function decidirNuevoVencimiento(entrada: {
+  fecha: unknown;
+  motivo: unknown;
+  estado: EstadoPedido;
+  fechaEntrega: string | null;
+  fechaActual: string | null;
+  hoy?: Date;
+}): DecisionVencimiento {
+  const hoy = entrada.hoy ?? new Date();
+  if (!ESTADOS_CON_VENCIMIENTO.includes(entrada.estado)) {
+    return { ok: false, error: "Solo una invitación ya entregada tiene fecha de vencimiento." };
+  }
+  if (!esFechaReal(entrada.fecha)) return { ok: false, error: "Escribe una fecha válida." };
+  const fecha = entrada.fecha;
+  if (fecha === entrada.fechaActual) return { ok: false, error: "Esa ya es la fecha de vencimiento." };
+  if (entrada.fechaEntrega && fecha < entrada.fechaEntrega.slice(0, 10)) {
+    return { ok: false, error: "El vencimiento no puede ser anterior a la fecha de entrega." };
+  }
+  const tope = sumarMeses(hoy.toISOString().slice(0, 10), MAX_ANIOS_VENCIMIENTO * 12);
+  if (fecha > tope) return { ok: false, error: `El vencimiento no puede pasar de ${MAX_ANIOS_VENCIMIENTO} años desde hoy.` };
+
+  const motivo = typeof entrada.motivo === "string" ? entrada.motivo.trim().replace(/\s+/g, " ") : "";
+  if (motivo.length < 5) return { ok: false, error: "Escribe el motivo del cambio (al menos 5 letras)." };
+  if (motivo.length > 300) return { ok: false, error: "El motivo es muy largo (máximo 300 letras)." };
+
+  const dias = diasHasta(fecha, hoy);
+  let estadoNuevo: EstadoPedido | null = null;
+  if (entrada.estado === "vencida" && dias >= 0) estadoNuevo = "activa";
+  else if (ESTADOS_VIVOS.includes(entrada.estado) && dias < 0) estadoNuevo = "vencida";
+  return { ok: true, fecha, estadoNuevo, motivo };
+}

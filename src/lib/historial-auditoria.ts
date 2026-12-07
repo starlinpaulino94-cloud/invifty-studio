@@ -37,13 +37,14 @@ export const ETIQUETAS_ACCION: Record<string, string> = {
   "pedido:venta_portal": "La agencia registró una venta desde su portal",
   "pedido:precio_venta_agencia": "Cambió el precio de venta",
   "pedido:editar": "Se editó la ficha del pedido",
+  "pedido:cambiar_vencimiento": "Se cambió la fecha de vencimiento",
 };
 
 export const etiquetaDeAccion = (accion: string): string => ETIQUETAS_ACCION[accion] ?? accion;
 
 const NOMBRES_DETALLE: Record<string, string> = {
   plan: "Plan", cantidad: "Cantidad", delta: "Cupos", motivo: "Motivo", monto: "Monto", metodo: "Método", email: "Correo", precio: "Precio",
-  anterior: "Antes", origen: "Quién", canal_anterior: "Canal antes", canal_nuevo: "Canal ahora", modelo: "Modelo", credito: "Crédito",
+  anterior: "Antes", nuevo: "Ahora", origen: "Quién", canal_anterior: "Canal antes", canal_nuevo: "Canal ahora", modelo: "Modelo", credito: "Crédito",
   limite: "Límite", comision_pct: "Comisión %", costo: "Costo", precio_venta: "Precio de venta", razon: "Razón", plan_anterior: "Plan antes",
   de: "De", a: "A", estado_anterior: "Estado antes", agencia: "Agencia", slug: "Enlace",
 };
