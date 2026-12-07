@@ -107,3 +107,34 @@ export function conFotoCambiada(html: string, clave: string, valor: string): str
   if (!entrada) return null;
   return html.slice(0, entrada.desde) + valor + html.slice(entrada.hasta);
 }
+
+/* ============================================================
+   LA MÚSICA DEL DISEÑO
+   ============================================================
+   El mismo patrón, para la canción: `__xvMusica("{{MEDIO_…}}")` al final del
+   archivo. Una sola pista; se cambia igual que una foto. */
+
+const LLAMADA_MUSICA = /__xvMusica\(\s*"([^"\\\r\n]*)"\s*\)/;
+
+export interface MusicaDelCodigo {
+  valor: string;
+  tipo: "medio" | "datos" | "direccion";
+  medioId?: string;
+}
+
+/** La canción del bloque `__xvMusica("…")`, o null si el código no lo tiene. */
+export function musicaDelCodigo(html: string): MusicaDelCodigo | null {
+  if (!html) return null;
+  const m = LLAMADA_MUSICA.exec(html);
+  if (!m) return null;
+  return { valor: m[1], ...clasificar(m[1]) };
+}
+
+/** El HTML con la canción apuntando a `valor`; null si no hay bloque o el valor no es seguro. */
+export function conMusicaCambiada(html: string, valor: string): string | null {
+  if (!VALOR_SEGURO.test(valor)) return null;
+  const m = LLAMADA_MUSICA.exec(html);
+  if (!m) return null;
+  const desde = m.index + m[0].indexOf('"') + 1;
+  return html.slice(0, desde) + valor + html.slice(desde + m[1].length);
+}
