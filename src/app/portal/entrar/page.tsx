@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { crearClienteNavegador } from "@/lib/supabase/cliente";
 import { mensajeErrorAcceso } from "@/lib/acceso";
 import { Loader2, Lock } from "lucide-react";
+import EnlacesLegales from "@/components/EnlacesLegales";
 
 /** La puerta del cliente. La del equipo sigue siendo /login. */
 export default function PaginaEntrarPortal() {
@@ -98,6 +99,7 @@ export default function PaginaEntrarPortal() {
         <p className="text-white/25 text-[11px] text-center mt-6">
           ¿Perdiste tu acceso? Escríbenos por WhatsApp y te ayudamos.
         </p>
+        <EnlacesLegales className="mt-3 text-white/25" />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
+import EnlacesLegales from "@/components/EnlacesLegales";
 
 /**
  * PASO 1 DE 2 — DATOS DE CONTACTO
@@ -215,6 +216,8 @@ export default function DatosDeContacto({
             </button>
           </form>
         </div>
+
+        <EnlacesLegales prefijo="Al continuar aceptas:" className="mt-5 text-[#8A8272]" />
 
         <p className="mt-6 text-center text-[11px] text-[#B0A794]">
           Invifty · tu pago se confirma con PayPal antes de empezar a producir tu invitación
