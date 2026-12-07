@@ -42,7 +42,7 @@ export default function DatosDeContacto({
   nombrePlan,
   tipos,
 }: {
-  /** Id del plan en la web (esencial, popular, premium, a-medida). */
+  /** Id del plan en la web (esencial, popular, premium). */
   plan: string;
   nombrePlan: string;
   tipos: { valor: string; etiqueta: string }[];

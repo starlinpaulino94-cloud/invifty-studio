@@ -156,10 +156,13 @@ En cada enlace de pago, la dirección a la que se devuelve al cliente al termina
 | `esencial` ($25) | Esencial | `Q39565674TWKA` | `https://studio.invifty.com/empezar?plan=esencial` |
 | `popular` ($49) | Popular | `7CLS9XVM5SW7Q` | `https://studio.invifty.com/empezar?plan=popular` |
 | `premium` ($79) | Premium | `S6Q3NJLBMEBTS` | `https://studio.invifty.com/empezar?plan=premium` |
-| `a-medida` ($129) | **Luxury** | `DJJ8H2NDVZJNN` | `https://studio.invifty.com/empezar?plan=a-medida` |
 
-El `plan` de la dirección es el **id de la web** (`a-medida`, no `luxury`); el mapeo vive en
-`lib/pago-paypal.ts` (`PLANES_WEB`) y está probado en `pruebas/pago-paypal.prueba.ts`.
+El `plan` de la dirección es el **id de la web**; el mapeo vive en `lib/pago-paypal.ts` (`PLANES_WEB`) y
+está probado en `pruebas/pago-paypal.prueba.ts`.
+
+**«A medida» (Luxury) NO se cobra con PayPal:** es un diseño desde cero con precio «Desde» que la web cotiza
+por WhatsApp, así que no tiene enlace de pago ni dirección de retorno, y `/empezar?plan=a-medida` no es válida
+(muestra «No encontramos tu plan»). Sus pedidos los crea el equipo desde el panel.
 
 ### Qué crea `POST /api/public/empezar`
 
@@ -187,7 +190,7 @@ esa persona pagó. Quien conozca `/empezar?plan=…` podría abrirla sin pagar. 
 
 1. Aplicar `supabase/migrations/20261217090000_origen-paypal.sql` en Supabase (permite `origen = 'paypal'`;
    debe imprimir «✅ OK»). **Sin ella, crear el pedido falla** y el cliente ve un error genérico.
-2. Configurar las cuatro direcciones de retorno de la tabla anterior en PayPal.
+2. Configurar las tres direcciones de retorno de la tabla anterior en PayPal.
 3. Probar con un pago real de $25 y comprobar que aparece el pedido en `/panel` con su banner.
 
 ## Para probar en local
