@@ -103,7 +103,7 @@ export default function EditorPlantillaHtml({
 
   /* ---- Estado de la sesión de edición ---- */
   const [sucio, setSucio] = useState(false);
-  const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error" | "aviso"; texto: string } | null>(null);
   const [guardando, guardarTransicion] = useTransition();
   const [ocupado, setOcupado] = useState<null | "publicar" | "duplicar" | "borrar">(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -185,8 +185,11 @@ export default function EditorPlantillaHtml({
     if (!alojado.ok) return alojado.error;
     setCodigo(alojado.html);
     setSucio(true);
-    setMensaje({ tipo: "ok", texto: `Foto ${clave} cambiada. Pulsa «Guardar plantilla» para conservarla.` });
-    setTimeout(() => setMensaje(null), 6000);
+    // Ámbar y sin desaparecer: subir la foto NO guarda la plantilla, y un verde se confunde con «guardado».
+    setMensaje({
+      tipo: "aviso",
+      texto: `Foto ${clave} cambiada, pero TODAVÍA NO está guardada. Cuando termines, pulsa «Guardar plantilla» (botón negro, arriba): debe salir «Plantilla guardada.»`,
+    });
     return null;
   };
 
@@ -325,7 +328,9 @@ export default function EditorPlantillaHtml({
         {mensaje && (
           <p
             role="status"
-            className={`basis-full text-xs flex items-start gap-1.5 ${mensaje.tipo === "ok" ? "text-emerald-700" : "text-red-600"}`}
+            className={`basis-full text-xs flex items-start gap-1.5 ${
+              mensaje.tipo === "ok" ? "text-emerald-700" : mensaje.tipo === "aviso" ? "text-amber-700 font-semibold" : "text-red-600"
+            }`}
           >
             {mensaje.tipo === "ok" ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" /> : <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />}
             {mensaje.texto}
