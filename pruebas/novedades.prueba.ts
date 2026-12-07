@@ -14,7 +14,7 @@ import { construirAviso, construirNovedad, registrarNovedad, type TipoAviso } fr
 const TIPOS: TipoAviso[] = [
   "formulario_completado", "revision_aprobada", "revision_cambios", "comentario_nuevo",
   "portal_activado", "portal_colaborador", "portal_textos", "portal_password",
-  "pago_reportado", "plantilla_elegida", "error_nuevo",
+  "pago_reportado", "plantilla_elegida", "pago_paypal", "error_nuevo",
 ];
 
 const ctx = { nombre: "Camila Pérez", detalle: "XV años · Botánica", rutaPanel: "/panel/pedidos/abc", urlBase: "https://s.test" };
