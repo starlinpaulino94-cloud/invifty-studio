@@ -1,3 +1,4 @@
+import { enlaceDeGoogleMaps } from "./mapa";
 import { EFECTOS_POR_DEFECTO } from "./tipos";
 import type { DatosInvitacion, Plan, TipoEvento } from "./tipos";
 import { PALETAS, PALETA_POR_DEFECTO, esPaletaValida, densidad } from "@/config/diseno";
@@ -212,6 +213,20 @@ function conHora(nombre: string, hora: string): string {
   return hora ? `${nombre} · ${hora12(hora)}` : nombre;
 }
 
+/**
+ * Un lugar de la invitación. Lleva `mapaUrl` SOLO si el cliente pegó un enlace válido de Google Maps en la
+ * pregunta `mapa_*` de ese lugar; sin él, la invitación muestra solo la dirección (lib/mapa.ts).
+ */
+function lugarConMapa(
+  r: Record<string, unknown>,
+  nombre: string,
+  detalle: string,
+  claveMapa: string
+): DatosInvitacion["lugares"][number] {
+  const mapaUrl = enlaceDeGoogleMaps(texto(r, claveMapa));
+  return mapaUrl ? { nombre, detalle, mapaUrl } : { nombre, detalle };
+}
+
 /** «Si es en el mismo lugar» no es un segundo lugar. */
 function esMismoLugar(valor: string): boolean {
   return /mismo lugar|igual|mismo sitio/i.test(valor);
@@ -338,9 +353,9 @@ export function derivarDatosInvitacion(
       datos.historia = texto(r, "historia_pareja");
       const ceremonia = texto(r, "lugar_ceremonia");
       const recepcion = texto(r, "lugar_recepcion");
-      if (ceremonia) datos.lugares.push({ nombre: "Ceremonia", detalle: ceremonia });
+      if (ceremonia) datos.lugares.push(lugarConMapa(r, "Ceremonia", ceremonia, "mapa_ceremonia"));
       if (recepcion && !/mismo lugar/i.test(recepcion)) {
-        datos.lugares.push({ nombre: "Recepción", detalle: recepcion });
+        datos.lugares.push(lugarConMapa(r, "Recepción", recepcion, "mapa_recepcion"));
       }
       break;
     }
@@ -356,9 +371,9 @@ export function derivarDatosInvitacion(
       const fiesta = texto(r, "lugar_fiesta");
       // Con misa y fiesta, cada lugar lleva su hora; con una sola, no hace falta.
       const dos = !!misa && !!fiesta && !esMismoLugar(fiesta);
-      if (misa) datos.lugares.push({ nombre: dos ? conHora("Misa", horaMisa) : "Ceremonia", detalle: misa });
+      if (misa) datos.lugares.push(lugarConMapa(r, dos ? conHora("Misa", horaMisa) : "Ceremonia", misa, "mapa_misa"));
       if (fiesta && !esMismoLugar(fiesta)) {
-        datos.lugares.push({ nombre: dos ? conHora("La Fiesta", horaFiesta) : "La Fiesta", detalle: fiesta });
+        datos.lugares.push(lugarConMapa(r, dos ? conHora("La Fiesta", horaFiesta) : "La Fiesta", fiesta, "mapa_fiesta"));
       }
       datos.horaEvento = horaMisa || horaFiesta;
       break;
@@ -377,7 +392,7 @@ export function derivarDatosInvitacion(
       datos.fechaEvento = texto(r, "fecha_fiesta") || datos.fechaEvento;
       datos.horaEvento = texto(r, "hora_fiesta");
       const lugar = texto(r, "lugar_fiesta");
-      if (lugar) datos.lugares.push({ nombre: "El Baby Shower", detalle: lugar });
+      if (lugar) datos.lugares.push(lugarConMapa(r, "El Baby Shower", lugar, "mapa_fiesta"));
       break;
     }
 
@@ -391,9 +406,9 @@ export function derivarDatosInvitacion(
       const ceremonia = texto(r, "lugar_ceremonia");
       const celebracion = texto(r, "lugar_celebracion");
       const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
-      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (ceremonia) datos.lugares.push(lugarConMapa(r, dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", ceremonia, "mapa_ceremonia"));
       if (celebracion && !esMismoLugar(celebracion)) {
-        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+        datos.lugares.push(lugarConMapa(r, dos ? conHora("Celebración", horaCelebracion) : "Celebración", celebracion, "mapa_celebracion"));
       }
       datos.horaEvento = horaCeremonia;
       break;
@@ -409,9 +424,9 @@ export function derivarDatosInvitacion(
       const misa = texto(r, "lugar_ceremonia");
       const celebracion = texto(r, "lugar_celebracion");
       const dos = !!misa && !!celebracion && !esMismoLugar(celebracion);
-      if (misa) datos.lugares.push({ nombre: dos ? conHora("Misa", horaMisa) : "Misa", detalle: misa });
+      if (misa) datos.lugares.push(lugarConMapa(r, dos ? conHora("Misa", horaMisa) : "Misa", misa, "mapa_ceremonia"));
       if (celebracion && !esMismoLugar(celebracion)) {
-        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+        datos.lugares.push(lugarConMapa(r, dos ? conHora("Celebración", horaCelebracion) : "Celebración", celebracion, "mapa_celebracion"));
       }
       datos.horaEvento = horaMisa || horaCelebracion;
       break;
@@ -427,9 +442,9 @@ export function derivarDatosInvitacion(
       const ceremonia = texto(r, "lugar_ceremonia");
       const celebracion = texto(r, "lugar_celebracion");
       const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
-      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (ceremonia) datos.lugares.push(lugarConMapa(r, dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", ceremonia, "mapa_ceremonia"));
       if (celebracion && !esMismoLugar(celebracion)) {
-        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+        datos.lugares.push(lugarConMapa(r, dos ? conHora("Celebración", horaCelebracion) : "Celebración", celebracion, "mapa_celebracion"));
       }
       datos.horaEvento = horaCeremonia || horaCelebracion;
       break;
@@ -447,9 +462,9 @@ export function derivarDatosInvitacion(
       const ceremonia = texto(r, "lugar_ceremonia");
       const celebracion = texto(r, "lugar_celebracion");
       const dos = !!ceremonia && !!celebracion && !esMismoLugar(celebracion);
-      if (ceremonia) datos.lugares.push({ nombre: dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", detalle: ceremonia });
+      if (ceremonia) datos.lugares.push(lugarConMapa(r, dos ? conHora("Ceremonia", horaCeremonia) : "Ceremonia", ceremonia, "mapa_ceremonia"));
       if (celebracion && !esMismoLugar(celebracion)) {
-        datos.lugares.push({ nombre: dos ? conHora("Celebración", horaCelebracion) : "Celebración", detalle: celebracion });
+        datos.lugares.push(lugarConMapa(r, dos ? conHora("Celebración", horaCelebracion) : "Celebración", celebracion, "mapa_celebracion"));
       }
       datos.horaEvento = horaCeremonia;
       break;
@@ -463,7 +478,7 @@ export function derivarDatosInvitacion(
       datos.fechaEvento = texto(r, "fecha_fiesta") || datos.fechaEvento;
       datos.horaEvento = texto(r, "hora_fiesta");
       const lugar = texto(r, "lugar_fiesta");
-      if (lugar) datos.lugares.push({ nombre: "La Fiesta", detalle: lugar });
+      if (lugar) datos.lugares.push(lugarConMapa(r, "La Fiesta", lugar, "mapa_fiesta"));
       break;
     }
 
@@ -473,7 +488,7 @@ export function derivarDatosInvitacion(
       datos.fechaEvento = texto(r, "fecha_evento_corp") || datos.fechaEvento;
       datos.horaEvento = texto(r, "hora_evento_corp");
       const lugar = texto(r, "lugar_evento_corp");
-      if (lugar) datos.lugares.push({ nombre: "El Evento", detalle: lugar });
+      if (lugar) datos.lugares.push(lugarConMapa(r, "El Evento", lugar, "mapa_evento_corp"));
 
       // Los ponentes se convierten en la sección de personas destacadas
       datos.padrinos = lista(r, "lista_ponentes")
@@ -489,7 +504,7 @@ export function derivarDatosInvitacion(
       datos.fechaEvento = texto(r, "fecha_fiesta") || datos.fechaEvento;
       datos.horaEvento = texto(r, "hora_fiesta");
       const lugar = texto(r, "lugar_fiesta");
-      if (lugar) datos.lugares.push({ nombre: "El Lugar", detalle: lugar });
+      if (lugar) datos.lugares.push(lugarConMapa(r, "El Lugar", lugar, "mapa_fiesta"));
     }
   }
 

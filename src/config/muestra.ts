@@ -1,6 +1,7 @@
 import { EFECTOS_POR_DEFECTO } from "@/lib/tipos";
 import type { DatosInvitacion } from "@/lib/tipos";
 import { plantillaMeta } from "./plantillas";
+import { buscarEnMaps } from "@/lib/mapa";
 
 /**
  * Datos de ejemplo para el catálogo de plantillas del panel.
@@ -17,8 +18,8 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
     fechaEvento: proximaFecha(),
     horaEvento: "16:30",
     lugares: [
-      { nombre: "Ceremonia", detalle: "Iglesia San Estanislao, Altos de Chavón, La Romana" },
-      { nombre: "Recepción", detalle: "Anfiteatro Altos de Chavón, La Romana" },
+      { nombre: "Ceremonia", detalle: "Iglesia San Estanislao, Altos de Chavón, La Romana", mapaUrl: buscarEnMaps("Iglesia San Estanislao, Altos de Chavón, La Romana") },
+      { nombre: "Recepción", detalle: "Anfiteatro Altos de Chavón, La Romana", mapaUrl: buscarEnMaps("Anfiteatro Altos de Chavón, La Romana") },
     ],
     dressCode: "formal",
     paleta: meta.paletaSugerida,
@@ -89,7 +90,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
           { rol: "CEO, Vitrexi", nombre: "Ing. María Gómez" },
           { rol: "Conferencista invitado", nombre: "Dr. Rafael Núñez" },
         ],
-        lugares: [{ nombre: "El evento", detalle: "Hotel El Embajador, Salón Embassy, Santo Domingo" }],
+        lugares: [{ nombre: "El evento", detalle: "Hotel El Embajador, Salón Embassy, Santo Domingo", mapaUrl: buscarEnMaps("Hotel El Embajador, Salón Embassy, Santo Domingo") }],
         regalos: [],
         hashtag: "#Vitrexi2026",
         mensajeFinal: "Será un honor contar con su presencia",
@@ -104,7 +105,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
         historia:
           "Después de tanto esperarte, contamos los días para tenerte en brazos. Queremos celebrar tu llegada con las personas que más te van a querer.",
         dressCode: "libre",
-        lugares: [{ nombre: "El baby shower", detalle: "Terraza Casa de Campo, La Romana" }],
+        lugares: [{ nombre: "El baby shower", detalle: "Terraza Casa de Campo, La Romana", mapaUrl: buscarEnMaps("Terraza Casa de Campo, La Romana") }],
         padrinos: [{ rol: "Futuros papás", nombre: "Ana & Miguel" }],
         cronograma: [
           { hora: "15:00", actividad: "Recepción y merienda" },
@@ -122,7 +123,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
         frase: "Una nueva era del lujo abre sus puertas en Piantini.",
         historia: "",
         dressCode: "formal",
-        lugares: [{ nombre: "La boutique", detalle: "Torre Empresarial Piantini, Santo Domingo" }],
+        lugares: [{ nombre: "La boutique", detalle: "Torre Empresarial Piantini, Santo Domingo", mapaUrl: buscarEnMaps("Torre Empresarial Piantini, Santo Domingo") }],
         regalos: [],
         padrinos: [{ rol: "Anfitriona", nombre: "Marié Belliard" }],
         hashtag: "#LEliteOpening",
@@ -134,7 +135,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
         ...base,
         frase: "Bajo el sol, entre flores y buena música",
         dressCode: "libre",
-        lugares: [{ nombre: "La celebración", detalle: "Finca Los Almendros, Jarabacoa" }],
+        lugares: [{ nombre: "La celebración", detalle: "Finca Los Almendros, Jarabacoa", mapaUrl: buscarEnMaps("Finca Los Almendros, Jarabacoa") }],
         notas: [
           { titulo: "Al aire libre", texto: "La fiesta es en el jardín: te sugerimos calzado cómodo." },
           { titulo: "Transporte", texto: "Habrá bus de cortesía desde Santo Domingo a las 2:00 p. m." },
@@ -160,7 +161,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
         ...base,
         frase: "Con los pies en la arena y el corazón lleno",
         dressCode: "playa",
-        lugares: [{ nombre: "La celebración", detalle: "Playa Bávaro, Punta Cana" }],
+        lugares: [{ nombre: "La celebración", detalle: "Playa Bávaro, Punta Cana", mapaUrl: buscarEnMaps("Playa Bávaro, Punta Cana") }],
         notas: [
           { titulo: "Calzado", texto: "La ceremonia es en la arena: te recomendamos sandalias." },
           { titulo: "Hospedaje", texto: "Tarifa especial para invitados en el resort. Pregúntanos." },

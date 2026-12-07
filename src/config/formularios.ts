@@ -68,6 +68,8 @@ export interface Pregunta {
   maxArchivos?: number;
   /** En "fotos": acepta también video */
   aceptaVideo?: boolean;
+  /** En "texto": qué se espera que pegue (hoy: el enlace de Google Maps de un lugar; ver lib/mapa.ts) */
+  formato?: "enlace_mapa";
   /**
    * Solo se pregunta si otra respuesta (de selección múltiple) incluye este
    * valor. Mientras esa otra pregunta no se conteste, no se muestra.
@@ -1860,15 +1862,55 @@ function conVestimenta(bloques: Bloque[]): Bloque[] {
   return [...bloques.slice(0, i + 1), bVestimenta(), ...bloques.slice(i + 1)];
 }
 
+/**
+ * LA UBICACIÓN, EN DOS PASOS (regla del dueño)
+ * =============================================
+ * Cada pregunta de lugar (`lugar_*`) pide el NOMBRE y la DIRECCIÓN escritos; justo después se añade
+ * `mapa_*` con el ENLACE DE GOOGLE MAPS (Compartir → Copiar enlace). Si el cliente no lo pega, su invitación
+ * muestra solo la dirección, sin mapa (lib/mapa.ts). Se aplica a todos los eventos de una vez para que
+ * ninguno se quede con la pregunta vieja, y la respuesta `mapa_x` siempre acompaña a `lugar_x`.
+ */
+const SUBTITULO_LUGAR =
+  "Escribe primero el NOMBRE del lugar y, en la línea de abajo, su DIRECCIÓN, tal como quieres que la lean tus invitados.";
+
+function conMapas(bloques: Bloque[]): Bloque[] {
+  return bloques.map((b) => ({
+    ...b,
+    preguntas: b.preguntas.flatMap((p) => {
+      if (!p.id.startsWith("lugar_") || p.tipo !== "textarea") return [p];
+      const sufijo = p.id.slice("lugar_".length);
+      // «Si es el mismo lugar…» ya lo decía la pregunta original: se conserva esa frase.
+      const mismoLugar = (p.subtitulo ?? "").split(/(?<=\.)\s+/).find((f) => /mismo lugar/i.test(f));
+      const opcional = !p.requerida;
+      return [
+        { ...p, subtitulo: mismoLugar ? `${SUBTITULO_LUGAR} ${mismoLugar}` : SUBTITULO_LUGAR },
+        {
+          id: `mapa_${sufijo}`,
+          tipo: "texto" as const,
+          formato: "enlace_mapa" as const,
+          titulo: "Enlace de Google Maps de ese lugar",
+          subtitulo:
+            "Abre Google Maps, busca el lugar, toca «Compartir» → «Copiar enlace» y pégalo aquí. " +
+            "⚠️ Si no lo pegas, tu invitación mostrará solo la dirección que escribiste, sin mapa." +
+            (opcional ? " Si es el mismo lugar de antes, déjalo vacío." : ""),
+          placeholder: "https://maps.app.goo.gl/…",
+          requerida: false,
+          ...(p.si ? { si: p.si } : {}),
+        },
+      ];
+    }),
+  }));
+}
+
 export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
-  boda: conVestimenta(BLOQUES_BODA),
-  xv_anos: conVestimenta(BLOQUES_XV),
-  cumpleanos: conVestimenta(BLOQUES_CUMPLEANOS),
-  baby_shower: conVestimenta(BLOQUES_BABY_SHOWER),
-  bautizo: conVestimenta(BLOQUES_BAUTIZO),
-  comunion: conVestimenta(BLOQUES_COMUNION),
-  aniversario: conVestimenta(BLOQUES_ANIVERSARIO),
-  graduacion: conVestimenta(BLOQUES_GRADUACION),
-  empresarial: conVestimenta(BLOQUES_EMPRESARIAL),
-  otro: conVestimenta(BLOQUES_OTRO),
+  boda: conVestimenta(conMapas(BLOQUES_BODA)),
+  xv_anos: conVestimenta(conMapas(BLOQUES_XV)),
+  cumpleanos: conVestimenta(conMapas(BLOQUES_CUMPLEANOS)),
+  baby_shower: conVestimenta(conMapas(BLOQUES_BABY_SHOWER)),
+  bautizo: conVestimenta(conMapas(BLOQUES_BAUTIZO)),
+  comunion: conVestimenta(conMapas(BLOQUES_COMUNION)),
+  aniversario: conVestimenta(conMapas(BLOQUES_ANIVERSARIO)),
+  graduacion: conVestimenta(conMapas(BLOQUES_GRADUACION)),
+  empresarial: conVestimenta(conMapas(BLOQUES_EMPRESARIAL)),
+  otro: conVestimenta(conMapas(BLOQUES_OTRO)),
 };

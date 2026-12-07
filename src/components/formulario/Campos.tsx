@@ -1,5 +1,6 @@
 "use client";
 
+import { estadoDelEnlaceDeMapa } from "@/lib/mapa";
 import { useRef, useState } from "react";
 import { Pregunta } from "@/config/formularios";
 import { Check, Plus, Trash2, Upload, Loader2, X, PencilLine } from "lucide-react";
@@ -39,6 +40,7 @@ export function CampoTexto({
   }
 
   const tipo = pregunta.tipo === "fecha" ? "date" : pregunta.tipo === "hora" ? "time" : "text";
+  const estadoMapa = pregunta.formato === "enlace_mapa" ? estadoDelEnlaceDeMapa(valor) : null;
   return (
     <div>
       <input
@@ -49,8 +51,20 @@ export function CampoTexto({
         autoFocus={tipo === "text"}
         className={`${inputBase} [color-scheme:dark]`}
       />
-      {/* Las fechas y horas se eligen del calendario: ahí no aplica el dictado */}
-      {tipo === "text" && (
+      {/* El enlace de Google Maps: se pega, no se dicta; se le dice al momento si sirve o no */}
+      {estadoMapa === "valido" && (
+        <p role="status" className="text-emerald-300 text-sm mt-3">✓ Perfecto: tu invitación mostrará el mapa de este lugar.</p>
+      )}
+      {estadoMapa === "invalido" && (
+        <p role="status" className="text-amber-300 text-sm mt-3">
+          Ese enlace no parece de Google Maps. Ábrelo en Google Maps → «Compartir» → «Copiar enlace». Sin enlace válido, tu invitación mostrará solo la dirección, sin mapa.
+        </p>
+      )}
+      {estadoMapa === "vacio" && (
+        <p className="text-white/50 text-sm mt-3">Opcional. Sin enlace, tu invitación mostrará solo la dirección, sin mapa.</p>
+      )}
+      {/* Las fechas y horas se eligen del calendario; el enlace del mapa se pega: ahí no aplica el dictado */}
+      {tipo === "text" && !estadoMapa && (
         <BotonDictado valor={valor} onChange={onChange} etiqueta="Dictar" />
       )}
     </div>
