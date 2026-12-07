@@ -1,4 +1,5 @@
 import type { DatosInvitacion } from "./tipos";
+import { CLIENTE_EDITA_TEXTOS } from "@/config/portal";
 
 /**
  * LO QUE EL CLIENTE PUEDE EDITAR DE SU INVITACIÓN — el modelo híbrido
@@ -96,9 +97,17 @@ export function aplicarContenido(
  * aprobación manda: lo aprobado no se toca por descuido, ni por el
  * equipo ni por el cliente.
  */
-export function puedeEditarContenido(invitacion: {
-  bloqueada_en: string | null;
-}): { ok: true } | { ok: false; motivo: string } {
+export function puedeEditarContenido(
+  invitacion: { bloqueada_en: string | null },
+  /** El interruptor del dueño (config/portal.ts); los tests lo pasan a mano. */
+  habilitado: boolean = CLIENTE_EDITA_TEXTOS
+): { ok: true } | { ok: false; motivo: string } {
+  if (!habilitado) {
+    return {
+      ok: false,
+      motivo: "La invitación la cuida el equipo de Invifty. Si quieres cambiar algo, escríbenos por WhatsApp.",
+    };
+  }
   if (invitacion.bloqueada_en) {
     return {
       ok: false,

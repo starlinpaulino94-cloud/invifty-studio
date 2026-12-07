@@ -110,3 +110,15 @@ auditoría, con correo o sin él.
 - **Un usuario en varias cuentas**: `mi_cliente_id()` resuelve UNA
   cuenta por usuario. Si un día un planner lleva varias cuentas con el
   mismo correo, hay que ampliarla (está anotado en el código).
+
+## Actualización: el portal como app móvil (invitados, mesas y puerta)
+
+El portal ya no solo enlaza a `/lista/<token>`: cada evento tiene su propia app con barra fija abajo (Resumen, Invitados, Mesas, Puerta,
+Más), y se puede **instalar en el teléfono**. Detalle, reglas y lo que NO puede hacer el cliente: `docs/portal-del-cliente-auditoria.md`.
+Para el equipo: el cliente puede cargar teléfonos de sus invitados; no los vemos salvo que entremos como soporte, y se borran con el
+evento (ver `docs/privacidad-y-retencion.md`).
+
+> **Importante:** desde esta actualización el cliente **ya no edita los textos de su invitación** (`CLIENTE_EDITA_TEXTOS = false` en
+> `src/config/portal.ts`). Lo de arriba sobre el permiso `editar_invitacion` y el aviso «📝 Textos editados» queda inactivo mientras
+> el interruptor esté apagado: el cliente solo administra su lista de invitados, sus mesas y la puerta.
+
