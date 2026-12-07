@@ -202,7 +202,11 @@ export interface DatosInvitacion {
   frase: string;             // frase o versículo de portada
   fechaEvento: string;       // YYYY-MM-DD
   horaEvento: string;        // HH:MM
-  lugares: { nombre: string; detalle: string }[];
+  /**
+   * `mapaUrl`: el enlace de Google Maps que pegó el cliente. SIN él no hay mapa ni botones para llegar:
+   * solo la dirección escrita (ver lib/mapa.ts).
+   */
+  lugares: { nombre: string; detalle: string; mapaUrl?: string }[];
   dressCode: string;
   paleta: string;            // id de paleta (ver config/diseno.ts)
   historia: string;

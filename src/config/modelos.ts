@@ -2,6 +2,7 @@ import type { DatosInvitacion, FotoInvitacion, Plan, TipoEvento } from "@/lib/ti
 import { derivarDatosInvitacion, plantillasSugeridasPara } from "@/lib/invitacion";
 import { plantillaMeta, PLANTILLAS } from "./plantillas";
 import { ORDEN_TIPOS_EVENTO } from "@/lib/planes";
+import { buscarEnMaps } from "@/lib/mapa";
 
 /**
  * EL CATÁLOGO PÚBLICO DE MODELOS
@@ -90,8 +91,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "boda":
       return {
         nombres_novios: "Camila & Lucas", fecha_boda: evento, hora_ceremonia: "16:30",
-        lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana",
-        lugar_recepcion: "Anfiteatro Altos de Chavón, La Romana", dress_code: "formal", estilo_diseno: "clasico_elegante",
+        lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana", mapa_ceremonia: buscarEnMaps("Iglesia San Estanislao, Altos de Chavón, La Romana"),
+        lugar_recepcion: "Anfiteatro Altos de Chavón, La Romana", mapa_recepcion: buscarEnMaps("Anfiteatro Altos de Chavón, La Romana"), dress_code: "formal", estilo_diseno: "clasico_elegante",
         vestimenta_colores: ["#C9A24A", "#1F2F54", "#8FA58A", "#F2D4D7"], vestimenta_evitar: "blanco y marfil",
         frase_portada: "Y así, sin darnos cuenta, nos elegimos para siempre",
         historia_pareja: "Nos conocimos una tarde de abril en Santo Domingo, cuando el destino nos sentó en la misma mesa de un café que ninguno de los dos solía visitar.\n\nSiete años y un sinfín de viajes después, dijimos que sí para toda la vida.",
@@ -113,8 +114,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "xv_anos":
       return {
         nombre_festejada: "Valeria Sofía", anfitriones: "Sus padres, Ana y Luis", fecha_fiesta: evento,
-        hora_misa: "16:00", lugar_misa: "Parroquia Santa Teresita, Santo Domingo", hora_fiesta: "19:00",
-        lugar_fiesta: "Salón Los Jardines, Santo Domingo", tema_fiesta: "quince_princesa", dress_code: "formal",
+        hora_misa: "16:00", lugar_misa: "Parroquia Santa Teresita, Santo Domingo", mapa_misa: buscarEnMaps("Parroquia Santa Teresita, Santo Domingo"), hora_fiesta: "19:00",
+        lugar_fiesta: "Salón Los Jardines, Santo Domingo", mapa_fiesta: buscarEnMaps("Salón Los Jardines, Santo Domingo"), tema_fiesta: "quince_princesa", dress_code: "formal",
         frase_portada: "Quince años, un sueño que se hace realidad",
         historia_festejada: "Hoy cumplo quince años y quiero compartir este momento con quienes me han acompañado en cada paso. Gracias por ser parte de mi historia.",
         personas_especiales: [
@@ -131,7 +132,7 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "cumpleanos":
       return {
         nombre_festejado: "Andrés Felipe", edad_festejado: "30", fecha_fiesta: evento, hora_fiesta: "20:00",
-        lugar_fiesta: "Terraza Naco, Santo Domingo", tema_fiesta: "elegante_gala", dress_code: "semiformal",
+        lugar_fiesta: "Terraza Naco, Santo Domingo", mapa_fiesta: buscarEnMaps("Terraza Naco, Santo Domingo"), tema_fiesta: "elegante_gala", dress_code: "semiformal",
         mensaje_festejado: "Este año quiero celebrar rodeado de las personas que más quiero. ¡No faltes!",
         personas_especiales: [{ rol: "Organiza", nombre: "Familia Pérez" }], hashtag: "#Andres30",
         mesa_regalos: regalos,
@@ -144,7 +145,7 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "baby_shower":
       return {
         nombre_mama: "Camila y Lucas", nombre_bebe: "Mateo", sexo_bebe: "nino", anfitriones: "Sus amigas y su familia",
-        fecha_fiesta: evento, hora_fiesta: "15:00", lugar_fiesta: "Terraza del Club Naco, Santo Domingo",
+        fecha_fiesta: evento, hora_fiesta: "15:00", lugar_fiesta: "Terraza del Club Naco, Santo Domingo", mapa_fiesta: buscarEnMaps("Terraza del Club Naco, Santo Domingo"),
         tema_fiesta: "tierno", dress_code: "tematico", frase_portada: "Pequeños pies, grandes sueños",
         mensaje_papas: "Estamos felices de compartir que nuestra familia crece. Queremos celebrarlo contigo.",
         personas_especiales: [{ rol: "Madrina del bebé", nombre: "Ana Rodríguez" }], hashtag: "#BienvenidoMateo",
@@ -158,8 +159,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "bautizo":
       return {
         nombre_bautizado: "Sofía Valentina", anfitriones: "Sus papás, Ana y Luis", fecha_bautizo: evento,
-        hora_ceremonia: "11:00", lugar_ceremonia: "Catedral Primada de América, Zona Colonial",
-        hora_celebracion: "13:00", lugar_celebracion: "Salón de la familia, Los Prados", tema_fiesta: "tierno",
+        hora_ceremonia: "11:00", lugar_ceremonia: "Catedral Primada de América, Zona Colonial", mapa_ceremonia: buscarEnMaps("Catedral Primada de América, Zona Colonial"),
+        hora_celebracion: "13:00", lugar_celebracion: "Salón de la familia, Los Prados", mapa_celebracion: buscarEnMaps("Salón de la familia, Los Prados"), tema_fiesta: "tierno",
         dress_code: "semiformal", frase_portada: "Hoy recibe la luz de Cristo",
         mensaje_papas: "Hoy bautizamos a nuestra hija y queremos compartir este día tan especial contigo.",
         personas_especiales: [{ rol: "Padrino", nombre: "Luis Herrera" }, { rol: "Madrina", nombre: "Carmen Rodríguez" }],
@@ -173,8 +174,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "comunion":
       return {
         nombre_comulgante: "Mateo Andrés", anfitriones: "Sus papás, Ana y Luis", fecha_comunion: evento,
-        hora_ceremonia: "10:00", lugar_ceremonia: "Parroquia Santa Teresita, Santo Domingo",
-        hora_celebracion: "12:30", lugar_celebracion: "Salón de la familia, Los Prados", tema_fiesta: "tierno",
+        hora_ceremonia: "10:00", lugar_ceremonia: "Parroquia Santa Teresita, Santo Domingo", mapa_ceremonia: buscarEnMaps("Parroquia Santa Teresita, Santo Domingo"),
+        hora_celebracion: "12:30", lugar_celebracion: "Salón de la familia, Los Prados", mapa_celebracion: buscarEnMaps("Salón de la familia, Los Prados"), tema_fiesta: "tierno",
         dress_code: "semiformal", frase_portada: "Hoy Jesús viene a mi corazón por primera vez",
         mensaje_papas: "Hoy nuestro hijo recibe por primera vez a Jesús y queremos compartir este día tan especial contigo.",
         personas_especiales: [{ rol: "Padrino de comunión", nombre: "Luis Herrera" }, { rol: "Catequista", nombre: "Carmen Rodríguez" }],
@@ -188,8 +189,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "aniversario":
       return {
         nombres_pareja: "Carmen & José", anios_juntos: "25", anfitriones: "Sus hijos, Ana y Luis", fecha_aniversario: evento,
-        hora_ceremonia: "17:00", lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana",
-        hora_celebracion: "19:00", lugar_celebracion: "Salón Los Almendros, Casa de Campo, La Romana",
+        hora_ceremonia: "17:00", lugar_ceremonia: "Iglesia San Estanislao, Altos de Chavón, La Romana", mapa_ceremonia: buscarEnMaps("Iglesia San Estanislao, Altos de Chavón, La Romana"),
+        hora_celebracion: "19:00", lugar_celebracion: "Salón Los Almendros, Casa de Campo, La Romana", mapa_celebracion: buscarEnMaps("Salón Los Almendros, Casa de Campo, La Romana"),
         tema_fiesta: "clasico_elegante", dress_code: "formal", frase_portada: "Y seguimos eligiéndonos cada día",
         historia_pareja: "Nos conocimos hace más de veinticinco años y desde entonces cada día ha sido una razón para elegirnos de nuevo. Queremos celebrarlo con quienes nos han acompañado en el camino.",
         personas_especiales: [{ rol: "Hijos", nombre: "Ana y Luis Herrera" }], hashtag: "#CarmenYJose25",
@@ -204,8 +205,8 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
       return {
         nombre_graduado: "Dra. Camila Rodríguez", titulo_obtenido: "Licenciatura en Medicina", institucion: "Universidad de Ejemplo",
         anfitriones: "Su familia", fecha_graduacion: evento, hora_ceremonia: "10:00",
-        lugar_ceremonia: "Teatro Nacional Eduardo Brito, Santo Domingo", hora_celebracion: "13:00",
-        lugar_celebracion: "Restaurante Mesón de la Cava, Santo Domingo", tema_fiesta: "elegante", dress_code: "formal",
+        lugar_ceremonia: "Teatro Nacional Eduardo Brito, Santo Domingo", mapa_ceremonia: buscarEnMaps("Teatro Nacional Eduardo Brito, Santo Domingo"), hora_celebracion: "13:00",
+        lugar_celebracion: "Restaurante Mesón de la Cava, Santo Domingo", mapa_celebracion: buscarEnMaps("Restaurante Mesón de la Cava, Santo Domingo"), tema_fiesta: "elegante", dress_code: "formal",
         frase_portada: "Lo logramos",
         trayectoria_graduado: "Llegar hasta aquí no fue fácil, y por eso quiero agradecer a quienes estuvieron conmigo en cada madrugada de estudio.",
         personas_especiales: [{ rol: "Mentora", nombre: "Dra. Marta Gómez" }], hashtag: "#CamilaGraduada",
@@ -220,7 +221,7 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
       return {
         nombre_empresa: "Empresa de Ejemplo", nombre_evento: "Gala de Innovación", tipo_evento_corp: "gala",
         fecha_evento_corp: evento, hora_evento_corp: "19:00",
-        lugar_evento_corp: "Hotel El Embajador, Salón Embassy — Av. Sarasota #65. Parqueo con valet incluido.",
+        lugar_evento_corp: "Hotel El Embajador, Salón Embassy — Av. Sarasota #65. Parqueo con valet incluido.", mapa_evento_corp: buscarEnMaps("Hotel El Embajador, Salón Embassy — Av. Sarasota #65. Parqueo con valet incluido."),
         sobre_el_evento: "Una noche para celebrar lo logrado este año y brindar por lo que viene.",
         lista_ponentes: [
           { nombre: "Ing. María Gómez", cargo: "Directora general" }, { nombre: "Dr. Rafael Núñez", cargo: "Conferencista invitado" },
@@ -236,7 +237,7 @@ export function respuestasDemo(tipo: TipoEvento, hoy: Date): Record<string, unkn
     case "otro":
       return {
         nombre_evento: "Aniversario de Rosa y Pedro", anfitriones: "Sus hijos", fecha_fiesta: evento, hora_fiesta: "19:00",
-        lugar_fiesta: "Casa Familiar, Santiago", estilo_diseno: "elegante", dress_code: "semiformal",
+        lugar_fiesta: "Casa Familiar, Santiago", mapa_fiesta: buscarEnMaps("Casa Familiar, Santiago"), estilo_diseno: "elegante", dress_code: "semiformal",
         mensaje_anfitrion: "Queremos compartir con ustedes cuarenta años de una historia de amor.",
         personas_especiales: [{ rol: "Homenajeados", nombre: "Rosa y Pedro" }], hashtag: "#RosaYPedro40",
         mesa_regalos: regalos,

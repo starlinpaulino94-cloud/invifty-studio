@@ -1,5 +1,6 @@
 "use client";
 
+import { mapaDeLugar } from "@/lib/mapa";
 import { ReactNode } from "react";
 import type { DatosInvitacion, DensidadOrnamental, FotoInvitacion } from "@/lib/tipos";
 import { esVideo } from "@/lib/fotos";
@@ -196,8 +197,17 @@ export function BloqueLugares({
                     {lugar.detalle.split(/[,\n]/).slice(1).join(", ").trim()}
                   </p>
                 </div>
-                {datos.mapaIncrustado !== false && <MapaIncrustado direccion={lugar.detalle} />}
-                <BotonesMapa direccion={lugar.detalle} />
+                {/* Sin el enlace de Google Maps del cliente no hay mapa ni botones: solo la dirección de arriba. */}
+                {(() => {
+                  const mapa = mapaDeLugar(lugar);
+                  if (!mapa) return null;
+                  return (
+                    <>
+                      {datos.mapaIncrustado !== false && <MapaIncrustado mapa={mapa} nombre={lugar.detalle.split(/[,\n]/)[0]} />}
+                      <BotonesMapa mapa={mapa} />
+                    </>
+                  );
+                })()}
               </div>
             </Revelar>
           ))}

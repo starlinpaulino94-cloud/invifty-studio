@@ -1,5 +1,6 @@
 "use client";
 
+import type { MapaDeLugar } from "@/lib/mapa";
 import { useEffect, useState, FormEvent, useCallback, useSyncExternalStore } from "react";
 import {
   Check, Copy, MessageCircle, CalendarPlus, MapPin, Navigation, X,
@@ -170,17 +171,17 @@ export function Contador({
    ============================================================ */
 
 /**
- * El mapa del lugar dentro de la invitación, sin pedir nada a nadie: el
- * embed de Google Maps por dirección no necesita clave. Carga solo cuando el
- * invitado llega hasta él (lazy) y no manda el origen (referrerPolicy).
+ * El mapa del lugar dentro de la invitación. SOLO existe si el cliente pegó el enlace de Google Maps de ese
+ * lugar (`mapaDeLugar`, lib/mapa.ts): sin enlace no se llama a esta pieza y la invitación muestra únicamente la
+ * dirección escrita. El `iframe` usa una URL de Google armada por nosotros, nunca el texto pegado. Carga solo
+ * cuando el invitado llega hasta él (lazy) y no manda el origen (referrerPolicy).
  */
-export function MapaIncrustado({ direccion }: { direccion: string }) {
-  const q = encodeURIComponent(direccion.replace(/\s*\n\s*/g, ", ").trim());
+export function MapaIncrustado({ mapa, nombre }: { mapa: MapaDeLugar; nombre: string }) {
   return (
     <div className="rounded-lg overflow-hidden mb-5" style={{ border: "1px solid var(--inv-linea)" }}>
       <iframe
-        title={`Mapa: ${direccion.split(/[,\n]/)[0]}`}
-        src={`https://www.google.com/maps?q=${q}&output=embed`}
+        title={`Mapa: ${nombre}`}
+        src={mapa.incrustado}
         loading="lazy"
         referrerPolicy="no-referrer"
         className="block w-full h-44 border-0"
@@ -189,12 +190,12 @@ export function MapaIncrustado({ direccion }: { direccion: string }) {
   );
 }
 
-export function BotonesMapa({ direccion }: { direccion: string }) {
-  const q = encodeURIComponent(direccion);
+/** «Google Maps» abre EL enlace que pegó el cliente (el punto exacto); «Waze» va a las mismas coordenadas o a la dirección. */
+export function BotonesMapa({ mapa }: { mapa: MapaDeLugar }) {
   return (
     <div className="flex items-center justify-center gap-2.5 flex-wrap">
       <a
-        href={`https://maps.google.com/?q=${q}`}
+        href={mapa.enlace}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] uppercase tracking-[0.18em] transition-opacity hover:opacity-75"
@@ -203,7 +204,7 @@ export function BotonesMapa({ direccion }: { direccion: string }) {
         <MapPin className="w-3.5 h-3.5" /> Google Maps
       </a>
       <a
-        href={`https://waze.com/ul?q=${q}&navigate=yes`}
+        href={mapa.waze}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] uppercase tracking-[0.18em] transition-opacity hover:opacity-75"

@@ -960,9 +960,14 @@ export default function EditorInvitacion({
           campos={[
             { id: "nombre", placeholder: "Ej. Ceremonia" },
             { id: "detalle", placeholder: "Nombre del lugar y dirección" },
+            { id: "mapaUrl", placeholder: "Enlace de Google Maps (sin él no hay mapa)" },
           ]}
           textoAgregar="Agregar lugar"
         />
+        <p className="text-[11px] text-gray-400 mt-2">
+          El mapa y los botones «Google Maps» y «Waze» salen <strong>solo</strong> si el lugar tiene un enlace válido de
+          Google Maps (Compartir → Copiar enlace). Sin enlace, la invitación muestra únicamente la dirección escrita.
+        </p>
         <div className="mt-4">
           <label className={label}>Código de vestimenta</label>
           <input value={datos.dressCode} onChange={(e) => set("dressCode", e.target.value)} className={input} placeholder="Ej. formal" />
