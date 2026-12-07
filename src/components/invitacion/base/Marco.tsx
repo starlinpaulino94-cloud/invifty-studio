@@ -6,6 +6,8 @@ import { paleta, variablesDeDiseno, densidad } from "@/config/diseno";
 import CapaOrnamental from "./CapaOrnamental";
 import { inicialesDe } from "@/lib/iniciales";
 import { SobreApertura, TexturaPapel, Vineta, Musica, AvisoMusica } from "./Efectos";
+import { useInvitacion } from "./Contexto";
+import CreditosAgencia from "./CreditosAgencia";
 
 /**
  * Marco común de todas las plantillas:
@@ -29,6 +31,9 @@ export default function Marco({
 
   const [abierta, setAbierta] = useState(!efectos.sobre);
   const conMusica = efectos.musica && !!datos.musicaUrl;
+  // Solo en la demo de una agencia: sus créditos cierran la invitación y la
+  // firma de la plataforma no sale.
+  const { creditos } = useInvitacion();
 
   return (
     <div
@@ -77,31 +82,39 @@ export default function Marco({
       <div className={abierta ? "animate-aparecer" : "opacity-0"}>{children}</div>
 
       {/* Pie de marca */}
-      <footer
-        className="text-center py-12 px-6 relative z-10"
-        style={{ borderTop: "1px solid var(--inv-linea)" }}
-      >
-        {datos.hashtag && (
-          <p
-            className="text-lg sm:text-xl mb-5"
-            style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
-          >
-            {datos.hashtag.startsWith("#") ? datos.hashtag : `#${datos.hashtag}`}
-          </p>
-        )}
-        <p className="text-[9px] uppercase tracking-[0.4em] mb-1.5" style={{ color: "var(--inv-texto-suave)" }}>
-          Invitación digital por
-        </p>
-        <a
-          href="https://invifty.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm tracking-[0.35em] uppercase transition-opacity hover:opacity-70"
-          style={{ fontFamily: "var(--inv-display)", color: "var(--inv-acento)" }}
+      {(datos.hashtag || !creditos) && (
+        <footer
+          className="text-center py-12 px-6 relative z-10"
+          style={{ borderTop: "1px solid var(--inv-linea)" }}
         >
-          Invifty
-        </a>
-      </footer>
+          {datos.hashtag && (
+            <p
+              className={`text-lg sm:text-xl ${creditos ? "" : "mb-5"}`}
+              style={{ fontFamily: "var(--inv-script)", color: "var(--inv-acento)" }}
+            >
+              {datos.hashtag.startsWith("#") ? datos.hashtag : `#${datos.hashtag}`}
+            </p>
+          )}
+          {!creditos && (
+            <>
+              <p className="text-[9px] uppercase tracking-[0.4em] mb-1.5" style={{ color: "var(--inv-texto-suave)" }}>
+                Invitación digital por
+              </p>
+              <a
+                href="https://invifty.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm tracking-[0.35em] uppercase transition-opacity hover:opacity-70"
+                style={{ fontFamily: "var(--inv-display)", color: "var(--inv-acento)" }}
+              >
+                Invifty
+              </a>
+            </>
+          )}
+        </footer>
+      )}
+
+      {creditos && <CreditosAgencia datos={creditos} />}
     </div>
   );
 }
