@@ -8,7 +8,9 @@ import { BUCKET } from "./fotos";
 import { errorDePesoCodigo, esInvitacionDeCodigo } from "./codigo";
 import { TIPOS_EVENTO } from "./planes";
 import { carpetaDePlantilla, errorDeMedio, esIdDeMedio, rutaDeMedioCodigo, rutaDeMedioDePlantilla } from "./codigo-medios";
-import { idsYaAlojados, idsYaAlojadosDePlantilla, urlsDeMedios, urlsDeMediosDePlantilla } from "./codigo-medios-servidor";
+import {
+  idsYaAlojados, idsYaAlojadosDePlantilla, rescatarMediosDePlantilla, urlsDeMedios, urlsDeMediosDePlantilla,
+} from "./codigo-medios-servidor";
 import {
   aplicarCampos, esPlantillaHtml, idsDeMediosDePlantilla, sanearPlantillaHtml, textosSinVincular,
   type PlantillaHtml,
@@ -467,7 +469,10 @@ export async function cargarPlantillaHtml(
     const codigo = (fila.codigo_html as string) ?? "";
 
     const ids = convertida ? idsDeMediosDePlantilla(codigo, convertida) : idsDeMediosDePlantilla(codigo, { campos: [], valores: {} });
-    const archivos = await urlsDeMediosDePlantilla(crearClienteAdmin(), plantillaId, ids);
+    const admin = crearClienteAdmin();
+    // Un código pegado desde una invitación trae marcadores sin archivo en esta carpeta: se traen del origen.
+    await rescatarMediosDePlantilla(admin, plantillaId, ids).catch(() => null);
+    const archivos = await urlsDeMediosDePlantilla(admin, plantillaId, ids);
 
     return {
       ok: true,
@@ -551,8 +556,16 @@ export async function guardarPlantillaHtml(
       .eq("id", plantillaId);
     if (error) return { ok: false, error: mensajeDeError(error.message) };
 
+    // Marcadores que vienen de otra carpeta (código copiado de una invitación): se traen sus archivos.
+    const rescate = await rescatarMediosDePlantilla(
+      crearClienteAdmin(),
+      plantillaId,
+      idsDeMediosDePlantilla(codigo, convertida ?? { campos: [], valores: {} })
+    ).catch(() => null);
+
     await registrarAccion(supabase, quien, "plantilla_html:guardar", "plantilla_html", plantillaId, {
       nombre, cambioDeContenido: cambio, retiradaDelCatalogo: retirar,
+      ...(rescate?.copiados.length ? { archivosRescatados: rescate.copiados.length } : {}),
     });
     return {
       ok: true,
@@ -676,7 +689,9 @@ export async function urlsDeMediosDeLaPlantilla(plantillaId: string, ids: string
     await exigirPermiso(supabase, "editar_invitaciones");
     if (!UUID.test(String(plantillaId))) return {};
     const limpios = (Array.isArray(ids) ? ids : []).filter((i) => esIdDeMedio(String(i)));
-    return await urlsDeMediosDePlantilla(crearClienteAdmin(), plantillaId, limpios);
+    const admin = crearClienteAdmin();
+    await rescatarMediosDePlantilla(admin, plantillaId, limpios).catch(() => null);
+    return await urlsDeMediosDePlantilla(admin, plantillaId, limpios);
   } catch (e) {
     registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "urls" });
     return {};
