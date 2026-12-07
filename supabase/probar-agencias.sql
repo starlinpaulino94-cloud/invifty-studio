@@ -128,6 +128,12 @@ insert into public.solicitudes_cupos (agencia_id, plan, cantidad, nota, creado_p
   ('b1b00000-0000-4000-8000-00000000b001', 'popular', 50, 'pedido de B', 'bb000000-0000-4000-8000-0000000000b1');
 insert into public.precios_venta_historial (pedido_id, agencia_id, precio_anterior, precio_nuevo, origen, cambiado_por_email) values
   ('a4a00000-0000-4000-8000-00000000a004', 'a1a00000-0000-4000-8000-00000000a001', null, 3000, 'agencia', 'a@agencias.invifty.test');
+insert into public.demos_agencia (id, agencia_id, titulo, notas) values
+  ('f1f00000-0000-4000-8000-00000000f001', 'a1a00000-0000-4000-8000-00000000a001', 'Demo para A', 'NOTA INTERNA demo A'),
+  ('f2f00000-0000-4000-8000-00000000f002', 'b1b00000-0000-4000-8000-00000000b001', 'Demo para B', 'NOTA INTERNA demo B');
+insert into public.demos_agencia_bitacora (demo_id, tipo, texto) values
+  ('f1f00000-0000-4000-8000-00000000f001', 'nota', 'BITÁCORA INTERNA de A'),
+  ('f2f00000-0000-4000-8000-00000000f002', 'nota', 'BITÁCORA INTERNA de B');
 insert into public.novedades (tipo, titulo) values ('prueba', 'Novedad interna');
 insert into public.leads (nombre, telefono, tipo_evento, fuente, clave_idempotencia) values ('Lead interno', '+18095559999', 'boda', 'web', 'prueba-agencias-lead');
 
@@ -206,6 +212,12 @@ insert into resultados (que, estado) values
   ('A: no puede activar ni cambiar su propia cuenta', case when public.zz_escritura_bloqueada($$update public.cuentas_agencia set estado = 'activa', agencia_id = 'b1b00000-0000-4000-8000-00000000b001'$$)
                                                            and public.zz_escritura_bloqueada($$update public.miembros_agencia set cuenta_id = 'b2b00000-0000-4000-8000-00000000b002'$$)
                                                            and public.zz_escritura_bloqueada($$insert into public.miembros_agencia (cuenta_id, usuario_id) values ('b2b00000-0000-4000-8000-00000000b002','aa000000-0000-4000-8000-0000000000a1')$$) then '✅ OK' else '❌ FUGA' end),
+  ('A: no puede leer ni escribir el cuaderno de demos a agencias',
+   case when public.zz_cuenta('select 1 from public.demos_agencia') <= 0
+         and public.zz_cuenta('select 1 from public.demos_agencia_bitacora') <= 0
+         and public.zz_escritura_bloqueada($$update public.demos_agencia set notas = 'cambiada'$$)
+         and public.zz_escritura_bloqueada($$insert into public.demos_agencia (agencia_id, titulo) values ('a1a00000-0000-4000-8000-00000000a001', 'Demo colada')$$)
+        then '✅ OK' else '❌ FUGA' end),
   ('A: no puede aprobarse sus propias solicitudes ni crear otras', case when public.zz_escritura_bloqueada($$update public.solicitudes_cupos set estado = 'aprobada', resuelta_en = now()$$)
                                                                         and public.zz_escritura_bloqueada($$insert into public.solicitudes_cupos (agencia_id, plan, cantidad) values ('a1a00000-0000-4000-8000-00000000a001','luxury',999)$$)
                                                                         and public.zz_escritura_bloqueada($$update public.v_solicitudes_agencia set estado = 'aprobada'$$) then '✅ OK' else '❌ FUGA' end),
@@ -307,6 +319,33 @@ insert into resultados (que, estado) values
   ('eliminar un pedido con historial de precios se puede (borrado de datos personales)',
    case when not exists (select 1 from public.precios_venta_historial where id = 'e5e00000-0000-4000-8000-00000000e005')
          and not exists (select 1 from public.pedidos where id = 'e4e00000-0000-4000-8000-00000000e004') then '✅ OK' else '❌ FALLA' end);
+
+-- ---------- Demos a agencias: las reglas que protege la base (20261219090000) ----------
+insert into resultados (que, estado) values
+  ('demos: una demo sin agencia ni prospecto se rechaza',
+   case when not public.zz_ejecuta($$insert into public.demos_agencia (titulo) values ('Huérfana') returning id::text$$) then '✅ OK' else '❌ FALLA' end),
+  ('demos: un enlace que no es http(s) se rechaza',
+   case when not public.zz_ejecuta($$insert into public.demos_agencia (prospecto, titulo, enlace) values ('Agencia X', 'Demo', 'javascript:alert(1)') returning id::text$$)
+         and public.zz_ejecuta($$insert into public.demos_agencia (prospecto, titulo, enlace) values ('Agencia X', 'Demo', 'https://invifty.com/x') returning id::text$$)
+        then '✅ OK' else '❌ FALLA' end),
+  ('demos: un estado o un canal inventado se rechaza',
+   case when not public.zz_ejecuta($$insert into public.demos_agencia (prospecto, titulo, estado) values ('Agencia X', 'Demo', 'inventado') returning id::text$$)
+         and not public.zz_ejecuta($$insert into public.demos_agencia (prospecto, titulo, canal) values ('Agencia X', 'Demo', 'paloma') returning id::text$$)
+        then '✅ OK' else '❌ FALLA' end);
+-- Borrar una demo arrastra su bitácora; borrar su plantilla NO borra la demo.
+insert into public.plantillas_html (id, nombre, codigo_html, campos, valores) values
+  ('f3f00000-0000-4000-8000-00000000f003', 'Plantilla de prueba', '', '[]', '{}');
+insert into public.demos_agencia (id, prospecto, titulo, plantilla_html_id) values
+  ('f4f00000-0000-4000-8000-00000000f004', 'Agencia Y', 'Demo con plantilla', 'f3f00000-0000-4000-8000-00000000f003');
+insert into public.demos_agencia_bitacora (demo_id, tipo, texto) values ('f4f00000-0000-4000-8000-00000000f004', 'nota', 'una nota');
+delete from public.plantillas_html where id = 'f3f00000-0000-4000-8000-00000000f003';
+insert into resultados (que, estado) values
+  ('demos: borrar la plantilla deja la demo, sin plantilla',
+   case when (select plantilla_html_id is null from public.demos_agencia where id = 'f4f00000-0000-4000-8000-00000000f004') then '✅ OK' else '❌ FALLA' end);
+delete from public.demos_agencia where id = 'f4f00000-0000-4000-8000-00000000f004';
+insert into resultados (que, estado) values
+  ('demos: borrar la demo arrastra su bitácora',
+   case when not exists (select 1 from public.demos_agencia_bitacora where demo_id = 'f4f00000-0000-4000-8000-00000000f004') then '✅ OK' else '❌ FALLA' end);
 
 select estado || ' — ' || que from resultados order by orden;
 
