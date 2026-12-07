@@ -2,6 +2,7 @@
 
 import { createContext, useContext, ReactNode } from "react";
 import type { ArteInvitacion, PiezaArteId } from "@/lib/ia/arte";
+import type { CreditosAgencia } from "@/lib/creditos-agencia";
 
 /**
  * Datos de la propia invitación que necesitan las piezas interactivas
@@ -39,6 +40,12 @@ interface ContextoInvitacion {
    */
   arte?: ArteInvitacion;
   /**
+   * Solo en las demos hechas para una agencia: al final de la invitación
+   * (nunca antes) el marco dibuja sus créditos y deja de firmar con la
+   * marca de la plataforma. Sin esto, todo se ve como siempre.
+   */
+  creditos?: CreditosAgencia;
+  /**
    * Solo lo pone la vista previa del panel con el modo editar encendido.
    * Que exista es lo que convierte los textos en editables: en la
    * invitación publicada nunca llega, y `Texto` no dibuja nada extra.
@@ -53,6 +60,7 @@ export function ProveedorInvitacion({
   esBorrador = false,
   hogar,
   arte,
+  creditos,
   onEditarTexto,
   children,
 }: {
@@ -60,11 +68,12 @@ export function ProveedorInvitacion({
   esBorrador?: boolean;
   hogar?: HogarInvitado;
   arte?: ArteInvitacion;
+  creditos?: CreditosAgencia;
   onEditarTexto?: (ruta: string, valor: string) => void;
   children: ReactNode;
 }) {
   return (
-    <Contexto.Provider value={{ slug, esBorrador, hogar, arte, onEditarTexto }}>
+    <Contexto.Provider value={{ slug, esBorrador, hogar, arte, creditos, onEditarTexto }}>
       {children}
     </Contexto.Provider>
   );
