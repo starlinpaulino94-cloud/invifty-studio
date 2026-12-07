@@ -11,7 +11,8 @@ import UsarEnInvitacion from "./UsarEnInvitacion";
 import PanelFotosPlantilla from "./PanelFotosPlantilla";
 import { medirCajasDeFotos } from "./medirCajasDeFotos";
 import { alojarMediosDeLaPlantilla } from "./alojarMediosCodigo";
-import { conFotoCambiada } from "@/lib/fotos-codigo";
+import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
+import { conFotoCambiada, conMusicaCambiada } from "@/lib/fotos-codigo";
 import {
   borrarPlantillaHtml, duplicarPlantillaHtml, guardarPlantillaHtml, publicarPlantillaHtml,
   type FilaPlantillaHtml,
@@ -189,6 +190,21 @@ export default function EditorPlantillaHtml({
     setMensaje({
       tipo: "aviso",
       texto: `Foto ${clave} cambiada, pero TODAVÍA NO está guardada. Cuando termines, pulsa «Guardar plantilla» (botón negro, arriba): debe salir «Plantilla guardada.»`,
+    });
+    return null;
+  };
+
+  /* ---- Cambiar la canción del bloque __xvMusica ---- */
+  const cambiarMusica = async (dataUri: string): Promise<string | null> => {
+    const conCancion = conMusicaCambiada(codigo, dataUri);
+    if (!conCancion) return "No se encontró la canción en el código. Revisa que el bloque __xvMusica siga completo.";
+    const alojado = await alojar(conCancion);
+    if (!alojado.ok) return alojado.error;
+    setCodigo(alojado.html);
+    setSucio(true);
+    setMensaje({
+      tipo: "aviso",
+      texto: "Canción cambiada, pero TODAVÍA NO está guardada. Cuando termines, pulsa «Guardar plantilla» (botón negro, arriba): debe salir «Plantilla guardada.»",
     });
     return null;
   };
@@ -426,6 +442,9 @@ export default function EditorPlantillaHtml({
 
           {/* Fotos del diseño (solo si el HTML las reparte con __xvFotos) */}
           <PanelFotosPlantilla codigo={codigo} archivos={archivos} medirCajas={medirMarcos} alCambiar={cambiarFoto} />
+
+          {/* Música del diseño (solo si el HTML la carga con __xvMusica) */}
+          <PanelMusicaPlantilla codigo={codigo} archivos={archivos} alCambiar={cambiarMusica} />
 
           {/* 3. Datos de muestra */}
           <Tarjeta titulo="3 · Probarla con datos de muestra" subtitulo="La vista previa usa una invitación de ejemplo. Cambia el evento y el plan para ver cómo se comporta con cada uno.">
