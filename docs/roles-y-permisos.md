@@ -92,3 +92,17 @@ en `equipo`; solo «la tabla o la columna aún no existen» (migraciones sin cor
 que `decidirAcceso`. Antes, esa cuenta quedaba como «admin» y los permisos no frenaban nada (la RLS
 frenaba casi todo). Detalle en `docs/revision-de-seguridad-agencias.md`. Desactiva además el registro
 público en Supabase Auth.
+
+## Cambiar la fecha de vencimiento de una invitación
+
+En la ficha del pedido (invitaciones ya entregadas: «entregada», «activa» o «vencida»), el enlace
+**Cambiar vencimiento** pide la nueva fecha y un **motivo** obligatorio. Lo puede hacer quien tenga el
+permiso «Editar fichas» (propietario, admin, ventas y operaciones). Reglas, probadas en
+`pruebas/cambiar-vencimiento.prueba.ts`:
+
+- No puede ser anterior a la fecha de entrega ni pasar de 5 años desde hoy (suele ser un error de tecleo).
+- Se borra el aviso de vencimiento ya enviado, para que el repaso diario vuelva a avisar cuando se acerque la fecha nueva.
+- Si estaba «vencida» y la nueva fecha no ha pasado, el pedido vuelve a **«activa»** (queda en el historial de estados).
+  Si estaba viva y la nueva fecha ya pasó, queda «vencida» al momento.
+- Queda en la auditoría (`pedido:cambiar_vencimiento`) con la fecha de antes, la de ahora y el motivo,
+  y se ve en «Cambios de canal, cupo, precio y vencimiento» de la ficha.

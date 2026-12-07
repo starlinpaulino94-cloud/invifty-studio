@@ -25,6 +25,7 @@ import { balancePagos, desglosePagos, estadoPago, pagoActivo, NOMBRE_ESTADO_PAGO
 import EnviarFormulario from "@/components/panel/EnviarFormulario";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
 import CorregirCanal from "@/components/panel/CorregirCanal";
+import CambiarVencimiento from "@/components/panel/CambiarVencimiento";
 import PrecioDeVentaAgencia from "@/components/panel/PrecioDeVentaAgencia";
 import { etiquetaDeAccion, resumirDetalles } from "@/lib/historial-auditoria";
 import { PLATAFORMAS_ANUNCIO } from "@/lib/canales";
@@ -142,7 +143,7 @@ export default async function FichaPedido({
   // Cambios sensibles de este pedido (canal, cupo, precio de venta…): quién, cuándo y de qué a qué.
   const { data: cambiosSensibles } = await supabase
     .from("auditoria").select("accion, usuario_email, detalles, creado_en").eq("entidad", "pedido").eq("entidad_id", pedido.id)
-    .or("accion.like.cupo:%,accion.eq.pedido:corregir_canal,accion.eq.pedido:precio_venta_agencia,accion.eq.pedido:venta_portal")
+    .or("accion.like.cupo:%,accion.eq.pedido:corregir_canal,accion.eq.pedido:precio_venta_agencia,accion.eq.pedido:venta_portal,accion.eq.pedido:cambiar_vencimiento")
     .order("creado_en", { ascending: false }).limit(30);
 
   const { data: agenciasActivas } = await supabase.from("agencias").select("id, nombre").eq("activa", true).order("nombre");
@@ -393,6 +394,11 @@ export default async function FichaPedido({
             <strong className="text-gray-800">{formatoFecha(pedido.fecha_vencimiento)}</strong>
           </p>
         )}
+        {pedido.fecha_vencimiento && ["entregada", "activa", "vencida"].includes(pedido.estado) && (
+          <div className="mt-2">
+            <CambiarVencimiento pedidoId={pedido.id} actual={pedido.fecha_vencimiento} />
+          </div>
+        )}
       </div>
 
       {/* Pedido de una agencia: su cupo y a cuánto vendió ella */}
@@ -428,7 +434,7 @@ export default async function FichaPedido({
 
       {(cambiosSensibles ?? []).length > 0 && (
         <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-          <h2 className="font-serif text-lg text-gray-900">Cambios de canal, cupo y precio</h2>
+          <h2 className="font-serif text-lg text-gray-900">Cambios de canal, cupo, precio y vencimiento</h2>
           <ul className="mt-3 space-y-2 text-sm">
             {(cambiosSensibles as { accion: string; usuario_email: string | null; detalles: Record<string, unknown> | null; creado_en: string }[]).map((c, i) => (
               <li key={i}>
