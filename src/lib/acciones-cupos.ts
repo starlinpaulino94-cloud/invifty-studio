@@ -8,9 +8,12 @@ import { todasLasFilas } from "./paginar";
 import { crearPaqueteConCupos } from "./cupos-servidor";
 import { registrarCambioPrecioVenta } from "./precio-venta-servidor";
 import { validarRechazo } from "./venta-agencia";
+import { avisarALaAgencia } from "./avisos-agencia-servidor";
+import { crearClienteAdmin } from "./supabase/admin";
+import { PLANES } from "./planes";
 import { PAQUETE_MINIMO_SUGERIDO } from "@/config/mayorista";
 import {
-  validarPaquete, validarAbono, validarAjuste, validarPrecioVenta, puedeAnularPaquete, saldosPorPlan, esPlan, numero, type Movimiento,
+  validarPaquete, validarAbono, validarAjuste, validarCortesia, RAZONES_CORTESIA, validarPrecioVenta, puedeAnularPaquete, saldosPorPlan, esPlan, numero, type Movimiento,
 } from "./cupos";
 
 /**
@@ -192,6 +195,47 @@ export async function ajustarCupos(agenciaId: string, formData: FormData): Promi
   } catch (err) {
     registrarError("cupos", err, { paso: "ajustar" });
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo hacer el ajuste." };
+  }
+}
+
+/**
+ * REGALAR INVITACIONES A UNA AGENCIA (cortesía): por su trabajo, para el enganche inicial, para
+ * compensar un problema… Suma cupos al libro con motivo «cortesía» (no es una compra: no suma deuda
+ * ni aparece en su estado de cuenta). La razón queda en el libro y en la auditoría; la agencia solo
+ * ve «Regalo de Invifty» y recibe un correo si no lo apagó. Los regalos se gastan primero y salen en
+ * costo 0 para ella (lib/cupos-servidor.ts). Pide «anular_pagos» (dar valor gratis es del propietario/admin).
+ */
+export async function regalarCupos(agenciaId: string, formData: FormData): Promise<Resultado> {
+  try {
+    const supabase = await crearClienteServidor();
+    const quien = await exigirPermiso(supabase, "anular_pagos");
+    if (!UUID.test(agenciaId)) return { ok: false, error: "Agencia no válida." };
+    const v = validarCortesia({ plan: formData.get("plan"), cantidad: formData.get("cantidad"), razon: formData.get("razon"), detalle: formData.get("detalle") });
+    if (!v.ok) return { ok: false, error: v.error };
+    const { data: ag } = await supabase.from("agencias").select("nombre").eq("id", agenciaId).maybeSingle();
+    if (!ag) return { ok: false, error: "Agencia no encontrada." };
+
+    const clave = claveDe(formData, "regalo") || `regalo:${crypto.randomUUID()}`;
+    const { error } = await supabase.from("agencia_movimientos").insert({
+      agencia_id: agenciaId, plan: v.plan, delta: v.delta, motivo: "cortesia", nota: v.nota, clave_idempotencia: clave, creado_por: quien.id,
+    });
+    if (error?.code === "23505") return { ok: true }; // doble clic: ya se registró
+    if (error) {
+      registrarError("cupos", error, { paso: "regalo" });
+      return { ok: false, error: SIN_MIGRAR };
+    }
+    await registrarAccion(supabase, quien, "cupo:cortesia", "agencia", agenciaId, {
+      plan: v.plan, delta: v.delta, razon: RAZONES_CORTESIA.find((r) => r.id === v.razon)?.texto ?? v.razon, motivo: v.nota,
+    });
+    // El correo no puede romper el regalo (ya está en el libro).
+    await avisarALaAgencia(crearClienteAdmin(), agenciaId, "regalo", {
+      detalle: `${v.delta} ${v.delta === 1 ? "invitación" : "invitaciones"} del plan ${PLANES[v.plan].nombre}`, seccion: "cupos",
+    });
+    revalidatePath(`/panel/agencias/${agenciaId}`);
+    return { ok: true };
+  } catch (err) {
+    registrarError("cupos", err, { paso: "regalar" });
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo registrar el regalo." };
   }
 }
 

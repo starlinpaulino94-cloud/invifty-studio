@@ -35,7 +35,7 @@ export default function FormularioAvisos({ inicial, soloLectura }: { inicial: Pr
       </fieldset>
       {!soloLectura && (
         <div className="flex items-center gap-3 flex-wrap">
-          <button type="submit" disabled={ocupado} className="inline-flex items-center gap-2 text-sm font-semibold bg-[#0D0D0F] text-white px-5 min-h-11 rounded-xl disabled:opacity-50">
+          <button type="submit" disabled={ocupado} className="inline-flex items-center justify-center gap-2 w-full sm:w-auto text-sm font-semibold bg-[#0D0D0F] text-white px-5 min-h-12 rounded-xl disabled:opacity-50">
             {ocupado && <Loader2 className="w-4 h-4 animate-spin" />} Guardar
           </button>
           {hecho && <span role="status" className="text-xs text-emerald-700">Guardado.</span>}

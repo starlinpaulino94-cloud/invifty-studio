@@ -5,7 +5,7 @@ import { PLANES_CUPO, saldosPorPlan, usaCupos, esPlan } from "@/lib/cupos";
 import { ESTADO_SOLICITUD, planesParaVender } from "@/lib/venta-agencia";
 import {
   cuentaDeAgencia, cuposDelPortal, estadoParaAgencia, filtrarInvitaciones, gananciaPorMes, gananciaPorPlan,
-  nombreDeMes, resumenDelPortal, rotuloMovimiento, totalGanancia, ventasDeAgencia,
+  nombreDeMes, resumenDelPortal, rotuloMovimiento, totalGanancia, ventasDeAgencia, cuposTexto, usadosDeTexto, regalosDeLaAgencia,
   type DatosPortal, type FiltroInvitaciones, type TonoEstado,
 } from "@/lib/portal-agencia";
 import { enlaceWhatsAppSoporte } from "@/config/contacto";
@@ -50,7 +50,8 @@ function Tarjeta({ titulo, valor, nota, alerta }: { titulo: string; valor: strin
   return (
     <div className={`rounded-2xl border p-4 shadow-sm ${alerta ? "bg-amber-50 border-amber-200" : "bg-white border-gray-100"}`}>
       <dt className="text-[11px] text-gray-500">{titulo}</dt>
-      <dd className="text-2xl font-bold tabular-nums mt-0.5 text-gray-900">{valor}</dd>
+      {/* Las cifras largas (RD$ 123,456) se achican en el celular en vez de partirse en dos renglones. */}
+      <dd className={`font-bold tabular-nums mt-0.5 text-gray-900 whitespace-nowrap sm:text-2xl ${valor.length > 9 ? "text-lg" : "text-2xl"}`}>{valor}</dd>
       {nota && <p className="text-[11px] text-gray-500 mt-1">{nota}</p>}
     </div>
   );
@@ -82,7 +83,7 @@ function Resumen({ datos, base, ahoraMs, soloLectura }: { datos: DatosPortal; ba
       )}
 
       {!soloLectura && (
-        <Link href={`${base}/nueva-venta`} className="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">
+        <Link href={`${base}/nueva-venta`} className="hidden md:inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-[#0D0D0F] text-white text-sm font-semibold">
           + Registrar una venta
         </Link>
       )}
@@ -93,11 +94,13 @@ function Resumen({ datos, base, ahoraMs, soloLectura }: { datos: DatosPortal; ba
           {r.cupos.planes.map((p) => (
             <Tarjeta
               key={p.plan} titulo={nombrePlan(p.plan)} valor={String(p.disponibles)} alerta={p.bajo}
-              nota={p.recibidos === 0 ? "Sin paquetes de este plan" : p.sinCupos ? "Sin cupos: pide más" : p.bajo ? "Quedan pocos" : `${p.usados} usados de ${p.recibidos}`}
+              nota={p.recibidos === 0 ? "Sin paquetes de este plan" : p.sinCupos ? "Sin cupos: pide más" : p.bajo ? "Quedan pocos" : usadosDeTexto(p.usados, p.recibidos)}
             />
           ))}
         </dl>
       </section>
+
+      <Regalos movs={datos.movimientos} />
 
       <section aria-label="Este mes">
         <h2 className="text-xs uppercase tracking-[0.15em] text-gray-400 font-semibold mb-2">Este mes</h2>
@@ -132,7 +135,7 @@ function Resumen({ datos, base, ahoraMs, soloLectura }: { datos: DatosPortal; ba
 
 /* ---------------- INVITACIONES ---------------- */
 
-const selectCampo = "border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none min-h-11";
+const selectCampo = "border border-gray-200 focus:border-[#D4AF37] rounded-xl px-3 py-2 text-base sm:text-sm bg-white focus:outline-none min-h-11";
 
 function Invitaciones({ datos, base, filtros }: { datos: DatosPortal; base: string; filtros: FiltroInvitaciones }) {
   const ventas = new Map(ventasDeAgencia(datos).map((v) => [v.pedidoId, v]));
@@ -175,7 +178,7 @@ function Invitaciones({ datos, base, filtros }: { datos: DatosPortal; base: stri
           {datos.pedidos.length === 0 ? "Todavía no hay invitaciones." : "Ninguna invitación coincide con ese filtro."}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="grid gap-2 lg:grid-cols-2">
           {lista.slice(0, MAX).map((p) => {
             const v = ventas.get(p.id);
             return (
@@ -231,7 +234,7 @@ function DetalleInvitacion({ datos, base, id, urlBase, soloLectura }: { datos: D
         )}
         <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
           <div><dt className="text-[11px] text-gray-400">Vendida en</dt><dd className="font-semibold tabular-nums">{p.precio_venta_agencia === null ? "Sin anotar" : formatoDOP(Number(p.precio_venta_agencia))}</dd></div>
-          <div><dt className="text-[11px] text-gray-400">Costo de tu cupo</dt><dd className="font-semibold tabular-nums">{p.cupo_plan ? formatoDOP(Number(p.costo_cupo ?? 0)) : "Aún no gastado"}</dd></div>
+          <div><dt className="text-[11px] text-gray-400">Costo de tu cupo</dt><dd className="font-semibold tabular-nums">{p.cupo_plan ? (Number(p.costo_cupo ?? 0) === 0 ? "🎁 Regalo de Invifty" : formatoDOP(Number(p.costo_cupo))) : "Aún no gastado"}</dd></div>
           <div><dt className="text-[11px] text-gray-400">Tu ganancia</dt><dd className={`font-semibold tabular-nums ${venta?.ganancia != null && venta.ganancia < 0 ? "text-red-700" : ""}`}>{venta?.ganancia == null ? "—" : formatoDOP(venta.ganancia)}</dd></div>
         </dl>
         <p className="text-[11px] text-gray-400">El precio de venta es el que tú declaras; no cambia lo que se cobra a tu cliente.</p>
@@ -257,6 +260,18 @@ function DetalleInvitacion({ datos, base, id, urlBase, soloLectura }: { datos: D
 
 /* ---------------- CUPOS ---------------- */
 
+/** Lo que Invifty le ha regalado: se muestra solo si hay algo. La razón del regalo es interna y no se ve aquí. */
+function Regalos({ movs }: { movs: DatosPortal["movimientos"] }) {
+  const r = regalosDeLaAgencia(movs);
+  if (r.total === 0) return null;
+  return (
+    <p className="text-sm bg-[#FBF6E6] border border-[#EBDDB0] text-[#7A5F14] rounded-2xl px-4 py-3">
+      🎁 Invifty te ha regalado <strong>{r.total} {r.total === 1 ? "invitación" : "invitaciones"}</strong>
+      {" "}({r.porPlan.map((f) => `${f.cantidad} ${nombrePlan(f.plan)}`).join(", ")}). Se gastan primero y te salen gratis: toda la venta es ganancia.
+    </p>
+  );
+}
+
 function Cupos({ datos, soloLectura }: { datos: DatosPortal; soloLectura: boolean }) {
   const c = cuposDelPortal(datos.movimientos);
   const hay = c.planes.filter((p) => p.recibidos > 0 || p.disponibles !== 0);
@@ -267,10 +282,11 @@ function Cupos({ datos, soloLectura }: { datos: DatosPortal; soloLectura: boolea
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {c.planes.map((p) => (
           <Tarjeta key={p.plan} titulo={nombrePlan(p.plan)} valor={String(p.disponibles)} alerta={p.bajo}
-            nota={p.recibidos === 0 ? "Sin paquetes" : `${p.usados} usados de ${p.recibidos}`} />
+            nota={p.recibidos === 0 ? "Sin paquetes" : usadosDeTexto(p.usados, p.recibidos)} />
         ))}
       </dl>
-      {datos.agencia.credito_permitido && <p className="text-xs text-gray-500">Tienes crédito: puedes deber hasta {datos.agencia.limite_credito} cupos.</p>}
+      <Regalos movs={datos.movimientos} />
+      {datos.agencia.credito_permitido && <p className="text-xs text-gray-500">Tienes crédito: puedes deber hasta {cuposTexto(datos.agencia.limite_credito)}.</p>}
 
       <section className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
         <h2 className="font-serif text-lg text-gray-900">Tus compras</h2>
@@ -292,7 +308,7 @@ function Cupos({ datos, soloLectura }: { datos: DatosPortal; soloLectura: boolea
         {datos.movimientos.length === 0 ? <p className="text-sm text-gray-500 mt-2">Aún no hay movimientos.</p> : (
           <ul className="mt-3 divide-y divide-gray-50 text-sm">
             {datos.movimientos.slice(0, 60).map((m) => (
-              <li key={m.id} className="py-2.5 flex items-start justify-between gap-3">
+              <li key={m.id} className={`py-2.5 flex items-start justify-between gap-3 ${m.motivo === "cortesia" ? "bg-[#FBF6E6] -mx-2 px-2 rounded-lg" : ""}`}>
                 <span className="min-w-0">
                   {rotuloMovimiento(m.motivo, m.delta)} · <span className="text-gray-600">{nombrePlan(m.plan)}</span>
                   {m.cliente_nombre && <span className="block text-xs text-gray-500 truncate">{m.cliente_nombre}</span>}
@@ -365,7 +381,7 @@ function Ganancias({ datos, base, soloLectura }: { datos: DatosPortal; base: str
             {porMes.map((f) => (
               <li key={f.clave}>
                 <div className="flex items-baseline justify-between gap-3 text-sm flex-wrap">
-                  <span className="font-medium capitalize">{nombreDeMes(f.clave)}</span>
+                  <span className="font-medium first-letter:uppercase">{nombreDeMes(f.clave)}</span>
                   <span className="text-xs text-gray-500">{f.invitaciones} vendida{f.invitaciones === 1 ? "" : "s"} · vendido {formatoDOP(f.vendido)} · costo {formatoDOP(f.costo)}</span>
                   <strong className={`tabular-nums ${f.ganancia < 0 ? "text-red-700" : ""}`}>{formatoDOP(f.ganancia)}</strong>
                 </div>
@@ -478,6 +494,7 @@ function Ayuda() {
         <h2 className="font-serif text-lg text-gray-900">¿Cómo se calculan mis ganancias?</h2>
         <p>Tu ganancia por invitación es <strong>lo que tú cobraste a tu cliente menos lo que te costó tu cupo</strong>. El costo de tu cupo es el precio por invitación de tu paquete.</p>
         <p>Ejemplo: compraste un paquete a RD$ 1,500 por invitación y la vendiste en RD$ 2,500 → ganas RD$ 1,000. El precio de venta es el que tú nos indicas; no cambia lo que se cobra a tu cliente.</p>
+        <p><strong>🎁 Regalos de Invifty:</strong> a veces te regalamos invitaciones (por tu trabajo, de bienvenida…). Aparecen en tus cupos como «Regalo de Invifty», se gastan primero y no te cuestan nada: cuando vendes una, toda la venta es ganancia.</p>
         <p>Si un cupo no se ha gastado todavía, aún no cuenta como venta. Si el pedido se cancela antes de empezar el diseño, tu cupo vuelve. Los cupos no caducan.</p>
       </section>
       <section className="bg-[#FBF6E6] border border-[#EBDDB0] rounded-2xl p-5 text-sm text-[#7A5F14] space-y-1">

@@ -43,6 +43,12 @@ export function construirAvisoAgencia(tipo: TipoAvisoAgencia, ctx: ContextoAviso
       texto: `${detalle ? `<strong>${detalle}</strong>. ` : ""}Pide más desde tu portal antes de quedarte sin ellos.`,
       boton: "Ir a mis cupos →",
     },
+    regalo: {
+      asunto: `🎁 Invifty te regaló invitaciones${ctx.detalle ? ` (${ctx.detalle})` : ""}`,
+      titulo: "🎁 ¡Tienes invitaciones de regalo!",
+      texto: `${detalle ? `Invifty te regaló <strong>${detalle}</strong>. ` : ""}Ya están en tus cupos: úsalas como cualquier otra. ¡Gracias por tu trabajo!`,
+      boton: "Ver mis cupos →",
+    },
   };
   const t = textos[tipo];
   const base = ctx.urlBase.replace(/\/+$/, "");

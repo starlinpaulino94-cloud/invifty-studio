@@ -175,6 +175,51 @@ export function validarAjuste(e: { plan?: unknown; delta?: unknown; tipo?: unkno
   return { ok: true, plan: e.plan, delta, motivo: tipo, nota };
 }
 
+/* ---------- REGALAR INVITACIONES A UNA AGENCIA (CORTESÍA) ---------- */
+
+/** Por qué se regala. La razón queda en el libro y en la auditoría; la agencia solo ve «Regalo de Invifty». */
+export const RAZONES_CORTESIA = [
+  { id: "trabajo", texto: "Reconocimiento por su trabajo" },
+  { id: "enganche", texto: "Enganche inicial (bienvenida)" },
+  { id: "compensacion", texto: "Compensación por un problema" },
+  { id: "promocion", texto: "Promoción" },
+  { id: "otra", texto: "Otra razón" },
+] as const;
+export type RazonCortesia = (typeof RAZONES_CORTESIA)[number]["id"];
+
+/** Tope por regalo: más que esto casi seguro es un error de tecleo (y se puede dar en varios regalos). */
+export const MAX_CORTESIA = 100;
+
+export type ResultadoCortesia =
+  | { ok: true; plan: Plan; delta: number; razon: RazonCortesia; nota: string }
+  | { ok: false; error: string };
+
+/**
+ * Valida un regalo de invitaciones: plan, cantidad entera de 1 a MAX_CORTESIA y una razón de la lista.
+ * «Otra razón» exige explicarla. El detalle (opcional en las demás) se anexa a la razón en la nota.
+ */
+export function validarCortesia(e: { plan?: unknown; cantidad?: unknown; razon?: unknown; detalle?: unknown }): ResultadoCortesia {
+  if (!esPlan(e.plan)) return { ok: false, error: "Elige el plan de las invitaciones que regalas." };
+  const cantidad = numero(e.cantidad);
+  if (cantidad === null || !Number.isInteger(cantidad) || cantidad < 1) return { ok: false, error: "La cantidad debe ser un entero de 1 en adelante." };
+  if (cantidad > MAX_CORTESIA) return { ok: false, error: `Máximo ${MAX_CORTESIA} invitaciones por regalo. Si necesitas más, haz varios regalos con su motivo.` };
+  const razon = RAZONES_CORTESIA.find((r) => r.id === e.razon);
+  if (!razon) return { ok: false, error: "Elige la razón del regalo." };
+  const detalle = texto(e.detalle, 250);
+  if (razon.id === "otra" && (!detalle || detalle.length < 5)) return { ok: false, error: "Explica la razón del regalo (mínimo 5 letras)." };
+  return { ok: true, plan: e.plan, delta: cantidad, razon: razon.id, nota: detalle ? `${razon.texto} — ${detalle}` : razon.texto };
+}
+
+/** Cuántas invitaciones regaladas de un plan siguen sin gastar: regaladas − las ya gastadas como regalo. */
+export const regalosSinGastar = (regaladas: number, gastadasComoRegalo: number): number => Math.max(0, regaladas - gastadasComoRegalo);
+
+/**
+ * Lo que le cuesta a la agencia el cupo que gasta AHORA. Los regalos se gastan PRIMERO y salen en 0:
+ * si quedan regalos sin gastar del plan, el cupo es gratis para ella (su ganancia de esa venta es
+ * todo lo que cobró); si no, vale lo que vale normalmente.
+ */
+export const costoConRegalos = (regalosPendientes: number, costoNormal: number): number => (regalosPendientes > 0 ? 0 : costoNormal);
+
 /* ---------- CONSUMIR UN CUPO ---------- */
 
 export interface EntradaConsumo {

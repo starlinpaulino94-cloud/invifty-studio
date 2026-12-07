@@ -21,7 +21,7 @@ const pedido = (o: Partial<FilaPedidoAgencia> & { id: string }): FilaPedidoAgenc
 const base = (o: Partial<DatosPortal> = {}): DatosPortal => ({
   agencia: { id: "a", nombre: "Agencia A", codigo: "agencia-a", modelo: "cupos", comision_pct: null, credito_permitido: false, limite_credito: 0 },
   pedidos: [], movimientos: [], paquetes: [], abonos: [], historial: [], solicitudes: [],
-  avisos: { formulario_completo: true, publicada: true, cupos_bajos: true }, ...o,
+  avisos: { formulario_completo: true, publicada: true, cupos_bajos: true, regalo: true }, ...o,
 });
 
 /* ---------- el estado, en palabras de agencia ---------- */

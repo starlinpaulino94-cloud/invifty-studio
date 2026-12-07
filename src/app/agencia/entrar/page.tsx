@@ -42,7 +42,7 @@ export default function PaginaEntrarAgencia() {
             <input
               id="email" type="email" required autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-black/30 border border-white/15 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-white text-sm focus:outline-none"
+              className="w-full bg-black/30 border border-white/15 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-white text-base sm:text-sm focus:outline-none"
             />
           </div>
           <div>
@@ -50,7 +50,7 @@ export default function PaginaEntrarAgencia() {
             <input
               id="password" type="password" required autoComplete="current-password" value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-black/30 border border-white/15 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-white text-sm focus:outline-none"
+              className="w-full bg-black/30 border border-white/15 focus:border-[#D4AF37] rounded-xl px-4 py-3 text-white text-base sm:text-sm focus:outline-none"
             />
           </div>
           {error && (

@@ -247,13 +247,26 @@ export function cuposDelPortal(movimientos: Pick<FilaMovimientoAgencia, "plan" |
 }
 
 /** Cómo se llama cada movimiento del libro para la agencia. */
+/** «1 cupo» / «3 cupos». */
+export const cuposTexto = (n: number): string => `${n} ${Math.abs(n) === 1 ? "cupo" : "cupos"}`;
+/** «1 usado de 15» / «3 usados de 15». */
+export const usadosDeTexto = (usados: number, recibidos: number): string => `${usados} ${usados === 1 ? "usado" : "usados"} de ${recibidos}`;
+
+/** Lo que Invifty le ha regalado a la agencia, por plan y en total (solo cortesías que suman). */
+export function regalosDeLaAgencia(movs: Pick<FilaMovimientoAgencia, "plan" | "delta" | "motivo">[]): { total: number; porPlan: { plan: string; cantidad: number }[] } {
+  const por = new Map<string, number>();
+  for (const m of movs) if (m.motivo === "cortesia" && m.delta > 0) por.set(m.plan, (por.get(m.plan) ?? 0) + m.delta);
+  const porPlan = [...por.entries()].map(([plan, cantidad]) => ({ plan, cantidad }));
+  return { total: porPlan.reduce((s, f) => s + f.cantidad, 0), porPlan };
+}
+
 export function rotuloMovimiento(motivo: string, delta: number): string {
   switch (motivo) {
     case "compra": return "Compra de paquete";
     case "consumo": return "Invitación vendida";
     case "devolucion": return "Cupo devuelto (pedido cancelado)";
     case "cambio_plan": return delta > 0 ? "Cambio de plan: sale el cupo anterior" : "Cambio de plan: entra el cupo nuevo";
-    case "cortesia": return "Cortesía de Invifty";
+    case "cortesia": return "🎁 Regalo de Invifty";
     case "ajuste": return "Ajuste de Invifty";
     case "anulacion_paquete": return "Paquete anulado";
     default: return motivo;
@@ -293,7 +306,7 @@ export function atencionDeAgencia(datos: Pick<DatosPortal, "pedidos" | "movimien
   const cupos = cuposDelPortal(datos.movimientos);
   for (const p of cupos.planes) {
     if (p.sinCupos) out.push({ clave: `sin:${p.plan}`, texto: `Te quedaste sin cupos del plan ${PLANES[p.plan as Plan]?.nombre ?? p.plan}: tus pedidos nuevos de ese plan quedarán esperando aprobación.`, ruta: "cupos", nivel: "aviso" });
-    else if (p.bajo) out.push({ clave: `bajo:${p.plan}`, texto: `Te quedan ${p.disponibles} cupos del plan ${PLANES[p.plan as Plan]?.nombre ?? p.plan}. Pide más antes de quedarte sin ellos.`, ruta: "cupos", nivel: "aviso" });
+    else if (p.bajo) out.push({ clave: `bajo:${p.plan}`, texto: `Te quedan ${cuposTexto(p.disponibles)} del plan ${PLANES[p.plan as Plan]?.nombre ?? p.plan}. Pide más antes de quedarte sin ellos.`, ruta: "cupos", nivel: "aviso" });
   }
   const lentos = datos.pedidos.filter((p) => p.estado === "formulario_enviado" && ahoraMs - Date.parse(p.creado_en) > DIAS_FORMULARIO_SIN_LLENAR * DIA_MS);
   if (lentos.length > 0) {

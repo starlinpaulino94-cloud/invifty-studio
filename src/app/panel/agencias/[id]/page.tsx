@@ -10,7 +10,7 @@ import { formatoDOP, formatoFecha, nombreEstado, PLANES, TIPOS_EVENTO } from "@/
 import { economiaDeAgencia } from "@/lib/ganancias";
 import { UMBRAL_CUPOS_BAJOS } from "@/lib/alertas";
 import { desglosePorPlan, estadoDeCuenta, estadoDeCupoDePedido, esPlan, saldosPorPlan, usaCupos, type Movimiento } from "@/lib/cupos";
-import { FormularioPaquete, FormularioAbono, FormularioAjuste, FormularioModelo } from "@/components/panel/FormulariosDeCupos";
+import { FormularioPaquete, FormularioAbono, FormularioCortesia, FormularioAjuste, FormularioModelo } from "@/components/panel/FormulariosDeCupos";
 import BotonAnularCupo from "@/components/panel/BotonAnularCupo";
 import AccesoAgencia from "@/components/panel/AccesoAgencia";
 import { todasLasFilas } from "@/lib/paginar";
@@ -19,6 +19,7 @@ import { urlBase } from "@/lib/url";
 import SelectorPeriodo from "@/components/panel/SelectorPeriodo";
 import InsigniaCanal from "@/components/panel/InsigniaCanal";
 import type { EstadoPedido, Plan, TipoEvento } from "@/lib/tipos";
+import { PRECIO_MAYORISTA_SUGERIDO } from "@/config/mayorista";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,11 @@ export default async function FichaDeAgencia({
       costoCupo: Number(p.costo_cupo ?? 0), precioVenta: p.precio_venta_agencia === null ? null : Number(p.precio_venta_agencia),
     })),
   });
+  // Lo regalado (cortesías) y lo que valdría a precio de lista: para saber cuánto cuesta ser generoso.
+  const regalos = libro.filter((m) => m.motivo === "cortesia" && esPlan(m.plan) && m.delta > 0).reduce(
+    (a, m) => ({ cantidad: a.cantidad + m.delta, valor: a.valor + m.delta * PRECIO_MAYORISTA_SUGERIDO[m.plan as Plan] }),
+    { cantidad: 0, valor: 0 }
+  );
   const bajos = desglose.filter((d) => conCupos && d.disponibles <= UMBRAL_CUPOS_BAJOS && (d.recibidos > 0 || d.disponibles < 0));
 
   const datos = await cargarDatosDeReporte(supabase);
@@ -223,9 +229,17 @@ export default async function FichaDeAgencia({
             </p>
           </section>
 
+          {regalos.cantidad > 0 && (
+            <p className="text-sm bg-[#FBF6E6] border border-[#EBDDB0] text-[#7A5F14] rounded-xl px-4 py-3">
+              🎁 Le has regalado <strong>{regalos.cantidad}</strong> {regalos.cantidad === 1 ? "invitación" : "invitaciones"} en total
+              (valen unos <strong>{formatoDOP(regalos.valor)}</strong> a precio de lista). Se le gastan primero y le salen gratis.
+            </p>
+          )}
+
           <section aria-label="Registrar movimientos" className="grid lg:grid-cols-2 gap-4">
             <FormularioPaquete agenciaId={id} />
             <FormularioAbono agenciaId={id} />
+            <FormularioCortesia agenciaId={id} />
             <FormularioAjuste agenciaId={id} />
             <FormularioModelo agenciaId={id} modelo={ag.modelo as string} comisionPct={ag.comision_pct === null ? null : Number(ag.comision_pct)} creditoPermitido={credito.permitido} limiteCredito={credito.limite} />
           </section>

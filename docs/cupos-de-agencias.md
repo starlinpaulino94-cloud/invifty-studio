@@ -30,7 +30,7 @@ Movimientos del libro (`motivo`): `compra` (+), `consumo` (−), `devolucion` (+
 
 **Sin libro, sin cupos.** Una agencia empieza a gastar cupos cuando se le registra su primer movimiento (primer paquete o cortesía). Antes, sus pedidos fluyen como siempre y no se bloquean; así activar esta función no frena a las agencias que ya vendían. Las de modelo «comisión» nunca gastan cupos.
 
-**Costo del cupo.** Es el precio por invitación del **último paquete activo del plan**; si nunca compró ese plan (cortesía o ajuste), el precio sugerido (`src/config/mayorista.ts`). Queda congelado en el pedido.
+**Costo del cupo.** Es el precio por invitación del **último paquete activo del plan**; si nunca compró ese plan (cortesía o ajuste), el precio sugerido (`src/config/mayorista.ts`). Queda congelado en el pedido. **Excepción: los regalos (cortesías) se gastan primero y cuestan 0** (regalos pendientes de un plan = lo regalado − los pedidos que ya gastaron uno gratis; si el pedido se cancela y el cupo vuelve, el regalo vuelve a quedar pendiente). Dos ventas simultáneas con un solo regalo pendiente pueden salir gratis las dos: solo afecta la etiqueta de costo, nunca el saldo, que la base protege.
 
 ## Lo que garantiza la base de datos (no solo la pantalla)
 

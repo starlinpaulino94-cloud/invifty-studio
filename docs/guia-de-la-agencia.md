@@ -2,7 +2,7 @@
 
 *Para enviar por WhatsApp junto con el enlace de acceso. Texto sujeto a la revisión legal (tarjeta 0.5).*
 
-**Tu portal:** entras con tu correo y tu contraseña. Lo ves mejor desde el teléfono.
+**Tu portal:** entras con tu correo y tu contraseña. Está hecho para el teléfono: abajo tienes la barra con Resumen, Invitaciones, **Vender (+)**, Cupos y «Más» (Ganancias, Mi enlace, Estado de cuenta, Avisos y Ayuda). En la computadora ves todo en pestañas arriba.
 
 ## Qué hay dentro
 - **Resumen**: tus cupos, lo que has vendido y lo que te toca atender hoy.
@@ -13,6 +13,9 @@
 - **Mi enlace**: tu enlace personal del catálogo de plantillas; todo cliente que entre por ahí queda a tu nombre.
 - **Estado de cuenta**: tus paquetes y abonos.
 - **Avisos**: elige qué correos quieres recibir.
+
+## Regalos de Invifty
+A veces te regalamos invitaciones (por tu trabajo o de bienvenida). Salen en **Cupos** como «🎁 Regalo de Invifty», se gastan primero y **no te cuestan nada**: toda la venta es ganancia.
 
 ## Reglas simples
 1. Un cupo se gasta al enviar el formulario al cliente. Si cancelas **antes del diseño**, se te devuelve.

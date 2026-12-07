@@ -19,6 +19,17 @@ estado de cuenta (lo que ella ve) sale de paquetes y abonos.
 - Un error se corrige **anulando** (el libro nunca se edita), no borrando.
 - **Ajustar cupos** (regalo, corrección) exige motivo y queda en el historial.
 
+## Regalar invitaciones (cortesías)
+Para agradecer su trabajo, dar el enganche inicial, compensar un problema o una promoción:
+`Agencias → [agencia] → 🎁 Regalar invitaciones`. Eliges plan, cuántas (1 a 100 por regalo) y la **razón**
+(«Otra razón» exige explicarla). Solo el propietario o un admin puede (permiso «anular pagos»).
+- Suma cupos al libro como **cortesía**: no es una compra, no suma deuda y no aparece en su estado de cuenta.
+- **Se gastan primero y le salen gratis** (costo 0): cuando vende una, toda la venta es ganancia suya.
+- Ella ve «🎁 Regalo de Invifty» en sus cupos y un aviso en su resumen, y recibe un correo (si no lo apagó).
+  **La razón que escribiste es solo interna** (libro y auditoría): ella no la ve.
+- En su ficha ves cuántas le has regalado y cuánto valen a precio de lista.
+- Un regalo no se puede «quitar»: si fue un error, hazlo con un **Ajuste** negativo y su motivo.
+
 ## Cupos: cuándo se gastan
 Se gasta **1 cupo** del plan cuando se envía el formulario al cliente (o cuando la agencia registra
 la venta en el portal). Se devuelve solo si el pedido se cancela **antes del diseño**. Si cambia de
