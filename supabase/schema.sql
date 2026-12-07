@@ -2097,3 +2097,13 @@ alter table public.cuentas_agencia
   add column if not exists acuerdo_version text check (acuerdo_version is null or char_length(acuerdo_version) <= 40),
   add column if not exists acuerdo_aceptado_en timestamptz,
   add column if not exists acuerdo_aceptado_por uuid;
+
+-- =====================================================================
+-- ORIGEN «PAYPAL»: EL CLIENTE VOLVIÓ DE PAGAR EN INVIFTY WEB
+-- (la misma migración 20261217090000_origen-paypal.sql)
+-- =====================================================================
+-- La lista completa se repite a propósito: reemplaza a la anterior entera.
+
+alter table public.pedidos drop constraint if exists pedidos_origen_check;
+alter table public.pedidos
+  add constraint pedidos_origen_check check (origen in ('equipo', 'catalogo', 'portal_agencia', 'paypal'));
