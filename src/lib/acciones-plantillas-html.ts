@@ -1,5 +1,6 @@
 "use server";
 
+import { armarDemo } from "./plantillas-publicas";
 import { crearClienteServidor } from "./supabase/servidor";
 import { crearClienteAdmin } from "./supabase/admin";
 import { exigirPermiso, registrarAccion } from "./auditoria";
@@ -747,6 +748,35 @@ export async function invitacionesParaUsar(): Promise<ResultadoPlantilla<{ invit
     return { ok: true, invitaciones };
   } catch (e) {
     registrarError("plantillas-html", e, { paso: "invitaciones" });
+    return { ok: false, error: mensajeDeError(e) };
+  }
+}
+
+
+/**
+ * Lo que hace falta para dibujar la portada de una plantilla en la biblioteca (lib/miniatura-plantilla.ts):
+ * su código, sus campos y las direcciones firmadas de sus archivos. Solo el equipo.
+ */
+export async function demoParaMiniatura(
+  plantillaId: string
+): Promise<ResultadoPlantilla<{ codigoHtml: string; plantillaHtml: PlantillaHtml; archivos: Record<string, string>; tiposEvento: string[] }>> {
+  try {
+    const supabase = await crearClienteServidor();
+    await exigirPermiso(supabase, "editar_invitaciones");
+    if (!UUID.test(String(plantillaId))) return { ok: false, error: "Plantilla no válida." };
+
+    const { data, error } = await supabase
+      .from("plantillas_html")
+      .select("nombre, codigo_html, campos, valores, tipos_evento")
+      .eq("id", plantillaId)
+      .single();
+    if (error || !data) return { ok: false, error: mensajeDeError(error?.message ?? "Plantilla no encontrada.") };
+
+    const demo = await armarDemo(crearClienteAdmin(), plantillaId, data);
+    if (!demo) return { ok: false, error: "Esta plantilla todavía no está convertida: no tiene portada que enseñar." };
+    return { ok: true, codigoHtml: demo.codigoHtml, plantillaHtml: demo.plantillaHtml, archivos: demo.archivos, tiposEvento: demo.tiposEvento };
+  } catch (e) {
+    registrarError("plantillas-html", e, { plantilla: plantillaId, paso: "miniatura" });
     return { ok: false, error: mensajeDeError(e) };
   }
 }

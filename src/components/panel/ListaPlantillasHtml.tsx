@@ -7,6 +7,7 @@ import { Copy, Globe, Image as ImageIcon, Layers, Loader2, Pencil, Search, Send,
 import { borrarPlantillaHtml, duplicarPlantillaHtml, type ResumenPlantillaHtml } from "@/lib/acciones-plantillas-html";
 import { filtrarPlantillas, textoDeTipos } from "@/lib/plantillas-biblioteca";
 import { haceTiempo } from "@/lib/tiempo";
+import PortadaDePlantilla from "./PortadaDePlantilla";
 import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO } from "@/lib/planes";
 
 /**
@@ -118,6 +119,12 @@ export default function ListaPlantillasHtml({ plantillas }: { plantillas: Resume
         <ul className="grid sm:grid-cols-2 gap-5">
           {visibles.map((p) => (
             <li key={p.id} className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex flex-col">
+              <div className="flex gap-4">
+                {/* La portada: el diseño en pequeño, y lleva a la plantilla igual que «Abrir». */}
+                <Link href={`/panel/plantillas/${p.id}`} className="shrink-0 self-start" aria-label={`Abrir ${p.nombre}`}>
+                  <PortadaDePlantilla id={p.id} version={p.actualizadoEn} nombre={p.nombre} colores={p.colores} />
+                </Link>
+                <div className="min-w-0 flex-1 flex flex-col">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="font-serif text-lg text-gray-900 truncate">{p.nombre}</h2>
@@ -155,6 +162,8 @@ export default function ListaPlantillasHtml({ plantillas }: { plantillas: Resume
                 {p.usos > 0 ? `Usada en ${p.usos} invitación${p.usos === 1 ? "" : "es"} · ` : "Sin usar · "}
                 editada {haceTiempo(p.actualizadoEn)}
               </p>
+                </div>
+              </div>
 
               <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
                 <Link

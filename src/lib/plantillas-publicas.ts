@@ -1,9 +1,8 @@
 import { crearClienteAdmin } from "./supabase/admin";
 import { BUCKET, HORAS_FIRMA } from "./fotos";
 import { idsDeMediosDePlantilla, sanearPlantillaHtml, type PlantillaHtml } from "./plantilla-html";
-import { ORDEN_PLANES } from "./planes";
 import { esTokenDeEnlace } from "./enlaces-plantilla";
-import type { Plan, TipoEvento } from "./tipos";
+import type { TipoEvento } from "./tipos";
 
 /**
  * LAS PLANTILLAS HTML QUE SE ENSEÑAN AL CLIENTE
@@ -62,11 +61,7 @@ export async function plantillasPublicas(tipo: TipoEvento): Promise<PlantillaPub
  * `?plan=`, la muestra se dibuja con el plan más completo: enseña TODAS las
  * secciones que tiene la plantilla. Con `?plan=` se sigue respetando.
  */
-export const PLAN_DE_MUESTRA_COMPLETA: Plan = ORDEN_PLANES[ORDEN_PLANES.length - 1];
-
-export function planDeMuestraHtml(plan: string | undefined): Plan {
-  return (ORDEN_PLANES as string[]).includes(plan ?? "") ? (plan as Plan) : PLAN_DE_MUESTRA_COMPLETA;
-}
+export { PLAN_DE_MUESTRA_COMPLETA, planDeMuestraHtml } from "./plantillas-publicas-puro";
 
 export interface DemoDePlantilla {
   nombre: string;
@@ -80,7 +75,7 @@ export interface DemoDePlantilla {
 type ClienteAdmin = ReturnType<typeof crearClienteAdmin>;
 
 /** Arma la demo de una fila de `plantillas_html`: sanea los campos y firma las direcciones de sus archivos. */
-async function armarDemo(
+export async function armarDemo(
   admin: ClienteAdmin,
   id: string,
   data: { nombre: unknown; codigo_html: unknown; campos: unknown; valores: unknown; tipos_evento: unknown }
