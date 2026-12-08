@@ -53,7 +53,7 @@ planes que se parecen entre sí, cortesías sin registro).
 | Punto | Cómo | Archivo |
 |---|---|---|
 | Formulario del cliente | Cada bloque de preguntas tiene `desdePlan` | `src/config/formularios.ts` |
-| Límite de fotos | 0 / 15 / sin límite | `src/lib/planes.ts` |
+| Límite de fotos | 1 / 5 / 10 / sin límite (desde 2026-12-08; antes 0 / 15 / sin límite / sin límite) | `src/lib/planes.ts` |
 | Vigencia | 3 / 6 / 9 / 12 meses | `src/lib/planes.ts` |
 | Galería colaborativa, mesa de regalos (página), recordatorios | Consultan el contrato en el servidor | `src/lib/capacidades.ts` y sus rutas |
 
@@ -79,7 +79,7 @@ planes que se parecen entre sí, cortesías sin registro).
 | Confirmación de asistencia (RSVP) | — | ✅ | ✅ | ✅ |
 | Historia | — | ✅ | ✅ | ✅ |
 | Música | — | ✅ | ✅ | ✅ |
-| Galería | — | 15 fotos | sin límite | sin límite |
+| Fotos | 1 imagen principal | 5 fotos | 10 fotos | sin límite |
 | Cronograma / programa del día | — | — | ✅ | ✅ |
 | Regalos y cuentas | — | — | ✅ | ✅ |
 | Video de portada | — | — | — | ✅ |
@@ -267,3 +267,21 @@ fuera de su plan no se apagan solas; ver la decisión B.
 4. Subir los cuatro bloques propios al nivel de las capturas (§3).
 5. Cobro: llenar las cuentas ya; evaluar pago en línea después.
 6. ~~QR individual, o quitarlo de la venta.~~ Hecho: activo para Premium y Luxury.
+
+
+## Cambio de planes del 2026-12-08: fotos 1 / 5 / 10
+
+| Plan | Antes | Ahora |
+|---|---|---|
+| Esencial | ninguna foto | **una imagen principal** (la portada; no es una galería) |
+| Popular | 15 fotos | **5 fotos** |
+| Premium | sin límite | **10 fotos** |
+| Luxury | sin límite | sin límite (sin cambio) |
+
+- **Los pedidos ya contratados no cambian.** El límite sale del contrato congelado del pedido (`capacidades_contratadas`), no del catálogo de hoy:
+  un Popular de ayer sigue con 15 fotos y un Premium de ayer sigue sin límite. Un Esencial de ayer sigue sin foto (si se le quiere dar una, se hace
+  una cortesía o se actualiza su contrato a mano).
+- Capacidades nuevas: `foto_portada` (Esencial), `galeria_5` (Popular), `galeria_10` (Premium). `galeria_15` y `galeria_ilimitada` ya no se venden
+  pero la sección de galería las sigue reconociendo.
+- El formulario del cliente pregunta las fotos en todo plan con fotos (`{ fotos: true }`); con un límite de 1 dice «Sube tu imagen principal».
+- `CATALOGO_ACTUALIZADO` pasó a 2026-12-08: la web (invifty.com) recibe el catálogo nuevo en su próxima lectura (caché de 5 min + ETag).

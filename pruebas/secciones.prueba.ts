@@ -34,8 +34,13 @@ const regalo = (seccion: string): Cortesia => ({ seccion, origen: "regalo", mont
 
 test("toda capacidad que una sección nombra existe en algún plan", () => {
   const existentes = new Set(Object.values(CATALOGO).flatMap((f) => f.capacidades.map((c) => c.id)));
+  // Ya no se venden, pero los pedidos contratados antes las conservan en su contrato congelado.
+  const antiguas = new Set(["galeria_15"]);
   for (const s of SECCIONES) {
-    for (const c of s.capacidades) assert.ok(existentes.has(c), `${s.id} nombra «${c}», que ningún plan tiene`);
+    for (const c of s.capacidades) {
+      if (antiguas.has(c)) continue;
+      assert.ok(existentes.has(c), `${s.id} nombra «${c}», que ningún plan tiene`);
+    }
   }
 });
 
@@ -243,8 +248,9 @@ test("cada plan incluye TODAS las capacidades del anterior", () => {
     const abajo = CATALOGO[orden[i]].capacidades.map((c) => c.id);
     const arriba = new Set(CATALOGO[orden[i + 1]].capacidades.map((c) => c.id));
     for (const id of abajo) {
-      // galería: Popular tiene «galeria_15» y arriba la reemplaza «galeria_ilimitada».
-      if (id === "galeria_15") continue;
+      // Las fotos de cada plan se REEMPLAZAN al subir: la imagen principal del Esencial por la galería de 5,
+      // la de 5 por la de 10, la de 10 por la ilimitada de Luxury.
+      if (["foto_portada", "galeria_5", "galeria_10", "galeria_15"].includes(id)) continue;
       assert.ok(arriba.has(id), `${orden[i + 1]} no incluye «${id}», que sí tiene ${orden[i]}`);
     }
   }

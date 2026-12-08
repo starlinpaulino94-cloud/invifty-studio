@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bloque, Pregunta, preguntaVisible } from "@/config/formularios";
+import { Bloque, Pregunta, ajustarPreguntaDeFotos, preguntaVisible } from "@/config/formularios";
 import { CampoTexto, CampoSeleccion, CampoLista, CampoRsvp, CampoFotos, type AccesoGuardado } from "./Campos";
 import { leerConfigConfirmaciones, problemaDeConfirmaciones } from "@/lib/acceso-anfitrion";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
@@ -329,7 +329,9 @@ export default function Asistente({ token }: { token: string }) {
   }
 
   // Pregunta actual
-  const { bloque, pregunta } = pasoActual!;
+  const { bloque } = pasoActual!;
+  // El texto de las fotos dice lo que el plan permite (una sola imagen en el Esencial).
+  const pregunta = ajustarPreguntaDeFotos(pasoActual!.pregunta, datos.limiteFotos);
   const valor = respuestas[pregunta.id];
 
   return (

@@ -60,7 +60,8 @@ export const SECCIONES: Seccion[] = [
   { id: "rsvp_preguntas", nombre: "Preguntas extra en la confirmación", descripcion: "Menú, alergias, transporte u otras propias del evento.", capacidades: ["rsvp_preguntas"], control: { tipo: "rsvp_preguntas" }, posteriorAlContrato: true },
   { id: "historia", nombre: "Historia o mensaje", descripcion: "La historia de la pareja, o unas palabras del festejado o los anfitriones.", capacidades: ["historia"], control: { tipo: "seccion", clave: "historia" } },
   { id: "padrinos", nombre: "Corte de honor y padrinos", descripcion: "Las personas especiales del evento, con su rol.", capacidades: ["padrinos"], control: { tipo: "seccion", clave: "padrinos" }, posteriorAlContrato: true },
-  { id: "galeria", nombre: "Galería de fotos", descripcion: "Las fotos del cliente. La cantidad depende del plan.", capacidades: ["galeria_15", "galeria_ilimitada"], control: { tipo: "seccion", clave: "galeria" } },
+  { id: "galeria", nombre: "Galería de fotos", descripcion: "Las fotos del cliente. La cantidad depende del plan.", // «galeria_15» y «galeria_ilimitada» ya no se venden, pero los pedidos contratados antes las conservan (contrato congelado).
+    capacidades: ["galeria_5", "galeria_10", "galeria_15", "galeria_ilimitada"], control: { tipo: "seccion", clave: "galeria" } },
   { id: "musica", nombre: "Música de fondo", descripcion: "Un reproductor flotante con la canción elegida.", capacidades: ["musica"], control: { tipo: "efecto", clave: "musica" } },
   { id: "notas", nombre: "Avisos para los invitados", descripcion: "Parqueo, niños, hospedaje y otros recordatorios.", capacidades: ["notas_avisos"], control: { tipo: "seccion", clave: "notas" }, posteriorAlContrato: true },
   { id: "sobre", nombre: "Sobre de apertura", descripcion: "La invitación llega dentro de un sobre que se abre.", capacidades: ["sobre_apertura"], control: { tipo: "efecto", clave: "sobre" }, posteriorAlContrato: true },

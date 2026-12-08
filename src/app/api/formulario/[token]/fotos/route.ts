@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { limitar } from "@/lib/limite";
-import { LIMITE_FOTOS } from "@/lib/planes";
-import { Plan } from "@/lib/tipos";
+import { contratoDePedido, limite as limiteContratado } from "@/lib/capacidades";
 import { generarDerivados } from "@/lib/imagenes";
 import {
   BUCKET, borrarArchivo, listarArchivos, rutaMiniatura, rutaOriginal, rutaWeb, urlsDeFoto,
@@ -67,7 +66,8 @@ export async function POST(
   }
 
   // Límite de fotos según el plan (los videos cuentan aparte, máx. 1)
-  const limite = LIMITE_FOTOS[pedido.plan as Plan];
+  // Lo que el pedido CONTRATÓ (contrato congelado): bajar el tope del catálogo no le quita fotos a quien ya compró.
+  const limite = limiteContratado(contratoDePedido(pedido), "fotos") ?? Infinity;
   const existentes = await listarArchivos(supabase, pedido.id, 500);
   const cantidadImagenes = existentes.filter((a) => !a.esVideo).length;
 

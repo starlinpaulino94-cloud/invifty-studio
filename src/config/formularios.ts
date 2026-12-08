@@ -101,6 +101,8 @@ export interface Bloque {
  */
 export type Requisito =
   | { seccion: SeccionId }
+  // El pedido puede subir al menos una foto (su plan lo permite o tiene la galería por cortesía).
+  | { fotos: true }
   | { capacidad: string; extra?: string };
 
 /** Todo lo que decide qué se le pregunta a ESTE cliente. */
@@ -127,6 +129,9 @@ export function contextoDePedido(pedido: {
 function cumple(requiere: Requisito | undefined, ctx: ContextoFormulario): boolean {
   if (!requiere) return true;
   if ("seccion" in requiere) return seccionDisponible(ctx.contrato, requiere.seccion, ctx.cortesias);
+  if ("fotos" in requiere) {
+    return ctx.contrato.limiteFotos > 0 || seccionDisponible(ctx.contrato, "galeria", ctx.cortesias);
+  }
   const estado = estadoDeCapacidad(ctx.contrato, requiere.capacidad);
   if (estado === "activa" || estado === "manual") return true;
   return !!requiere.extra && ctx.extras.includes(requiere.extra);
@@ -293,7 +298,8 @@ function bFotos(o: {
     id: "fotos",
     titulo: o.titulo,
     descripcion: o.descripcion,
-    requiere: sec("galeria"),
+    // Cualquier plan con fotos: el Esencial (una imagen principal) también las pregunta.
+    requiere: { fotos: true },
     preguntas: [
       {
         id: "fotos_evento",
@@ -1914,3 +1920,27 @@ export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
   empresarial: conVestimenta(conMapas(BLOQUES_EMPRESARIAL)),
   otro: conVestimenta(conMapas(BLOQUES_OTRO)),
 };
+
+
+/**
+ * El texto de la pregunta de fotos según lo que el plan permite. Con UNA foto (Esencial) no se piden «sus
+ * fotos favoritas»: se pide la imagen principal, y se dice que es la única. Con un tope mayor se dice cuál es.
+ * Pura: la usa la pantalla del cliente y las pruebas.
+ */
+export function ajustarPreguntaDeFotos(pregunta: Pregunta, limite: number | null): Pregunta {
+  if (pregunta.tipo !== "fotos" || pregunta.aceptaVideo || pregunta.maxArchivos !== undefined) return pregunta;
+  if (limite === 1) {
+    return {
+      ...pregunta,
+      titulo: "Sube tu imagen principal",
+      subtitulo:
+        "Tu plan incluye una imagen: será la portada de tu invitación. Elige la mejor, en buena resolución. " +
+        "Si quieres más fotos, puedes pasarte a un plan con galería.",
+    };
+  }
+  if (limite !== null && limite > 1) {
+    const base = pregunta.subtitulo ?? "";
+    return { ...pregunta, subtitulo: `${base}${base ? " " : ""}Tu plan incluye hasta ${limite} fotos.` };
+  }
+  return pregunta;
+}

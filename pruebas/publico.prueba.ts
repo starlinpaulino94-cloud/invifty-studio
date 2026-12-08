@@ -60,10 +60,11 @@ test("nada interno viaja en el catálogo público", () => {
 });
 
 test("Infinity no viaja en JSON: el sin-límite sale como null", () => {
-  const premium = catalogoPublico().planes.find((p) => p.id === "premium")!;
-  assert.equal(premium.limiteFotos, null);
-  const esencial = catalogoPublico().planes.find((p) => p.id === "esencial")!;
-  assert.equal(esencial.limiteFotos, 0);
+  const luxury = catalogoPublico().planes.find((p) => p.id === "luxury")!;
+  assert.equal(luxury.limiteFotos, null);
+  // Los demás anuncian su tope tal cual: imagen principal, 5 y 10 (cambio del 2026-12-08).
+  const topes = Object.fromEntries(catalogoPublico().planes.map((p) => [p.id, p.limiteFotos]));
+  assert.deepEqual([topes.esencial, topes.popular, topes.premium], [1, 5, 10]);
 });
 
 test("revisiones sin decidir no se anuncian", () => {
