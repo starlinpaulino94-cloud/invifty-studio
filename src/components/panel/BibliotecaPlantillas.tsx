@@ -1,5 +1,6 @@
 "use client";
 
+import { TarjetaPlegable } from "./Plegable";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -169,17 +170,18 @@ export default function BibliotecaPlantillas({
   };
 
   return (
-    <section className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-      <h2 className="font-serif text-lg text-gray-900 flex items-center gap-2">
-        <Library className="w-4 h-4 text-[#D4AF37]" /> Plantillas guardadas
-      </h2>
-      <p className="text-[11px] text-gray-400 mt-0.5">
-        Parte de un diseño que ya hiciste: elígelo, cambia lo que haga falta y es la invitación de este pedido.{" "}
-        <Link href="/panel/plantillas" className="text-[#B08D2A] font-medium hover:underline">
-          Agregar o editar plantillas
-        </Link>
-      </p>
-
+    <TarjetaPlegable
+      clave="biblioteca-plantillas"
+      titulo={<><Library className="w-4 h-4 text-[#D4AF37]" /> Plantillas guardadas</>}
+      descripcion={
+        <>
+          Parte de un diseño que ya hiciste: elígelo, cambia lo que haga falta y es la invitación de este pedido.{" "}
+          <Link href="/panel/plantillas" className="text-[#B08D2A] font-medium hover:underline">
+            Agregar o editar plantillas
+          </Link>
+        </>
+      }
+    >
       {aviso && (
         <p
           className={`mt-4 text-xs font-medium px-4 py-3 rounded-xl flex items-start gap-2 ${
@@ -337,6 +339,6 @@ export default function BibliotecaPlantillas({
           </p>
         </div>
       )}
-    </section>
+    </TarjetaPlegable>
   );
 }

@@ -9,6 +9,7 @@ import ConceptosIA from "./ConceptosIA";
 import ArteIA from "./ArteIA";
 import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import MusicaDeLaInvitacion from "./MusicaDeLaInvitacion";
+import { BotonesPlegarTodo, Flecha, usePlegable } from "./Plegable";
 import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
 import { conMusicaCambiada, musicaDelCodigo } from "@/lib/fotos-codigo";
 import { tieneMusicaPropia } from "@/lib/codigo";
@@ -415,6 +416,8 @@ export default function EditorInvitacion({
           <Eye className="w-4 h-4 text-[#D4AF37]" />
           Vista previa
         </a>
+
+        <BotonesPlegarTodo />
 
         {estado === "publicada" ? (
           <>
@@ -1302,6 +1305,14 @@ function Tarjeta({
   id?: string;
   resaltada?: boolean;
 }) {
+  // Cada tarjeta se puede plegar para revisar solo lo que importa (lib/plegado.ts); el cuerpo se
+  // oculta sin desmontarse, así que lo escrito en un campo no se pierde.
+  const { abierta, alternar, abrir } = usePlegable(`tarjeta:${titulo}`);
+  // Si la vista previa señala este bloque, se despliega para que se vea a dónde saltó.
+  useEffect(() => {
+    if (resaltada) abrir();
+  }, [resaltada, abrir]);
+
   return (
     <section
       id={id ? `tarjeta-${id}` : undefined}
@@ -1309,13 +1320,16 @@ function Tarjeta({
         resaltada ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40" : "border-gray-100"
       }`}
     >
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h2 className="font-serif text-lg text-gray-900">{titulo}</h2>
-          {subtitulo && <p className="text-[11px] text-gray-400 mt-0.5">{subtitulo}</p>}
-        </div>
+      <div className={`flex items-start justify-between gap-4 ${abierta ? "mb-4" : ""}`}>
+        <button type="button" onClick={alternar} aria-expanded={abierta} className="flex flex-1 items-start justify-between gap-3 text-left min-w-0">
+          <span className="min-w-0">
+            <span className="block font-serif text-lg text-gray-900">{titulo}</span>
+            {subtitulo && abierta && <span className="block text-[11px] text-gray-400 mt-0.5">{subtitulo}</span>}
+          </span>
+          <span className="mt-1.5"><Flecha abierta={abierta} /></span>
+        </button>
         {toggle && (
-          <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer shrink-0">
+          <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer shrink-0 mt-1">
             <input
               type="checkbox"
               checked={toggle.activo}
@@ -1326,7 +1340,7 @@ function Tarjeta({
           </label>
         )}
       </div>
-      <div className={toggle && !toggle.activo ? "opacity-40 pointer-events-none" : ""}>{children}</div>
+      <div className={abierta ? (toggle && !toggle.activo ? "opacity-40 pointer-events-none" : "") : "hidden"}>{children}</div>
     </section>
   );
 }

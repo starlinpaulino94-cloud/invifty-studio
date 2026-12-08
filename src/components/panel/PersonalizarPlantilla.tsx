@@ -1,5 +1,6 @@
 "use client";
 
+import { Flecha, usePlegable } from "./Plegable";
 import { useEffect, useRef, useState } from "react";
 import {
   analizar, aplicarCampos, esPlantillaHtml, marcadoresDeCampos, valorDeCampo, valoresConservables, FUENTES_DISPONIBLES, VINCULOS,
@@ -259,12 +260,22 @@ function Restablecer({ visible, onClick }: { visible: boolean; onClick: () => vo
 }
 
 function Bloque({ titulo, Icono, children }: { titulo: string; Icono: typeof Palette; children: React.ReactNode }) {
+  // Cada bloque (colores, textos, imágenes…) se pliega por separado: con cientos de campos, revisar uno a la vez.
+  const { abierta, alternar } = usePlegable(`personalizar:${titulo}`);
   return (
     <div>
-      <h3 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2 mb-3">
-        <Icono className="w-3.5 h-3.5 text-[#B08D2A]" /> {titulo}
-      </h3>
-      {children}
+      <button
+        type="button"
+        onClick={alternar}
+        aria-expanded={abierta}
+        className={`w-full flex items-center justify-between gap-2 text-left ${abierta ? "mb-3" : ""}`}
+      >
+        <span className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2">
+          <Icono className="w-3.5 h-3.5 text-[#B08D2A]" /> {titulo}
+        </span>
+        <Flecha abierta={abierta} />
+      </button>
+      <div className={abierta ? "" : "hidden"}>{children}</div>
     </div>
   );
 }
@@ -305,6 +316,7 @@ export default function PersonalizarPlantilla({
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
+  const { abierta: tarjetaAbierta, alternar: alternarTarjeta } = usePlegable("personalizar");
 
   // La misma lista que usa la vista previa: así «Foto 2» es la misma foto.
   const medios = conVideoDePortada(
@@ -530,11 +542,14 @@ export default function PersonalizarPlantilla({
 
   return (
     <section id="tarjeta-personalizar" className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm scroll-mt-24">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+      <div className={`flex flex-wrap items-start justify-between gap-3 ${tarjetaAbierta ? "mb-5" : ""}`}>
         <div>
-          <h2 className="font-serif text-lg text-gray-900 flex items-center gap-2">
-            <Wand2 className="w-4 h-4 text-[#D4AF37]" /> Personalizar
-          </h2>
+          <button type="button" onClick={alternarTarjeta} aria-expanded={tarjetaAbierta} className="flex items-center gap-2 text-left">
+            <span className="font-serif text-lg text-gray-900 flex items-center gap-2">
+              <Wand2 className="w-4 h-4 text-[#D4AF37]" /> Personalizar
+            </span>
+            <Flecha abierta={tarjetaAbierta} />
+          </button>
           <p className="text-[11px] text-gray-400 mt-0.5">
             {plantilla.campos.length} elementos editables
             {totalCambios > 0 && ` · ${totalCambios} cambiado${totalCambios === 1 ? "" : "s"}`}.
@@ -553,6 +568,7 @@ export default function PersonalizarPlantilla({
         </div>
       </div>
 
+      <div className={tarjetaAbierta ? "" : "hidden"}>
       {sinMarcadores && (
         <div role="alert" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
           <p className="text-sm font-semibold text-amber-900 flex items-start gap-2">
@@ -823,6 +839,7 @@ export default function PersonalizarPlantilla({
             </div>
           </Bloque>
         )}
+      </div>
       </div>
     </section>
   );
