@@ -10,7 +10,7 @@ import { fechaLarga } from "./Marco";
 import { useInvitacion } from "./Contexto";
 import { sumarHoras, fechaCompacta, HORAS_EVENTO, HORA_POR_DEFECTO, ZONA_HORARIA } from "@/lib/ics";
 import { fechaVencida } from "@/lib/fechas";
-import type { PreguntaRsvp } from "@/lib/rsvp";
+import { etiquetaDeAviso, type DestinatarioWhatsApp, type PreguntaRsvp } from "@/lib/rsvp";
 import { FotoInvitacion } from "@/lib/tipos";
 import { URL_PRIVACIDAD } from "@/config/contacto";
 
@@ -440,12 +440,15 @@ export function Galeria({
 export function Rsvp({
   titulo,
   whatsapp,
+  destinatarios,
   fechaLimite,
   acompanantes,
   preguntas = [],
 }: {
   titulo: string;
   whatsapp: string;
+  /** Todos los números que reciben avisos (el principal primero). Sin esto, solo `whatsapp`. */
+  destinatarios?: DestinatarioWhatsApp[];
   fechaLimite: string;
   acompanantes: boolean;
   /** Preguntas extra que ESTE evento activó en el editor (lib/rsvp.ts). */
@@ -484,7 +487,10 @@ export function Rsvp({
     .filter(Boolean)
     .join("\n");
 
-  const urlWhatsApp = `https://wa.me/${whatsapp}?text=${encodeURIComponent(mensajeWhatsApp)}`;
+  // Todos los números que reciben avisos; un botón por cada uno (un enlace de WhatsApp abre un solo chat).
+  const lista: DestinatarioWhatsApp[] = destinatarios ?? (whatsapp ? [{ nombre: "", numero: whatsapp }] : []);
+  const hayWhatsApp = lista.length > 0;
+  const urlWhatsApp = (numero: string) => `https://wa.me/${numero}?text=${encodeURIComponent(mensajeWhatsApp)}`;
 
   /**
    * Primero se guarda la confirmación y luego se ofrece avisar por WhatsApp
@@ -567,18 +573,19 @@ export function Rsvp({
           La fecha límite era el {fechaLarga(fechaLimite)}. Si aún quieres
           acompañarnos, escríbenos y vemos qué se puede hacer.
         </p>
-        {whatsapp && (
+        {lista.map((d, i) => (
           <a
-            href={`https://wa.me/${whatsapp}?text=${mensajeTardio}`}
+            key={d.numero}
+            href={`https://wa.me/${d.numero}?text=${mensajeTardio}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 w-full rounded-lg py-3.5 text-xs uppercase tracking-[0.22em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+            className="mt-4 first:mt-6 w-full rounded-lg py-3.5 text-xs uppercase tracking-[0.22em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
             style={{ border: "1px solid var(--inv-acento)", color: "var(--inv-acento)" }}
           >
             <MessageCircle className="w-4 h-4" />
-            Escribir a los anfitriones
+            {lista.length > 1 ? etiquetaDeAviso(d, i, lista.length, "Escribir") : "Escribir a los anfitriones"}
           </a>
-        )}
+        ))}
         {esBorrador && (
           <p className="mt-5 text-[11px]" style={{ color: "var(--inv-texto-suave)" }}>
             Vista previa: los invitados ven esto porque la fecha límite ya pasó.
@@ -605,30 +612,32 @@ export function Rsvp({
           {esBorrador
             ? "Vista previa: en la invitación publicada esta confirmación quedaría registrada."
             : guardada
-            ? whatsapp
+            ? hayWhatsApp
               ? "Tu respuesta quedó registrada. Si quieres, avísale también por WhatsApp."
               : "Tu respuesta quedó registrada. ¡Gracias por avisarnos!"
-            : whatsapp
+            : hayWhatsApp
               ? `${errorGuardado} Puedes avisar por WhatsApp para que tu confirmación no se pierda.`
               : `${errorGuardado} Inténtalo de nuevo en un momento.`}
         </p>
 
-        {!esBorrador && whatsapp && (
-          <a
-            href={urlWhatsApp}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-6 w-full rounded-lg py-3.5 text-xs uppercase tracking-[0.22em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
-            style={
-              guardada
-                ? { border: "1px solid var(--inv-acento)", color: "var(--inv-acento)" }
-                : { backgroundColor: "var(--inv-acento)", color: "var(--inv-fondo)" }
-            }
-          >
-            <MessageCircle className="w-4 h-4" />
-            {guardada ? "Avisar por WhatsApp" : "Enviar por WhatsApp"}
-          </a>
-        )}
+        {!esBorrador &&
+          lista.map((d, i) => (
+            <a
+              key={d.numero}
+              href={urlWhatsApp(d.numero)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 first:mt-6 w-full rounded-lg py-3.5 text-xs uppercase tracking-[0.22em] flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+              style={
+                guardada
+                  ? { border: "1px solid var(--inv-acento)", color: "var(--inv-acento)" }
+                  : { backgroundColor: "var(--inv-acento)", color: "var(--inv-fondo)" }
+              }
+            >
+              <MessageCircle className="w-4 h-4" />
+              {etiquetaDeAviso(d, i, lista.length, guardada ? "Avisar" : "Enviar")}
+            </a>
+          ))}
 
         <button
           onClick={() => {

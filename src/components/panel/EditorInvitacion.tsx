@@ -11,6 +11,7 @@ import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import MusicaDeLaInvitacion from "./MusicaDeLaInvitacion";
 import { BotonesPlegarTodo, Flecha, usePlegable } from "./Plegable";
 import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
+import NumerosDeConfirmacion from "./NumerosDeConfirmacion";
 import { conMusicaCambiada, musicaDelCodigo } from "@/lib/fotos-codigo";
 import { tieneMusicaPropia } from "@/lib/codigo";
 import { esMarcadorDeMedio } from "@/lib/codigo-medios";
@@ -809,6 +810,14 @@ export default function EditorInvitacion({
               <p className="text-[11px] text-gray-400 mt-1.5">Pasada esa fecha el servidor ya no recibe confirmaciones.</p>
             </div>
           </div>
+
+          <NumerosDeConfirmacion
+            principal={datos.rsvp.whatsapp}
+            adicionales={datos.rsvp.whatsappAdicionales ?? []}
+            alCambiar={(nuevos) => set("rsvp", { ...datos.rsvp, whatsappAdicionales: nuevos })}
+            etiqueta={label}
+            campo={input}
+          />
         </Tarjeta>
       )}
 
@@ -1266,6 +1275,14 @@ export default function EditorInvitacion({
             </select>
           </div>
         </div>
+
+        <NumerosDeConfirmacion
+          principal={datos.rsvp.whatsapp}
+          adicionales={datos.rsvp.whatsappAdicionales ?? []}
+          alCambiar={(nuevos) => set("rsvp", { ...datos.rsvp, whatsappAdicionales: nuevos })}
+          etiqueta={label}
+          campo={input}
+        />
 
         {seccionDisponible(contrato, "rsvp_preguntas", cortesias) ? (
           <PreguntasRsvp

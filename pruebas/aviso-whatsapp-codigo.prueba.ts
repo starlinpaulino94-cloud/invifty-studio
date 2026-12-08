@@ -48,6 +48,6 @@ test("conexión: el editor muestra el WhatsApp también en código propio y el p
   const editor = leer("components/panel/EditorInvitacion.tsx");
   assert.match(editor, /\{esCodigo && \(\s*<Tarjeta\s+titulo="Confirmaciones de asistencia"/);
   const codigo = leer("components/invitacion/CodigoPropio.tsx");
-  assert.match(codigo, /enlaceDeAvisoWhatsApp\(/);
-  assert.match(codigo, /Avisar por WhatsApp/);
+  assert.match(codigo, /enlacesDeAvisoWhatsApp\(/);
+  assert.match(codigo, /a\.etiqueta/);
 });

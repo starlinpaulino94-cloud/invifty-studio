@@ -219,6 +219,11 @@ export interface DatosInvitacion {
      * número de WhatsApp: los invitados confirman y queda guardado, sin abrir WhatsApp.
      */
     canal?: "whatsapp" | "panel";
+    /**
+     * Más números que reciben los avisos de confirmación, además del principal (hasta 5 en total).
+     * Cada invitado ve un botón de aviso por número: un enlace de WhatsApp solo abre un chat.
+     */
+    whatsappAdicionales?: { nombre: string; numero: string }[];
     fechaLimite: string;
     acompanantes: boolean;
     /**

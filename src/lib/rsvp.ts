@@ -169,3 +169,73 @@ export function enlaceDeAvisoWhatsApp(entrada: {
     .join("\n");
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
 }
+
+// ---------------------------------------------------------------------------
+// Varios números que reciben las confirmaciones
+// ---------------------------------------------------------------------------
+
+/** Cuántos números pueden recibir los avisos (el principal incluido). */
+export const MAX_DESTINATARIOS = 5;
+export const MAX_NOMBRE_DESTINATARIO = 40;
+
+export interface DestinatarioWhatsApp {
+  /** Quién es («Ana», «Mamá»); puede ir vacío. */
+  nombre: string;
+  /** Solo dígitos, con país (un número de 10 dígitos recibe el 1 de República Dominicana). */
+  numero: string;
+}
+
+function limpiarNumero(crudo: unknown): string {
+  const d = String(crudo ?? "").replace(/\D/g, "");
+  const conPais = d.length === 10 ? `1${d}` : d;
+  return /^\d{10,15}$/.test(conPais) ? conPais : "";
+}
+
+/**
+ * Los números ADICIONALES, limpios: sin repetir ni repetir al principal, solo números válidos, nombres
+ * recortados y con tope. Se aplica en el editor y otra vez al guardar (lo que llega del navegador no se cree).
+ */
+export function sanearDestinatarios(crudos: unknown, principal = ""): DestinatarioWhatsApp[] {
+  const vistos = new Set<string>();
+  const propio = limpiarNumero(principal);
+  if (propio) vistos.add(propio);
+  const salida: DestinatarioWhatsApp[] = [];
+  if (!Array.isArray(crudos)) return salida;
+  for (const c of crudos) {
+    if (salida.length + (propio ? 1 : 0) >= MAX_DESTINATARIOS) break;
+    const fila = c && typeof c === "object" ? (c as Record<string, unknown>) : {};
+    const numero = limpiarNumero(fila.numero);
+    if (!numero || vistos.has(numero)) continue;
+    vistos.add(numero);
+    salida.push({ nombre: String(fila.nombre ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NOMBRE_DESTINATARIO), numero });
+  }
+  return salida;
+}
+
+/** Todos los números que reciben avisos: el principal primero y luego los adicionales. */
+export function todosLosDestinatarios(rsvp: { whatsapp?: string; whatsappAdicionales?: unknown } | undefined | null): DestinatarioWhatsApp[] {
+  const principal = limpiarNumero(rsvp?.whatsapp);
+  return [
+    ...(principal ? [{ nombre: "", numero: principal }] : []),
+    ...sanearDestinatarios(rsvp?.whatsappAdicionales, rsvp?.whatsapp),
+  ];
+}
+
+/** El texto de un botón de aviso: con un solo número, «Avisar por WhatsApp»; con varios, a quién. */
+export function etiquetaDeAviso(d: DestinatarioWhatsApp, indice: number, total: number, verbo = "Avisar"): string {
+  if (total <= 1) return `${verbo} por WhatsApp`;
+  return d.nombre ? `${verbo} a ${d.nombre}` : `${verbo} al número ${indice + 1}`;
+}
+
+/** Un enlace de aviso por cada número que recibe confirmaciones. */
+export function enlacesDeAvisoWhatsApp(
+  entrada: { titulo: string; nombre: string; asiste: boolean; cantidad: number; nota?: string },
+  destinatarios: DestinatarioWhatsApp[]
+): { etiqueta: string; url: string }[] {
+  const salida: { etiqueta: string; url: string }[] = [];
+  destinatarios.forEach((d, i) => {
+    const url = enlaceDeAvisoWhatsApp({ ...entrada, whatsapp: d.numero });
+    if (url) salida.push({ etiqueta: etiquetaDeAviso(d, i, destinatarios.length), url });
+  });
+  return salida;
+}

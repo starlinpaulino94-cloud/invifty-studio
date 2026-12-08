@@ -6,7 +6,7 @@ import {
 } from "@/lib/codigo";
 import { fechaLarga } from "@/lib/fechas";
 import { aplicarCampos } from "@/lib/plantilla-html";
-import { enlaceDeAvisoWhatsApp } from "@/lib/rsvp";
+import { enlacesDeAvisoWhatsApp, todosLosDestinatarios } from "@/lib/rsvp";
 import { useInvitacion } from "./base/Contexto";
 import type { DatosInvitacion, FotoInvitacion } from "@/lib/tipos";
 
@@ -49,8 +49,10 @@ export default function CodigoPropio({
   const { slug, esBorrador } = useInvitacion();
   const marco = useRef<HTMLIFrameElement>(null);
   // Tras guardar una confirmación se ofrece avisar al anfitrión por WhatsApp (si tiene número puesto).
-  const [avisoWhatsApp, setAvisoWhatsApp] = useState<string | null>(null);
-  const whatsappAnfitrion = datos.rsvp?.whatsapp ?? "";
+  const [avisosWhatsApp, setAvisosWhatsApp] = useState<{ etiqueta: string; url: string }[]>([]);
+  const destinatarios = todosLosDestinatarios(datos.rsvp);
+  // Una clave estable para no volver a montar el oyente en cada dibujo.
+  const clavesDestinatarios = JSON.stringify(destinatarios);
 
   // Primero los campos de la plantilla editable (colores, textos, imágenes…)
   // y después los marcadores de siempre: un campo puede valer {{FOTO_2}}.
@@ -103,15 +105,17 @@ export default function CodigoPropio({
         const cuerpo = await res.json().catch(() => ({}));
         responder(res.ok ? { ok: true } : { ok: false, error: cuerpo.error });
         if (res.ok) {
-          setAvisoWhatsApp(
-            enlaceDeAvisoWhatsApp({
-              whatsapp: whatsappAnfitrion,
-              titulo: datos.titulo,
-              nombre: String(enviados.nombre ?? ""),
-              asiste: enviados.asiste !== false,
-              cantidad: Number(enviados.cantidad ?? 1),
-              nota: String(enviados.nota ?? ""),
-            })
+          setAvisosWhatsApp(
+            enlacesDeAvisoWhatsApp(
+              {
+                titulo: datos.titulo,
+                nombre: String(enviados.nombre ?? ""),
+                asiste: enviados.asiste !== false,
+                cantidad: Number(enviados.cantidad ?? 1),
+                nota: String(enviados.nota ?? ""),
+              },
+              JSON.parse(clavesDestinatarios)
+            )
           );
         }
       } catch {
@@ -121,7 +125,7 @@ export default function CodigoPropio({
 
     window.addEventListener("message", alRecibir);
     return () => window.removeEventListener("message", alRecibir);
-  }, [slug, esBorrador, whatsappAnfitrion, datos.titulo]);
+  }, [slug, esBorrador, clavesDestinatarios, datos.titulo]);
 
   if (!contenido.trim()) {
     return (
@@ -152,25 +156,32 @@ export default function CodigoPropio({
         title={datos.titulo || "Invitación"}
         className="flex-1 w-full border-0"
       />
-      {avisoWhatsApp && (
+      {avisosWhatsApp.length > 0 && (
         <div
           role="status"
-          className="fixed left-3 right-3 bottom-3 z-50 mx-auto max-w-sm rounded-2xl bg-white shadow-xl border border-gray-200 px-4 py-3 flex items-center gap-3"
+          className="fixed left-3 right-3 bottom-3 z-50 mx-auto max-w-sm rounded-2xl bg-white shadow-xl border border-gray-200 px-4 py-3"
         >
-          <p className="text-xs text-gray-700 flex-1 leading-snug">
-            ¡Gracias! Tu respuesta quedó registrada. Si quieres, avísale también por WhatsApp.
-          </p>
-          <a
-            href={avisoWhatsApp}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl px-3 py-2"
-          >
-            Avisar por WhatsApp
-          </a>
-          <button type="button" onClick={() => setAvisoWhatsApp(null)} aria-label="Cerrar" className="shrink-0 text-gray-400 hover:text-gray-700 text-lg leading-none">
-            ×
-          </button>
+          <div className="flex items-start gap-3">
+            <p className="text-xs text-gray-700 flex-1 leading-snug">
+              ¡Gracias! Tu respuesta quedó registrada. Si quieres, avísale también por WhatsApp.
+            </p>
+            <button type="button" onClick={() => setAvisosWhatsApp([])} aria-label="Cerrar" className="shrink-0 text-gray-400 hover:text-gray-700 text-lg leading-none">
+              ×
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {avisosWhatsApp.map((a) => (
+              <a
+                key={a.url}
+                href={a.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl px-3 py-2"
+              >
+                {a.etiqueta}
+              </a>
+            ))}
+          </div>
         </div>
       )}
     </div>

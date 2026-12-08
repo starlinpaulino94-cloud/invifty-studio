@@ -288,7 +288,8 @@ test("conexión: el PIN solo viaja por su ruta, con freno, y la puerta contesta 
 
 test("conexión: la invitación sin WhatsApp muestra el RSVP si eligió el panel, y no ofrece WhatsApp", () => {
   assert.match(leer("components/invitacion/base/Secciones.tsx"), /canal !== "panel"/);
-  assert.match(leer("components/invitacion/base/Piezas.tsx"), /!esBorrador && whatsapp &&/);
+  // Los botones de WhatsApp salen de la lista de números: sin números (eligió el panel), no hay ninguno.
+  assert.match(leer("components/invitacion/base/Piezas.tsx"), /!esBorrador &&\s+lista\.map/);
 });
 
 test("conexión: el equipo ve el canal y desbloquea con permiso, sin ver nunca el PIN", () => {
