@@ -213,7 +213,12 @@ export interface DatosInvitacion {
   cronograma: { hora: string; actividad: string }[];
   regalos: { titulo: string; detalle: string }[];
   rsvp: {
-    whatsapp: string;        // número que recibe las confirmaciones
+    whatsapp: string;        // número que recibe los avisos de confirmación ("" si las ve en su panel)
+    /**
+     * Cómo eligió el cliente recibir las confirmaciones (lib/acceso-anfitrion.ts). "panel" = sin
+     * número de WhatsApp: los invitados confirman y queda guardado, sin abrir WhatsApp.
+     */
+    canal?: "whatsapp" | "panel";
     fechaLimite: string;
     acompanantes: boolean;
     /**

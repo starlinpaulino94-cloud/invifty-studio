@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bloque, Pregunta, preguntaVisible } from "@/config/formularios";
-import { CampoTexto, CampoSeleccion, CampoLista, CampoRsvp, CampoFotos } from "./Campos";
+import { CampoTexto, CampoSeleccion, CampoLista, CampoRsvp, CampoFotos, type AccesoGuardado } from "./Campos";
+import { leerConfigConfirmaciones, problemaDeConfirmaciones } from "@/lib/acceso-anfitrion";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import EnlacesLegales from "@/components/EnlacesLegales";
 
@@ -18,6 +19,10 @@ interface DatosFormulario {
   mostrarPlan?: boolean;
   tipoEvento: string;
   nombreCliente: string;
+  /** WhatsApp con el que ya se conoce al cliente (puede faltar). */
+  telefonoCliente?: string;
+  /** Usuario y teléfono del acceso al panel que ya creó (el PIN no se devuelve nunca). */
+  acceso?: AccesoGuardado | null;
   fotos: { nombre: string; ruta: string; url?: string }[];
 }
 
@@ -39,6 +44,7 @@ export default function Asistente({ token }: { token: string }) {
   const [enviando, setEnviando] = useState(false);
   const [errorPaso, setErrorPaso] = useState("");
   const [guardado, setGuardado] = useState<"idle" | "guardando" | "ok">("idle");
+  const [acceso, setAcceso] = useState<AccesoGuardado | null>(null);
 
   // ---------- Carga inicial ----------
   useEffect(() => {
@@ -52,6 +58,7 @@ export default function Asistente({ token }: { token: string }) {
         const d: DatosFormulario = await r.json();
         setDatos(d);
         setRespuestas(d.respuestas ?? {});
+        setAcceso(d.acceso ?? null);
         setCompletado(d.estado === "completado");
         // Vistas previas de fotos existentes
         const conUrl = await Promise.all(
@@ -131,6 +138,15 @@ export default function Asistente({ token }: { token: string }) {
   const validarActual = (): boolean => {
     if (!pasoActual) return true;
     const { pregunta } = pasoActual;
+    // Cómo recibir las confirmaciones: WhatsApp con su número, o el panel con su acceso ya guardado.
+    if (pregunta.tipo === "rsvp") {
+      const problema = problemaDeConfirmaciones(leerConfigConfirmaciones(respuestas[pregunta.id]), !!acceso);
+      if (problema) {
+        setErrorPaso(problema);
+        return false;
+      }
+      return true;
+    }
     if (!pregunta.requerida) return true;
     const v = respuestas[pregunta.id];
     const vacio = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
@@ -161,7 +177,16 @@ export default function Asistente({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ respuestas }),
       });
-      if (res.ok) setCompletado(true);
+      if (res.ok) {
+        setCompletado(true);
+      } else {
+        // El servidor puede frenar el cierre (por ejemplo, falta cómo recibir las confirmaciones):
+        // se dice qué falta y se lleva al cliente a esa pregunta en vez de dejarlo sin respuesta.
+        const json = await res.json().catch(() => ({}));
+        setErrorPaso(json.error ?? "No pudimos enviar tus respuestas. Inténtalo otra vez.");
+        const i = pasos.findIndex(({ pregunta }) => pregunta.tipo === "rsvp");
+        if (i >= 0 && /confirmaciones|WhatsApp|acceso/i.test(String(json.error ?? ""))) setIndice(i);
+      }
     } finally {
       setEnviando(false);
     }
@@ -249,6 +274,16 @@ export default function Asistente({ token }: { token: string }) {
               </>
             )}
           </p>
+          {leerConfigConfirmaciones(respuestas["config_rsvp"]).canal === "panel" && acceso && (
+            <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#D4AF37]/5 p-4 mb-8 text-left">
+              <p className="text-[#D4AF37] text-xs uppercase tracking-[0.25em] font-semibold mb-2">Tu panel de confirmaciones</p>
+              <p className="text-white/70 text-sm leading-relaxed">
+                Cuando tu invitación esté lista, entra desde{" "}
+                <strong className="text-white">{typeof window !== "undefined" ? window.location.origin : ""}/anfitrion</strong>{" "}
+                con tu usuario <strong className="text-white">{acceso.usuario}</strong> y el PIN que elegiste.
+              </p>
+            </div>
+          )}
           <p className="text-[11px] uppercase tracking-[0.3em] text-white/30">
             Invifty · Invitaciones digitales premium
           </p>
@@ -354,8 +389,12 @@ export default function Asistente({ token }: { token: string }) {
 
           {pregunta.tipo === "rsvp" && (
             <CampoRsvp
-              valor={(valor as { fecha_limite?: string; acompanantes?: "si" | "no" }) ?? {}}
+              valor={(valor as Parameters<typeof CampoRsvp>[0]["valor"]) ?? {}}
               onChange={(v) => responder(pregunta.id, v)}
+              token={token}
+              acceso={acceso}
+              onAccesoGuardado={setAcceso}
+              telefonoCliente={datos.telefonoCliente ?? ""}
             />
           )}
 

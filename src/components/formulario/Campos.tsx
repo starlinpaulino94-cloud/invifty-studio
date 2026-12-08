@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Pregunta } from "@/config/formularios";
 import { Check, Plus, Trash2, Upload, Loader2, X, PencilLine } from "lucide-react";
 import BotonDictado from "./Dictado";
+import { problemaDeNumero, revisarAcceso, type CanalConfirmaciones } from "@/lib/acceso-anfitrion";
 
 /* ============================================================
    Campos del asistente — todos oscuros/dorados, pensados para celular
@@ -253,20 +254,243 @@ export function CampoLista({
 interface ValorRsvp {
   fecha_limite?: string;
   acompanantes?: "si" | "no";
+  /** Por dónde quiere recibir las confirmaciones. Nunca guarda el PIN: ese va por su propia ruta. */
+  canal?: CanalConfirmaciones;
+  whatsapp?: string;
+  usuario?: string;
+  telefono?: string;
+}
+
+export interface AccesoGuardado {
+  usuario: string;
+  telefono: string;
 }
 
 export function CampoRsvp({
   valor,
   onChange,
+  token,
+  acceso,
+  onAccesoGuardado,
+  telefonoCliente,
 }: {
   valor: ValorRsvp;
   onChange: (v: ValorRsvp) => void;
+  token: string;
+  /** El usuario y teléfono ya guardados para el panel (el PIN no se puede volver a ver). */
+  acceso: AccesoGuardado | null;
+  onAccesoGuardado: (a: AccesoGuardado) => void;
+  /** El WhatsApp con el que el equipo ya conoce al cliente, para no pedírselo desde cero. */
+  telefonoCliente: string;
 }) {
   const v = valor ?? {};
+  const [cambiando, setCambiando] = useState(false);
+  const [usuario, setUsuario] = useState(acceso?.usuario ?? v.usuario ?? "");
+  const [telefono, setTelefono] = useState(acceso?.telefono ?? v.telefono ?? telefonoCliente ?? "");
+  const [pin, setPin] = useState("");
+  const [pin2, setPin2] = useState("");
+  const [verPin, setVerPin] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<{ campo?: "usuario" | "telefono" | "pin"; texto: string } | null>(null);
+
+  const elegirCanal = (canal: CanalConfirmaciones) => {
+    setError(null);
+    onChange({
+      ...v,
+      canal,
+      // Al elegir WhatsApp se ofrece el número que ya se conoce del cliente.
+      ...(canal === "whatsapp" && !v.whatsapp && telefonoCliente ? { whatsapp: telefonoCliente } : {}),
+    });
+  };
+
+  const guardarAcceso = async () => {
+    setError(null);
+    const revisado = revisarAcceso({ usuario, telefono, pin });
+    if (!revisado.ok) return setError({ campo: revisado.campo, texto: revisado.error });
+    if (pin !== pin2) return setError({ campo: "pin", texto: "Los dos PIN no coinciden. Escríbelos otra vez." });
+    setGuardando(true);
+    try {
+      const res = await fetch(`/api/formulario/${token}/acceso`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usuario, telefono, pin }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setError({ campo: json.campo, texto: json.error ?? "No pudimos guardar tu acceso." });
+      onAccesoGuardado({ usuario: json.usuario, telefono: json.telefono });
+      onChange({ ...v, canal: "panel", usuario: json.usuario, telefono: json.telefono });
+      setPin("");
+      setPin2("");
+      setCambiando(false);
+    } catch {
+      setError({ texto: "No pudimos guardar tu acceso. Revisa tu conexión e inténtalo otra vez." });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const aviso = (campo: "usuario" | "telefono" | "pin") =>
+    error && error.campo === campo ? <p role="alert" className="text-red-300 text-sm mt-2">{error.texto}</p> : null;
+  const etiqueta = "block text-white/70 text-sm mb-2 font-medium";
+  const mostrandoFormulario = v.canal === "panel" && (!acceso || cambiando);
+
   return (
     <div className="space-y-6">
       <div>
-        <label className="block text-white/70 text-sm mb-2 font-medium">
+        <label className={etiqueta}>¿Por dónde quieres recibir las confirmaciones de tus invitados?</label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(
+            [
+              { valor: "whatsapp", etiqueta: "Por WhatsApp", emoji: "💬", detalle: "Solo pones tu número y te llegan al celular." },
+              { valor: "panel", etiqueta: "En mi panel de Invifty", emoji: "📲", detalle: "Entras con tu usuario y un PIN fácil, y ves quién confirmó." },
+            ] as const
+          ).map((op) => (
+            <button
+              key={op.valor}
+              type="button"
+              onClick={() => elegirCanal(op.valor)}
+              aria-pressed={v.canal === op.valor}
+              className={`rounded-2xl border p-4 text-left transition-all active:scale-[0.98] ${
+                v.canal === op.valor ? "border-[#D4AF37] bg-[#D4AF37]/10" : "border-white/15 bg-white/5 hover:border-white/30"
+              }`}
+            >
+              <span className="text-2xl block mb-1">{op.emoji}</span>
+              <span className="text-white text-sm font-medium block">{op.etiqueta}</span>
+              <span className="text-white/45 text-xs leading-snug block mt-1">{op.detalle}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {v.canal === "whatsapp" && (
+        <div>
+          <label className={etiqueta} htmlFor="rsvp-whatsapp">Tu número de WhatsApp</label>
+          <input
+            id="rsvp-whatsapp"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={v.whatsapp ?? ""}
+            onChange={(e) => onChange({ ...v, whatsapp: e.target.value })}
+            placeholder="809-555-0101"
+            className={inputBase}
+          />
+          {v.whatsapp && problemaDeNumero(v.whatsapp, "tu WhatsApp") && (
+            <p className="text-amber-300/90 text-sm mt-2">{problemaDeNumero(v.whatsapp, "tu WhatsApp")}</p>
+          )}
+        </div>
+      )}
+
+      {v.canal === "panel" && acceso && !cambiando && (
+        <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/5 p-4">
+          <p className="text-[#D4AF37] text-sm font-semibold flex items-center gap-2">
+            <Check className="w-4 h-4" /> Tu acceso está guardado
+          </p>
+          <p className="text-white/80 text-sm mt-2">
+            Usuario: <strong className="text-white">{acceso.usuario}</strong>
+            <br />
+            Teléfono: <strong className="text-white">{acceso.telefono}</strong>
+          </p>
+          <p className="text-white/45 text-xs mt-2 leading-snug">
+            Por seguridad tu PIN no se puede volver a mostrar. Entrarás desde <strong>{typeof window !== "undefined" ? window.location.origin : ""}/anfitrion</strong>.
+          </p>
+          <button type="button" onClick={() => setCambiando(true)} className="mt-3 text-[#D4AF37] text-xs uppercase tracking-[0.2em] font-semibold underline underline-offset-4">
+            Cambiar usuario o PIN
+          </button>
+        </div>
+      )}
+
+      {mostrandoFormulario && (
+        <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <p className="text-white/50 text-sm leading-snug">
+            Crea tu acceso: un usuario, tu teléfono y un PIN de <strong className="text-white/80">4 o 6 números</strong>. No tiene que ser difícil, pero evita cosas como 1234.
+          </p>
+          <div>
+            <label className={etiqueta} htmlFor="rsvp-usuario">Nombre de usuario</label>
+            <input
+              id="rsvp-usuario"
+              value={usuario}
+              onChange={(e) => setUsuario(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="username"
+              placeholder="ana.y.luis"
+              className={inputBase}
+            />
+            {aviso("usuario")}
+          </div>
+          <div>
+            <label className={etiqueta} htmlFor="rsvp-telefono">Tu número de teléfono</label>
+            <input
+              id="rsvp-telefono"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder="809-555-0101"
+              className={inputBase}
+            />
+            {aviso("telefono")}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={etiqueta} htmlFor="rsvp-pin">PIN (4 o 6 números)</label>
+              <input
+                id="rsvp-pin"
+                type={verPin ? "text" : "password"}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="new-password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="••••"
+                className={`${inputBase} tracking-[0.4em]`}
+              />
+            </div>
+            <div>
+              <label className={etiqueta} htmlFor="rsvp-pin2">Repite el PIN</label>
+              <input
+                id="rsvp-pin2"
+                type={verPin ? "text" : "password"}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="new-password"
+                value={pin2}
+                onChange={(e) => setPin2(e.target.value.replace(/\D/g, ""))}
+                placeholder="••••"
+                className={`${inputBase} tracking-[0.4em]`}
+              />
+            </div>
+          </div>
+          {aviso("pin")}
+          <label className="flex items-center gap-2 text-white/50 text-sm cursor-pointer">
+            <input type="checkbox" checked={verPin} onChange={(e) => setVerPin(e.target.checked)} />
+            Mostrar el PIN
+          </label>
+          {error && !error.campo && <p role="alert" className="text-red-300 text-sm">{error.texto}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={guardarAcceso}
+              disabled={guardando}
+              className="bg-[#D4AF37] hover:bg-[#F2D06B] disabled:opacity-60 text-black font-semibold text-sm uppercase tracking-[0.15em] px-6 py-3 rounded-full transition-all active:scale-95"
+            >
+              {guardando ? "Guardando…" : "Guardar mi acceso"}
+            </button>
+            {acceso && cambiando && (
+              <button type="button" onClick={() => { setCambiando(false); setError(null); }} className="text-white/50 text-sm underline underline-offset-4">
+                Cancelar
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <label className={etiqueta}>
           ¿Hasta qué fecha pueden confirmar tus invitados?
         </label>
         <input
@@ -277,7 +501,7 @@ export function CampoRsvp({
         />
       </div>
       <div>
-        <label className="block text-white/70 text-sm mb-2 font-medium">
+        <label className={etiqueta}>
           ¿Los invitados pueden indicar acompañantes al confirmar?
         </label>
         <div className="grid grid-cols-2 gap-3">

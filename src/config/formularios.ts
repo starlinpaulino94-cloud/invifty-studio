@@ -333,7 +333,7 @@ const bRsvp = (descripcion = "Configura cómo confirmarán tus invitados."): Blo
     id: "config_rsvp",
     tipo: "rsvp",
     titulo: "Configuremos tu RSVP",
-    subtitulo: "Las confirmaciones te llegarán organizadas por WhatsApp.",
+    subtitulo: "Tú eliges cómo recibir las confirmaciones: por WhatsApp o en tu panel de Invifty.",
   }],
 });
 
