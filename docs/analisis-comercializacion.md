@@ -53,7 +53,7 @@ planes que se parecen entre sí, cortesías sin registro).
 | Punto | Cómo | Archivo |
 |---|---|---|
 | Formulario del cliente | Cada bloque de preguntas tiene `desdePlan` | `src/config/formularios.ts` |
-| Límite de fotos | 0 / 15 / sin límite | `src/lib/planes.ts` |
+| Límite de fotos | 1 / 5 / 10 / sin límite (Esencial, Popular, Premium, Luxury) | `src/lib/planes.ts` |
 | Vigencia | 3 / 6 / 9 / 12 meses | `src/lib/planes.ts` |
 | Galería colaborativa, mesa de regalos (página), recordatorios | Consultan el contrato en el servidor | `src/lib/capacidades.ts` y sus rutas |
 
@@ -79,7 +79,7 @@ planes que se parecen entre sí, cortesías sin registro).
 | Confirmación de asistencia (RSVP) | — | ✅ | ✅ | ✅ |
 | Historia | — | ✅ | ✅ | ✅ |
 | Música | — | ✅ | ✅ | ✅ |
-| Galería | — | 15 fotos | sin límite | sin límite |
+| Imágenes | 1 principal | 5 fotos | 10 fotos | sin límite |
 | Cronograma / programa del día | — | — | ✅ | ✅ |
 | Regalos y cuentas | — | — | ✅ | ✅ |
 | Video de portada | — | — | — | ✅ |

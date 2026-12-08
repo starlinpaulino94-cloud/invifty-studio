@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { limitar } from "@/lib/limite";
-import { LIMITE_FOTOS } from "@/lib/planes";
-import { Plan } from "@/lib/tipos";
+import { contratoDePedido } from "@/lib/capacidades";
+import { mensajeLimiteFotos } from "@/lib/limite-fotos";
 import { generarDerivados } from "@/lib/imagenes";
 import {
   BUCKET, borrarArchivo, listarArchivos, rutaMiniatura, rutaOriginal, rutaWeb, urlsDeFoto,
@@ -67,14 +67,14 @@ export async function POST(
   }
 
   // Límite de fotos según el plan (los videos cuentan aparte, máx. 1)
-  const limite = LIMITE_FOTOS[pedido.plan as Plan];
+  const limite = contratoDePedido(pedido).limiteFotos;
   const existentes = await listarArchivos(supabase, pedido.id, 500);
   const cantidadImagenes = existentes.filter((a) => !a.esVideo).length;
 
   const archivoEsVideo = archivo.type.startsWith("video/");
   if (!archivoEsVideo && Number.isFinite(limite) && cantidadImagenes >= limite) {
     return NextResponse.json(
-      { error: `Tu plan permite hasta ${limite} fotos. Elimina alguna para subir otra.` },
+      { error: mensajeLimiteFotos(limite) },
       { status: 400 }
     );
   }

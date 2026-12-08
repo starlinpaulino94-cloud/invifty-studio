@@ -89,7 +89,13 @@ test("cada plan pregunta más que el anterior, en todos los eventos", () => {
     const n = PLANES.map((p) => construirFormulario(tipo, p).length);
     assert.ok(n[0] < n[1] && n[1] < n[2] && n[2] <= n[3], `${tipo}: ${n.join(" < ")}`);
     const ids = PLANES.map((p) => new Set(construirFormulario(tipo, p).map((b) => b.id)));
-    for (let i = 0; i < 3; i++) for (const id of ids[i]) assert.ok(ids[i + 1].has(id), `${tipo}: el plan siguiente pierde «${id}»`);
+    for (let i = 0; i < 3; i++) {
+      for (const id of ids[i]) {
+        // La imagen principal de Esencial la reemplaza la galería de Popular (su primera foto es la portada).
+        if (id === "foto_principal") { assert.ok(ids[i + 1].has("fotos"), `${tipo}: el plan siguiente no pide fotos`); continue; }
+        assert.ok(ids[i + 1].has(id), `${tipo}: el plan siguiente pierde «${id}»`);
+      }
+    }
   }
 });
 
@@ -464,6 +470,19 @@ test("la comunión y el aniversario respetan el plan igual que el resto: Esencia
     const premium = new Set(construirFormulario(t, "premium").flatMap((b) => b.preguntas.map((p) => p.id)));
     for (const esperada of ["config_rsvp", "mesa_regalos", "hitos_dia", "personas_especiales", "vestimenta_colores"]) {
       assert.ok(premium.has(esperada), `${t}/premium no pregunta ${esperada}`);
+    }
+  }
+});
+
+test("Esencial pide UNA imagen principal; Popular y Premium piden la galería, no la principal", () => {
+  for (const tipo of TIPOS) {
+    const preguntas = (p: Plan) => construirFormulario(tipo, p).flatMap((b) => b.preguntas);
+    const principal = preguntas("esencial").find((q) => q.id === "foto_principal");
+    assert.ok(principal, `${tipo}/esencial no pide la imagen principal`);
+    assert.equal(principal!.maxArchivos, 1);
+    for (const plan of ["popular", "premium"] as Plan[]) {
+      assert.ok(!preguntas(plan).some((q) => q.id === "foto_principal"), `${tipo}/${plan} pide la imagen principal además de la galería`);
+      assert.ok(preguntas(plan).some((q) => q.id === "fotos_evento"), `${tipo}/${plan} no pide la galería`);
     }
   }
 });

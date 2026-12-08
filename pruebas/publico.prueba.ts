@@ -60,10 +60,12 @@ test("nada interno viaja en el catálogo público", () => {
 });
 
 test("Infinity no viaja en JSON: el sin-límite sale como null", () => {
+  const luxury = catalogoPublico().planes.find((p) => p.id === "luxury")!;
+  assert.equal(luxury.limiteFotos, null);
   const premium = catalogoPublico().planes.find((p) => p.id === "premium")!;
-  assert.equal(premium.limiteFotos, null);
+  assert.equal(premium.limiteFotos, 10);
   const esencial = catalogoPublico().planes.find((p) => p.id === "esencial")!;
-  assert.equal(esencial.limiteFotos, 0);
+  assert.equal(esencial.limiteFotos, 1);
 });
 
 test("revisiones sin decidir no se anuncian", () => {
