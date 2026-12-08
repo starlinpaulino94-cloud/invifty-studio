@@ -18,6 +18,8 @@ test("cada demo apunta a una plantilla, un logo y un WhatsApp que existen", () =
   for (const d of DEMOS_AGENCIAS) {
     assert.match(d.slug, /^[a-z0-9-]+$/, `slug raro: ${d.slug}`);
     assert.ok(PLANTILLAS.some((p) => p.id === d.plantilla), `${d.slug}: plantilla inexistente`);
+    // Una demo sin datos de contacto (agencia que aún no los entregó) no lleva créditos.
+    if (!d.creditos) continue;
     assert.ok(existsSync(`public${d.creditos.logo}`), `${d.slug}: falta el logo ${d.creditos.logo}`);
     assert.ok(enlaceWhatsApp(d.creditos.whatsapp), `${d.slug}: WhatsApp inválido`);
   }
@@ -31,7 +33,7 @@ test("ningún texto de una demo nombra a Invifty", () => {
 
 test("Studio Party by YIM: los datos son los que mandó la agencia", () => {
   const d = demoDeAgencia("studio-party-by-yim");
-  assert.ok(d);
+  assert.ok(d?.creditos);
   assert.equal(d.creditos.nombre, "Studio Party by YIM · Bodas & Eventos");
   assert.equal(enlaceWhatsApp(d.creditos.whatsapp), "https://wa.me/18299104199");
   assert.equal(d.creditos.telefono, "829-910-4199");

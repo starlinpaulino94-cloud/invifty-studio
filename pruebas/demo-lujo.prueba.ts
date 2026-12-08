@@ -16,7 +16,8 @@ import { revisarCodigo } from "@/lib/codigo";
  */
 
 const logo = "data:image/png;base64,AAAA";
-const yim = DEMOS_AGENCIAS.find((d) => d.slug === "studio-party-by-yim")!;
+const demoYim = DEMOS_AGENCIAS.find((d) => d.slug === "studio-party-by-yim")!;
+const yim = { ...demoYim, creditos: demoYim.creditos!, logoDataUri: demoYim.logoDataUri! };
 const html = htmlDemoLujo({ creditos: yim.creditos, logoDataUri: logo, para: "Familia Pérez", hoy: new Date("2026-12-07T12:00:00Z") });
 
 test("no nombra a la plataforma en ninguna parte visible (ni con el logo real)", () => {

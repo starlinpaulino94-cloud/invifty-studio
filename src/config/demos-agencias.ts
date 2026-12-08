@@ -22,18 +22,20 @@ export interface DemoAgencia {
   /** Lo que va en la dirección: /demo/<slug>. */
   slug: string;
   /**
-   * "lujo": la invitación a medida de escaparate (lib/demo-lujo), la que se le
-   * manda a las agencias. "plantilla": una plantilla del catálogo con datos de
-   * ejemplo (más sencilla; sirve para enseñar otro diseño).
+   * "lujo": la invitación de boda a medida de escaparate (lib/demo-lujo), la que
+   * se le manda a las agencias. "navidad": la del concierto navideño (lib/demo-navidad),
+   * sin créditos ni foto del anfitrión. "plantilla": una plantilla del catálogo
+   * con datos de ejemplo (más sencilla; sirve para enseñar otro diseño).
    */
-  diseno: "lujo" | "plantilla";
+  diseno: "lujo" | "plantilla" | "navidad";
   /** Plantilla del catálogo para el diseño "plantilla" (y para ?plantilla=). */
   plantilla: string;
   /** Tipo de evento de los datos de ejemplo del diseño "plantilla". */
   evento: TipoEvento;
-  creditos: CreditosAgencia;
+  /** Los créditos de la agencia (diseños "lujo" y "plantilla"). Sin ellos, la demo no lleva créditos. */
+  creditos?: CreditosAgencia;
   /** El logo como data URI: el diseño "lujo" lo lleva dentro del propio HTML. */
-  logoDataUri: string;
+  logoDataUri?: string;
 }
 
 export const DEMOS_AGENCIAS: DemoAgencia[] = [
@@ -52,6 +54,13 @@ export const DEMOS_AGENCIAS: DemoAgencia[] = [
       // zona: "…",        // tampoco: se omite
     },
     logoDataUri: LOGO_STUDIO_PARTY_YIM,
+  },
+  {
+    // Segunda agencia: aún sin datos de contacto, así que sin créditos.
+    slug: "concierto-navideno",
+    diseno: "navidad",
+    plantilla: "editorial",
+    evento: "otro",
   },
 ];
 

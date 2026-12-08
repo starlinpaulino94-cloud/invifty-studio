@@ -8,7 +8,8 @@ import { datosDeModelo, esTipoDeEvento, fotosDeModelo } from "@/config/modelos";
 import { PLANTILLAS } from "@/config/plantillas";
 import { demoDeAgencia } from "@/config/demos-agencias";
 import { urlFuentes } from "@/config/diseno";
-import { FOTOS_DEMO_LUJO, htmlDemoLujo, limpiarPara } from "@/lib/demo-lujo";
+import { FOTOS_DEMO_LUJO } from "@/lib/demo-lujo/index";
+import { htmlDeDemo } from "@/lib/demo-html";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,13 @@ export async function generateMetadata({ params }: { params: Promise<{ agencia: 
   const { agencia } = await params;
   const demo = demoDeAgencia(agencia);
   return {
-    title: demo
-      ? demo.diseno === "lujo"
+    title: !demo
+      ? "Invitación de muestra"
+      : demo.diseno === "lujo"
         ? "Isabella & Mateo — Nos casamos"
-        : `Invitación de muestra — ${demo.creditos.nombre}`
-      : "Invitación de muestra",
+        : demo.diseno === "navidad"
+          ? "Gran Concierto Navideño y Cena de Fin de Año"
+          : `Invitación de muestra — ${demo.creditos?.nombre ?? ""}`.replace(/ — $/, ""),
     // Sin esto heredaría la descripción del layout, que nombra a la plataforma.
     description: "Invitación digital de muestra.",
     robots: { index: false, follow: false },
@@ -45,6 +48,7 @@ async function origenDePeticion(): Promise<string> {
  *
  * Diseño "lujo" (el que se manda): la invitación a medida de lib/demo-lujo.
  * `?para=Familia Pérez` la personaliza con el nombre del invitado.
+ * Diseño "navidad": el concierto navideño de lib/demo-navidad (sin créditos).
  *
  * Diseño "plantilla": una plantilla del catálogo; ?plantilla= y ?evento=
  * permiten enseñar otro diseño sin tocar nada.
@@ -61,11 +65,16 @@ export default async function DemoDeAgencia({
   const demo = demoDeAgencia(agencia);
   if (!demo) notFound();
 
-  if (demo.diseno === "lujo") {
+  const html = htmlDeDemo(demo, q.para);
+  if (html) {
     const origen = await origenDePeticion();
-    const html = htmlDemoLujo({ creditos: demo.creditos, logoDataUri: demo.logoDataUri, para: limpiarPara(q.para) });
-    const datos = { ...datosDeModelo("boda", "editorial", "popular"), titulo: "Isabella & Mateo" };
-    const fotos = FOTOS_DEMO_LUJO.map((n) => ({ nombre: `${n}.webp`, url: `${origen}/muestra/${n}.webp` }));
+    const esLujo = demo.diseno === "lujo";
+    const datos = {
+      ...datosDeModelo("boda", "editorial", "popular"),
+      titulo: esLujo ? "Isabella & Mateo" : "Gran Concierto Navideño",
+    };
+    // La demo de lujo usa las fotos de la muestra; la navideña no lleva ninguna: su foto la sube el pedido.
+    const fotos = esLujo ? FOTOS_DEMO_LUJO.map((n) => ({ nombre: `${n}.webp`, url: `${origen}/muestra/${n}.webp` })) : [];
     return (
       <ProveedorInvitacion slug="" esBorrador>
         <CodigoPropio html={html} datos={datos} fotos={fotos} />
