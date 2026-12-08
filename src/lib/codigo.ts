@@ -220,6 +220,56 @@ export function inyectarPuente(html: string): string {
   return cierre.test(html) ? html.replace(cierre, `${PUENTE}\n</body>`) : html + PUENTE;
 }
 
+/* ============================================================
+   MÚSICA DE UNA INVITACIÓN DE CÓDIGO PROPIO
+   ============================================================ */
+
+/**
+ * ¿El HTML ya trae su propia música? Los diseños que la llevan la cargan con
+ * `__xvMusica("…")` (ver lib/fotos-codigo.ts), que es lo que se cambia desde el
+ * panel. Si ya la trae, NO se añade un segundo reproductor encima.
+ */
+export function tieneMusicaPropia(html: string): boolean {
+  return /__xvMusica\(/.test(html);
+}
+
+/**
+ * Un botón flotante de música para un HTML que no trae la suya: abajo a la
+ * derecha, activa y pausa la canción, y la empieza sola con el primer toque en
+ * cualquier parte (el navegador no deja sonar nada sin un gesto de la persona).
+ * Va dentro del iframe aislado: solo toca su propio documento.
+ */
+function botonDeMusica(url: string): string {
+  // En un <script> una dirección con «</» cerraría la etiqueta antes de tiempo.
+  const direccion = JSON.stringify(url).replace(/</g, "\\u003c");
+  return `<script>(function(){
+  var URL_MUSICA=${direccion};
+  var audio=new Audio(URL_MUSICA);audio.loop=true;audio.preload="none";
+  var btn=document.createElement("button");
+  btn.type="button";btn.setAttribute("aria-label","Activar o pausar la música");
+  btn.style.cssText="position:fixed;right:14px;bottom:14px;z-index:2147483000;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,22,.72);color:#fff;font:20px/1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:0";
+  function pintar(){btn.textContent=audio.paused?"\u266A":"\u275A\u275A";btn.style.opacity=audio.paused?".75":"1"}
+  function alternar(){if(audio.paused){audio.play().catch(function(){})}else{audio.pause()}}
+  audio.addEventListener("play",pintar);audio.addEventListener("pause",pintar);
+  btn.addEventListener("click",function(e){e.stopPropagation();alternar()});
+  var empezo=false;
+  function primerToque(){if(empezo)return;empezo=true;audio.play().catch(function(){})}
+  document.addEventListener("pointerdown",function(e){if(e.target!==btn)primerToque()},{once:true});
+  pintar();document.body.appendChild(btn);
+})();<\/script>`;
+}
+
+/**
+ * Añade el botón de música a un HTML que NO trae la suya. Solo se llama con una
+ * dirección real (http/https): un marcador sin resolver o un valor raro no suena.
+ */
+export function inyectarMusica(html: string, url: string): string {
+  if (!html.trim() || !/^https?:\/\//i.test(url) || tieneMusicaPropia(html)) return html;
+  const boton = botonDeMusica(url);
+  const cierre = /<\/body\s*>/i;
+  return cierre.test(html) ? html.replace(cierre, () => `${boton}\n</body>`) : html + boton;
+}
+
 /** Lo que el código pegado manda al confirmar. */
 export interface MensajeRsvp {
   canal: typeof CANAL;

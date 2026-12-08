@@ -6,6 +6,7 @@ import { ProveedorInvitacion } from "@/components/invitacion/base/Contexto";
 import { conVideoDePortada, ordenarFotos } from "@/lib/fotos";
 import { urlFuentes } from "@/config/diseno";
 import { esInvitacionDeCodigo } from "@/lib/codigo";
+import { resolverMarcadorDeMedio } from "@/lib/codigo-medios";
 import CodigoPropio from "@/components/invitacion/CodigoPropio";
 import { EFECTOS_POR_DEFECTO } from "@/lib/tipos";
 import type { DatosInvitacion, FotoInvitacion } from "@/lib/tipos";
@@ -99,9 +100,14 @@ export default function VistaPreviaEnVivo({
    * abrirlo para llegar al texto, y en este modo el clic no lo abre. Al
    * apagarlo vuelve tal cual estaba.
    */
-  const datosPrevia: DatosInvitacion = editando
+  const datosBase: DatosInvitacion = editando
     ? { ...datos, efectos: { ...EFECTOS_POR_DEFECTO, ...(datos.efectos ?? {}), sobre: false } }
     : datos;
+  // La canción subida desde el panel se guarda como marcador {{MEDIO_…}}: aquí se cambia
+  // por su dirección real (o se quita si todavía no hay dirección para ella).
+  const datosPrevia: DatosInvitacion = datosBase.musicaUrl
+    ? { ...datosBase, musicaUrl: resolverMarcadorDeMedio(datosBase.musicaUrl, archivosCodigo ?? {}) }
+    : datosBase;
 
   // Se compone igual que la página pública para que la vista previa no
   // mienta: mismo orden y el video de portada por delante si está activo.

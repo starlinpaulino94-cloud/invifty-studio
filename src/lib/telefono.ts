@@ -41,3 +41,17 @@ export function problemaDeTelefono(escrito: string): string | null {
   }
   return null;
 }
+
+/**
+ * El WhatsApp de un cliente es OPCIONAL: un pedido puede nacer solo con el
+ * nombre. Vacío (o solo espacios) = «sin número» (`null`, nunca ''), porque en
+ * la base dos '' chocarían en el índice único y varios NULL conviven. Si SÍ
+ * se escribió algo, tiene que ser un número de verdad: es mejor avisar que
+ * guardar «829-45» como si fuera un contacto.
+ */
+export function leerTelefonoOpcional(escrito: string): { telefono: string | null } | { error: string } {
+  if (!(escrito ?? "").trim()) return { telefono: null };
+  const problema = problemaDeTelefono(escrito);
+  if (problema) return { error: problema };
+  return { telefono: normalizarTelefono(escrito) };
+}

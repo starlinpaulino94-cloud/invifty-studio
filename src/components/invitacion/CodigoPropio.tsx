@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import {
-  ATRIBUTOS_SANDBOX, CANAL, aplicarMarcadores, esMensajeRsvp, inyectarPuente,
+  ATRIBUTOS_SANDBOX, CANAL, aplicarMarcadores, esMensajeRsvp, inyectarMusica, inyectarPuente,
 } from "@/lib/codigo";
 import { fechaLarga } from "@/lib/fechas";
 import { aplicarCampos } from "@/lib/plantilla-html";
@@ -54,14 +54,16 @@ export default function CodigoPropio({
     ? { seccionDisponible: (id: string) => seccionesDisponibles.includes(id) }
     : undefined;
 
-  const contenido = inyectarPuente(
-    aplicarMarcadores(aplicarCampos(html ?? "", datos.plantillaHtml, datos, opcionesDePlan), {
-      fotos,
-      archivos,
-      titulo: datos.titulo,
-      fecha: datos.fechaEvento ? fechaLarga(datos.fechaEvento) : "",
-    })
-  );
+  const base = aplicarMarcadores(aplicarCampos(html ?? "", datos.plantillaHtml, datos, opcionesDePlan), {
+    fotos,
+    archivos,
+    titulo: datos.titulo,
+    fecha: datos.fechaEvento ? fechaLarga(datos.fechaEvento) : "",
+  });
+  // La canción que se subió desde el panel: si el HTML no trae su propia música, se le
+  // añade un botón flotante para activarla (si ya la trae, se cambia ahí, sin duplicar).
+  const direccionMusica = datos.efectos?.musica ? (datos.musicaUrl ?? "") : "";
+  const contenido = inyectarPuente(direccionMusica ? inyectarMusica(base, direccionMusica) : base);
 
   useEffect(() => {
     const alRecibir = async (evento: MessageEvent) => {

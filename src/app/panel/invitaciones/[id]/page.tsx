@@ -16,6 +16,7 @@ import { BUCKET, HORAS_FIRMA, listarArchivos, urlsDeFoto } from "@/lib/fotos";
 import { urlBase as resolverUrlBase } from "@/lib/url";
 import { aplicarCampos } from "@/lib/plantilla-html";
 import { urlsDeMedios } from "@/lib/codigo-medios-servidor";
+import { esMarcadorDeMedio } from "@/lib/codigo-medios";
 import { ArrowLeft, Link2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -86,10 +87,13 @@ export default async function PaginaEditorInvitacion({
   const video = archivoVideo ? await urlsDeFoto(admin, pedido.id, archivoVideo) : undefined;
 
   // Archivos que el código propio lleva alojados aparte ({{MEDIO_…}}), para la vista previa.
+  // También la canción subida para la invitación (marcador en `datos.musicaUrl`), sea o no de código.
   const archivosCodigo = await urlsDeMedios(
     admin,
     pedido.id,
-    aplicarCampos(invitacion.codigo_html ?? "", invitacion.datos?.plantillaHtml, invitacion.datos)
+    aplicarCampos(invitacion.codigo_html ?? "", invitacion.datos?.plantillaHtml, invitacion.datos) +
+      " " +
+      (esMarcadorDeMedio(invitacion.datos?.musicaUrl) ? invitacion.datos.musicaUrl : "")
   );
 
   // El ciclo de revisión con el cliente: versiones enviadas, su estado y

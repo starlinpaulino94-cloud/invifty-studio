@@ -8,6 +8,11 @@ import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import ConceptosIA from "./ConceptosIA";
 import ArteIA from "./ArteIA";
 import PersonalizarPlantilla from "./PersonalizarPlantilla";
+import MusicaDeLaInvitacion from "./MusicaDeLaInvitacion";
+import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
+import { conMusicaCambiada, musicaDelCodigo } from "@/lib/fotos-codigo";
+import { tieneMusicaPropia } from "@/lib/codigo";
+import { esMarcadorDeMedio } from "@/lib/codigo-medios";
 import BibliotecaPlantillas, { type PlantillaAplicada } from "./BibliotecaPlantillas";
 import PanelSeccionesPlan from "./PanelSeccionesPlan";
 import { contratoDePedido } from "@/lib/capacidades";
@@ -248,6 +253,35 @@ export default function EditorInvitacion({
         error: `No se pudo subir el archivo: ${(e instanceof Error ? e.message : String(e)).slice(0, 160)}.`,
       };
     }
+  };
+
+  /**
+   * Sube la canción elegida desde la computadora para toda invitación: queda alojada
+   * aparte y en `datos.musicaUrl` solo su marcador. Devuelve el error, o null si salió bien.
+   */
+  const subirMusica = async (dataUri: string): Promise<string | null> => {
+    if (!puedeEncender("musica", true)) return "La música de fondo no está incluida en este plan.";
+    const r = await alojarParaCampo(`<audio src="${dataUri}"></audio>`);
+    if (!r.ok) return r.error;
+    const marcador = /\{\{\s*MEDIO_[0-9A-F]{16}\s*\}\}/.exec(r.html)?.[0];
+    if (!marcador) {
+      return "El audio es demasiado corto o pequeño para subirse como canción. Prueba con la pista completa.";
+    }
+    set("musicaUrl", marcador.replace(/\s/g, ""));
+    setEfecto("musica", true);
+    return null;
+  };
+
+  /** Cambia la canción de un HTML que ya la carga con `__xvMusica("…")`. */
+  const cambiarMusicaDelCodigo = async (dataUri: string): Promise<string | null> => {
+    const r = await alojarParaCampo(`<audio src="${dataUri}"></audio>`);
+    if (!r.ok) return r.error;
+    const marcador = /\{\{\s*MEDIO_[0-9A-F]{16}\s*\}\}/.exec(r.html)?.[0]?.replace(/\s/g, "");
+    if (!marcador) return "El audio es demasiado corto o pequeño para subirse como canción.";
+    const nuevo = conMusicaCambiada(codigoHtml, marcador);
+    if (!nuevo) return "No se pudo cambiar la canción en el código de la invitación.";
+    setCodigoHtml(nuevo);
+    return null;
   };
 
   /** Una plantilla guardada, aplicada al editor: se revisa y se guarda como siempre. */
@@ -709,6 +743,37 @@ export default function EditorInvitacion({
         />
       )}
 
+      {/* La canción también se sube desde la computadora en una invitación de código propio. */}
+      {esCodigo &&
+        (musicaDelCodigo(codigoHtml) ? (
+          <PanelMusicaPlantilla codigo={codigoHtml} archivos={archivosCodigo} alCambiar={cambiarMusicaDelCodigo} />
+        ) : (
+          !tieneMusicaPropia(codigoHtml) && (
+            <Tarjeta titulo="Música de fondo">
+              <p className="text-xs text-gray-500 mb-3">
+                Este diseño no trae música. Si subes una canción, se le añade un botón flotante ♪ para que el invitado la active.
+              </p>
+              <Interruptor
+                icono={<Music className="w-4 h-4 text-[#D4AF37]" />}
+                titulo="Música de fondo"
+                detalle="Botón flotante para activar el sonido."
+                activo={efectos.musica}
+                onChange={(v) => setEfecto("musica", v)}
+              />
+              {efectos.musica && (
+                <div className="mt-3">
+                  <MusicaDeLaInvitacion
+                    musicaUrl={datos.musicaUrl}
+                    archivos={archivosCodigo}
+                    alSubir={subirMusica}
+                    alQuitar={() => set("musicaUrl", "")}
+                  />
+                </div>
+              )}
+            </Tarjeta>
+          )
+        ))}
+
       {!esCodigo && (<>
       <Tarjeta titulo="Paleta de colores">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -816,16 +881,23 @@ export default function EditorInvitacion({
           />
           {efectos.musica && (
             <div className="pl-1">
-              <label className={label}>Enlace directo al audio (.mp3)</label>
-              <input
-                value={datos.musicaUrl ?? ""}
-                onChange={(e) => set("musicaUrl", e.target.value)}
-                className={input}
-                placeholder="https://…/cancion.mp3"
+              <MusicaDeLaInvitacion
+                musicaUrl={datos.musicaUrl}
+                archivos={archivosCodigo}
+                alSubir={subirMusica}
+                alQuitar={() => set("musicaUrl", "")}
               />
-              <p className="text-[11px] text-gray-400 mt-1.5">
-                Sube el archivo a Supabase Storage (o a cualquier hosting) y pega aquí el enlace directo.
-              </p>
+              {!esMarcadorDeMedio(datos.musicaUrl) && (
+                <>
+                  <label className={`${label} mt-4`}>…o pega un enlace directo al audio (.mp3)</label>
+                  <input
+                    value={datos.musicaUrl ?? ""}
+                    onChange={(e) => set("musicaUrl", e.target.value)}
+                    className={input}
+                    placeholder="https://…/cancion.mp3"
+                  />
+                </>
+              )}
             </div>
           )}
         </div>

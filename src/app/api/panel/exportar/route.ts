@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
         .order("id")
     );
     type Fila = {
-      nombre: string; telefono: string; email: string | null;
+      nombre: string; telefono: string | null; email: string | null;
       como_nos_conocio: string | null; creado_en: string;
     };
     const columnas: ColumnaCsv<Fila>[] = [
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
       creado_en: string; tipo_evento: string; plan: string; estado: string;
       precio: number; fecha_evento: string | null; fecha_entrega: string | null;
       fecha_vencimiento: string | null;
-      clientes: { nombre: string; telefono: string } | null;
+      clientes: { nombre: string; telefono: string | null } | null;
     };
     const columnas: ColumnaCsv<Fila>[] = [
       { titulo: "Creado", valor: (p) => p.creado_en?.slice(0, 10) },

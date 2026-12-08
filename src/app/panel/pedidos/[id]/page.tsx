@@ -333,14 +333,20 @@ export default async function FichaPedido({
               />
             </div>
             <div className="flex flex-wrap gap-3 mt-3 text-xs text-gray-600">
-              <a
-                href={`https://wa.me/${cliente.telefono}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 hover:text-[#0D0D0F] font-medium"
-              >
-                <Phone className="w-3.5 h-3.5 text-[#D4AF37]" /> {cliente.telefono}
-              </a>
+              {cliente.telefono ? (
+                <a
+                  href={`https://wa.me/${cliente.telefono}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-[#0D0D0F] font-medium"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#D4AF37]" /> {cliente.telefono}
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-gray-400">
+                  <Phone className="w-3.5 h-3.5" /> Sin WhatsApp · puedes añadirlo en «Editar cliente»
+                </span>
+              )}
               {cliente.email && (
                 <span className="inline-flex items-center gap-1.5">
                   <Mail className="w-3.5 h-3.5 text-[#D4AF37]" /> {cliente.email}

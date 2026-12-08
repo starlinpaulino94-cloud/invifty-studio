@@ -73,8 +73,8 @@ export function EditarCliente({ cliente }: { cliente: Cliente }) {
           <input name="nombre" required defaultValue={cliente.nombre} className={campo} />
         </div>
         <div>
-          <label className={etiqueta}>Teléfono (WhatsApp)</label>
-          <input name="telefono" required defaultValue={cliente.telefono} className={campo} />
+          <label className={etiqueta}>Teléfono (WhatsApp) <span className="font-normal text-gray-400">(opcional)</span></label>
+          <input name="telefono" inputMode="tel" defaultValue={cliente.telefono ?? ""} className={campo} />
         </div>
         <div>
           <label className={etiqueta}>Correo</label>

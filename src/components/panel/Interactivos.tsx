@@ -102,7 +102,8 @@ export function BotonMensajeWhatsApp({
 }: {
   pedidoId: string;
   mensaje: string;
-  telefono: string;
+  /** Sin número no hay a quién abrirle el chat: queda solo «copiar el mensaje». */
+  telefono: string | null;
 }) {
   const [copiado, setCopiado] = useState(false);
   const [, startTransition] = useTransition();
@@ -114,7 +115,8 @@ export function BotonMensajeWhatsApp({
     startTransition(() => marcarFormularioEnviado(pedidoId));
   };
 
-  const urlWhatsApp = `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
+  // Con número abre el chat de ese cliente; sin él, WhatsApp deja elegir el contacto.
+  const urlWhatsApp = `https://wa.me/${telefono ?? ""}?text=${encodeURIComponent(mensaje)}`;
 
   return (
     <div className="flex flex-wrap gap-2">

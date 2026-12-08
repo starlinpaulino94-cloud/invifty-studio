@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+
 import path from "node:path";
 
 import { esErrorDeNavegacion, esErrorDeUsuario, mensajeParaPersona } from "@/lib/errores-formulario";
-import { problemaDeTelefono } from "@/lib/telefono";
+import { leerTelefonoOpcional, problemaDeTelefono } from "@/lib/telefono";
 
 const raiz = path.resolve(import.meta.dirname, "..");
 
@@ -71,4 +72,37 @@ test("el alta de pedidos usa la puerta que devuelve el error, no la que lo lanza
   const puerta = /export async function crearPedidoDesdeFormulario[\s\S]*?\n\}\n/.exec(acciones)?.[0] ?? "";
   assert.match(puerta, /esErrorDeNavegacion\(e\)\) throw e/, "se tragaría el redirect y el pedido creado no abriría su ficha");
   assert.match(puerta, /return \{ error: mensajeParaPersona\(e\) \}/);
+});
+
+/* ---- WhatsApp opcional ---- */
+
+test("whatsapp opcional: vacío es «sin número» (null, nunca '')", () => {
+  assert.deepEqual(leerTelefonoOpcional(""), { telefono: null });
+  assert.deepEqual(leerTelefonoOpcional("   "), { telefono: null });
+  assert.deepEqual(leerTelefonoOpcional("\n\t"), { telefono: null });
+});
+
+test("whatsapp opcional: si se escribe, se normaliza y se valida", () => {
+  assert.deepEqual(leerTelefonoOpcional("829-451-5842"), { telefono: "18294515842" });
+  assert.deepEqual(leerTelefonoOpcional("(809) 555 0101"), { telefono: "18095550101" });
+  assert.deepEqual(leerTelefonoOpcional("+1 829 451 5842"), { telefono: "18294515842" });
+  const corto = leerTelefonoOpcional("829-45");
+  assert.ok("error" in corto && /faltan números/.test(corto.error));
+  const letras = leerTelefonoOpcional("no tengo");
+  assert.ok("error" in letras && /ningún número/.test(letras.error));
+});
+
+test("el alta de pedidos no pide WhatsApp ni en el formulario ni en el servidor", () => {
+  const campo = readFileSync(path.join(raiz, "src/components/panel/CampoCliente.tsx"), "utf8");
+  assert.doesNotMatch(campo, /name="telefono"[^>]*required/, "el campo del WhatsApp volvió a ser obligatorio");
+  assert.match(campo, /WhatsApp[\s\S]{0,80}opcional/);
+
+  const ficha = readFileSync(path.join(raiz, "src/components/panel/EditarFicha.tsx"), "utf8");
+  assert.doesNotMatch(ficha, /name="telefono"[^>]*required/);
+
+  const acciones = readFileSync(path.join(raiz, "src/lib/acciones.ts"), "utf8");
+  assert.doesNotMatch(acciones, /!nombre \|\| !telefono/, "el servidor volvió a exigir el WhatsApp");
+  assert.match(acciones, /leerTelefonoOpcional\(String\(formData\.get\("telefono"\)/);
+  // Sin número no se busca un cliente existente (se compararía contra NULL y juntaría a desconocidos).
+  assert.match(acciones, /if \(telefono\) \{\s*const \{ data \} = await supabase\.from\("clientes"\)/);
 });
