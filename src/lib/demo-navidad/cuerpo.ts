@@ -15,8 +15,6 @@ const ICONO = {
   musica: SVG(`<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>`),
   cena: SVG(`<path d="M6 3v7a2 2 0 0 0 2 2v9M10 3v7a2 2 0 0 1-2 2M8 3v9"/><path d="M17 3c-2 1.500-3 4-3 7 0 1.500 1 2.500 3 2.500V21"/>`),
   persona: SVG(`<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>`),
-  sonidoOff: SVG(`<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/><path d="M3 3l18 18"/>`, 'class="off"'),
-  sonidoOn: SVG(`<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>`, 'class="on"'),
 };
 
 export const CUERPO = String.raw`
@@ -30,12 +28,10 @@ export const CUERPO = String.raw`
   <p class="intro-tit">Estás invitado</p>
   <p class="intro-sub oro script">Gran Concierto Navideño</p>
   <div class="intro-actions">
-    <button class="btn btn-oro" id="abrirMusica" type="button">Abrir con música</button>
-    <button class="link-suave" id="abrirSilencio" type="button">Abrir en silencio</button>
+    <button class="btn btn-oro" id="abrir" type="button">Abrir invitación</button>
   </div>
 </div>
 
-<button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Música de fondo">${ICONO.sonidoOff}${ICONO.sonidoOn}</button>
 <a class="pill fab" id="fab" href="#confirmar">Confirmar asistencia</a>
 
 <main>

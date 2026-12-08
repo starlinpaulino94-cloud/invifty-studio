@@ -53,10 +53,10 @@ test("cumple el contrato de la plataforma y respeta el movimiento reducido", () 
   assert.deepEqual(revisarCodigo(html).filter((a) => a.tipo === "error"), []);
 });
 
-test("la música nunca arranca sola", () => {
-  assert.match(html, /aria-pressed="false"/);
-  assert.match(html, /abrirMusica'\)\.addEventListener\('click'/);
-  assert.doesNotMatch(html, /\.play\(\)|<audio/);
+test("no tiene sonido de ningún tipo", () => {
+  assert.doesNotMatch(html, /AudioContext|webkitAudioContext|<audio|\.play\(\)|createOscillator/);
+  assert.doesNotMatch(html, /class="snd"|aria-label="Música/);
+  assert.match(html, /id="abrir"/);
 });
 
 test("la demo está registrada, sin créditos, y se exporta igual que se sirve", () => {
