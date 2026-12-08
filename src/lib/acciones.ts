@@ -1,6 +1,7 @@
 "use server";
 
-import { normalizarTelefono } from "@/lib/telefono";
+import { normalizarTelefono, problemaDeTelefono } from "@/lib/telefono";
+import { esErrorDeNavegacion, esErrorDeUsuario, mensajeParaPersona } from "./errores-formulario";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { crearClienteServidor } from "./supabase/servidor";
@@ -37,7 +38,11 @@ export async function crearPedido(formData: FormData) {
   const precio = Number(formData.get("precio") ?? 0);
   const notas = String(formData.get("notas") ?? "").trim() || null;
 
-  if (!nombre || !telefono) throw new Error("Nombre y teléfono son obligatorios");
+  // Qué corregir, dicho en claro: un «obligatorio» no ayuda cuando el campo trae algo
+  // (un nombre de espacios, un número corto) y el navegador lo dio por lleno.
+  if (!nombre) throw new Error("Escribe el nombre completo del cliente.");
+  const problemaTelefono = problemaDeTelefono(String(formData.get("telefono") ?? ""));
+  if (problemaTelefono) throw new Error(problemaTelefono);
 
   // El canal es obligatorio y se valida AQUÍ, no solo en el formulario: sin él
   // el reporte de canales no sabría de dónde vino este cliente.
@@ -152,6 +157,25 @@ export async function crearPedido(formData: FormData) {
 
   revalidatePath("/panel");
   redirect(`/panel/pedidos/${pedido.id}?nuevo=1`);
+}
+
+/**
+ * La puerta del FORMULARIO de «Crear pedido»: igual que `crearPedido`, pero lo
+ * que quien escribe puede corregir (un dato, un WhatsApp que ya es de otra
+ * persona, un permiso) vuelve como `{ error }` para mostrarlo dentro del
+ * formulario, sin perder lo escrito. Si todo sale bien, redirige a la ficha del
+ * pedido (el redirect se deja pasar: es la navegación, no un error).
+ */
+export async function crearPedidoDesdeFormulario(formData: FormData): Promise<{ error: string }> {
+  try {
+    await crearPedido(formData);
+  } catch (e) {
+    if (esErrorDeNavegacion(e)) throw e;
+    // Lo corregible se muestra; un fallo del sistema además se anota para revisarlo.
+    if (!esErrorDeUsuario(e)) registrarError("pedidos", e, { paso: "crear" });
+    return { error: mensajeParaPersona(e) };
+  }
+  return { error: "No se pudo completar. Inténtalo de nuevo." };
 }
 
 /**

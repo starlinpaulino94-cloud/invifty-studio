@@ -22,3 +22,22 @@ export function normalizarTelefono(t: string): string {
 export function telefonoValido(normalizado: string): boolean {
   return /^\d{10,15}$/.test(normalizado);
 }
+
+/**
+ * Qué le falta o le sobra a un WhatsApp escrito a mano, dicho en claro, o null
+ * si está bien. Sirve para avisar en el formulario QUÉ corregir, en vez de un
+ * «obligatorio» que no ayuda cuando el campo trae algo (letras, un número corto).
+ */
+export function problemaDeTelefono(escrito: string): string | null {
+  const crudo = (escrito ?? "").trim();
+  if (!crudo) return "Escribe el WhatsApp del cliente.";
+  const digitos = normalizarTelefono(crudo);
+  if (!digitos) return `El WhatsApp «${crudo.slice(0, 30)}» no tiene ningún número. Escríbelo así: 809-555-0101.`;
+  if (!telefonoValido(digitos)) {
+    const n = digitos.length;
+    return n < 10
+      ? `Al WhatsApp le faltan números: tiene ${n} y necesita al menos 10 (por ejemplo 809-555-0101).`
+      : `El WhatsApp tiene ${n} números y es demasiado largo (máximo 15, con el código del país).`;
+  }
+  return null;
+}
