@@ -47,7 +47,7 @@ Botón en la ficha de la agencia → `/agencia/ver/<id>`. Muestra las mismas pan
 
 - **Colaboradores de la agencia (6.11):** opcional y depende de la decisión 0.6; las tablas ya tienen `rol` y `permisos` para añadirlos sin cambiar ninguna política. No se construyó.
 - **El acuerdo de uso con aceptación registrada (0.5 / 8.3):** está en borrador a la espera de revisión legal. El portal **no** lo exige todavía para entrar.
-- **Número de WhatsApp de soporte:** `src/config/contacto.ts` usa el mismo WhatsApp comercial de la web (+1 809 269 3214). Si algún día se deja vacío, el portal vuelve a decir «el WhatsApp con el que te contactamos».
+- **Número de WhatsApp de soporte:** `src/config/contacto.ts` usa el mismo WhatsApp comercial de la web (+1 809 613 4260). Si algún día se deja vacío, el portal vuelve a decir «el WhatsApp con el que te contactamos».
 - **PDF del estado de cuenta:** se genera con «Imprimir / Guardar como PDF» del navegador (misma pantalla, sin menú), no con un PDF generado en el servidor.
 
 ---
