@@ -28,7 +28,7 @@ todo el mundo.
       "descripcion": "La invitación completa, con confirmaciones y fotos.",
       "precioDOP": 2500,
       "vigenciaMeses": 6,
-      "limiteFotos": 15,            // null = sin límite
+      "limiteFotos": 5,             // null = sin límite
       "capacidades": [ { "id": "rsvp", "nombre": "Confirmación de asistencia en línea" } ],
       "disponible": true
     }

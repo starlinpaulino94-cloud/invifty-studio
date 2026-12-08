@@ -52,7 +52,7 @@ export interface FichaPlan {
 }
 
 /** Cámbiala al editar el catálogo: es la versión que ve la web (ETag). */
-export const CATALOGO_ACTUALIZADO = "2026-12-03";
+export const CATALOGO_ACTUALIZADO = "2026-12-08";
 
 const cap = (id: string, nombre: string, estado: EstadoCapacidad = "activa"): Capacidad =>
   ({ id, nombre, estado });
@@ -82,33 +82,34 @@ const CON_RSVP: Capacidad[] = [
 export const CATALOGO: Record<Plan, FichaPlan> = {
   esencial: {
     nombre: "Esencial",
-    descripcion: "Toda la información del evento en un enlace elegante.",
+    descripcion: "Toda la información del evento en un enlace elegante, con una imagen principal.",
     precioDOP: 1200,
     vigenciaMeses: 3,
-    limiteFotos: 0,
+    // Desde 2026-12-08 (decisión comercial): Esencial 1 imagen (la principal), Popular 5, Premium 10.
+    limiteFotos: 1,
     revisiones: null,
-    capacidades: BASE,
+    capacidades: [...BASE, cap("foto_principal", "Una imagen principal")],
   },
   popular: {
     nombre: "Popular",
     descripcion: "La invitación completa, con confirmaciones y fotos.",
     precioDOP: 2500,
     vigenciaMeses: 6,
-    limiteFotos: 15,
+    limiteFotos: 5,
     revisiones: null,
-    capacidades: [...BASE, ...CON_RSVP, cap("galeria_15", "Galería de hasta 15 fotos")],
+    capacidades: [...BASE, ...CON_RSVP, cap("galeria_5", "Galería de hasta 5 fotos")],
   },
   premium: {
     nombre: "Premium",
-    descripcion: "Sin límites de fotos, con itinerario y mesa de regalos.",
+    descripcion: "Hasta 10 fotos, con itinerario y mesa de regalos.",
     precioDOP: 4000,
     vigenciaMeses: 9,
-    limiteFotos: Infinity,
+    limiteFotos: 10,
     revisiones: null,
     capacidades: [
       ...BASE,
       ...CON_RSVP,
-      cap("galeria_ilimitada", "Galería sin límite de fotos"),
+      cap("galeria_10", "Galería de hasta 10 fotos"),
       cap("cronograma", "Itinerario del evento"),
       cap("regalos", "Mesa de regalos y cuentas"),
       // Desde 2026-12-03 es real: una hoja imprimible con un QR por invitación

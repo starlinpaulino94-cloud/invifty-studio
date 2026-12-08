@@ -30,20 +30,20 @@ test("la foto captura el catálogo del momento", () => {
   assert.equal(foto.congelado_en, "2026-08-14T12:00:00.000Z");
   assert.equal(foto.precioDOP, CATALOGO.popular.precioDOP);
   assert.equal(foto.vigenciaMeses, CATALOGO.popular.vigenciaMeses);
-  assert.equal(foto.limiteFotos, 15);
+  assert.equal(foto.limiteFotos, 5, "Popular: hasta 5 fotos");
   assert.equal(foto.capacidades.length, CATALOGO.popular.capacidades.length);
 });
 
 test("Infinity viaja como null y vuelve como Infinity", () => {
   // JSON no sabe decir Infinity: en la base se guarda null y al leer
-  // vuelve a ser "sin límite". Si este viaje se rompe, un plan Premium
+  // vuelve a ser "sin límite". Si este viaje se rompe, un plan sin límite (Luxury)
   // pasa de fotos ilimitadas a CERO fotos en silencio.
-  const foto = snapshotDeContrato("premium", AHORA);
+  const foto = snapshotDeContrato("luxury", AHORA);
   assert.equal(foto.limiteFotos, null, "en la foto, sin límite = null");
 
   // El viaje real pasa por JSON (jsonb en la base).
   const guardada = JSON.parse(JSON.stringify(foto));
-  const contrato = contratoDePedido({ plan: "premium", capacidades_contratadas: guardada });
+  const contrato = contratoDePedido({ plan: "luxury", capacidades_contratadas: guardada });
   assert.equal(contrato.limiteFotos, Infinity, "al leer, null = sin límite");
 });
 
@@ -69,7 +69,7 @@ test("un pedido sin foto cae al catálogo vivo y lo dice", () => {
 
   assert.equal(contrato.origen, "catalogo");
   assert.equal(contrato.congeladoEn, null);
-  assert.equal(contrato.limiteFotos, 0);
+  assert.equal(contrato.limiteFotos, 1, "Esencial: una sola imagen, la principal");
   assert.equal(puede(contrato, "invitacion_interactiva"), true);
   assert.equal(puede(contrato, "rsvp"), false, "Esencial no incluye RSVP");
 });
@@ -85,7 +85,7 @@ test("una foto corrupta no tumba nada: se cae al catálogo", () => {
   for (const cruda of casos) {
     const contrato = contratoDePedido({ plan: "popular", capacidades_contratadas: cruda });
     assert.equal(contrato.origen, "catalogo", `con foto ${JSON.stringify(cruda)} debió caer al catálogo`);
-    assert.equal(contrato.limiteFotos, 15);
+    assert.equal(contrato.limiteFotos, 5);
   }
 });
 
@@ -158,8 +158,25 @@ test("limite() responde los tres límites del contrato", () => {
   const foto = JSON.parse(JSON.stringify(snapshotDeContrato("popular", AHORA)));
   const contrato = contratoDePedido({ plan: "popular", capacidades_contratadas: foto });
 
-  assert.equal(limite(contrato, "fotos"), 15);
+  assert.equal(limite(contrato, "fotos"), 5);
   assert.equal(limite(contrato, "vigenciaMeses"), 6);
   // revisiones sigue siendo decisión comercial pendiente: null, no un invento.
   assert.equal(limite(contrato, "revisiones"), null);
+});
+
+test("las imágenes por plan: Esencial 1, Popular 5, Premium 10", () => {
+  assert.equal(CATALOGO.esencial.limiteFotos, 1);
+  assert.equal(CATALOGO.popular.limiteFotos, 5);
+  assert.equal(CATALOGO.premium.limiteFotos, 10);
+  assert.equal(contratoDePedido({ plan: "esencial" }).limiteFotos, 1);
+  assert.equal(contratoDePedido({ plan: "popular" }).limiteFotos, 5);
+  assert.equal(contratoDePedido({ plan: "premium" }).limiteFotos, 10);
+});
+
+test("un pedido ya vendido conserva el límite de fotos que contrató, aunque el catálogo cambie", () => {
+  // Un Popular vendido cuando traía 15 fotos: su foto del contrato manda, no el 5 de hoy.
+  const vendidoConQuince = { ...snapshotDeContrato("popular", AHORA), limiteFotos: 15 };
+  const contrato = contratoDePedido({ plan: "popular", capacidades_contratadas: JSON.parse(JSON.stringify(vendidoConQuince)) });
+  assert.equal(contrato.limiteFotos, 15);
+  assert.equal(contrato.origen, "foto");
 });

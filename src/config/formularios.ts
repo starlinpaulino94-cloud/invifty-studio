@@ -285,6 +285,29 @@ function bPersonas(o: {
   };
 }
 
+/**
+ * La imagen principal del plan Esencial (una sola foto, la de la portada).
+ * Solo se le pide a quien contrató esa capacidad: Popular y Premium ya tienen la
+ * galería, cuya primera foto hace de portada, y no verían este bloque dos veces.
+ */
+function bFotoPrincipal(): Bloque {
+  return {
+    id: "foto_principal",
+    titulo: "Tu imagen principal",
+    descripcion: "Una foto para la portada de tu invitación.",
+    requiere: { capacidad: "foto_principal" },
+    preguntas: [
+      {
+        id: "foto_principal",
+        tipo: "fotos",
+        titulo: "Sube la imagen principal",
+        subtitulo: "Tu plan incluye una imagen. Mejor en buena resolución; será la portada de la invitación.",
+        maxArchivos: 1,
+      },
+    ],
+  };
+}
+
 function bFotos(o: {
   titulo: string; descripcion?: string; pregunta: string; subtitulo?: string;
   hashtag: { titulo: string; subtitulo?: string; placeholder: string };
@@ -649,6 +672,7 @@ const BLOQUES_BODA: Bloque[] = [
     rol: "Ej. Padrino de anillos",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Sus fotos",
     descripcion: "Las fotos le dan vida a la invitación.",
@@ -787,6 +811,7 @@ const BLOQUES_XV: Bloque[] = [
     rol: "Ej. Chambelán de honor",
     nombre: "Ej. Carlos Jiménez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Sus fotos",
     descripcion: "Las fotos le dan vida a la invitación.",
@@ -913,6 +938,7 @@ const BLOQUES_CUMPLEANOS: Bloque[] = [
     rol: "Ej. Organiza la fiesta",
     nombre: "Ej. María Pérez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban las fotos favoritas",
@@ -1045,6 +1071,7 @@ const BLOQUES_BABY_SHOWER: Bloque[] = [
     rol: "Ej. Madrina del bebé",
     nombre: "Ej. Ana Rodríguez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos (la ecografía, los papás…)",
@@ -1170,6 +1197,7 @@ const BLOQUES_BAUTIZO: Bloque[] = [
     rol: "Ej. Padrino",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1295,6 +1323,7 @@ const BLOQUES_COMUNION: Bloque[] = [
     rol: "Ej. Padrino de comunión",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1427,6 +1456,7 @@ const BLOQUES_ANIVERSARIO: Bloque[] = [
     rol: "Ej. Hijos",
     nombre: "Ej. Ana y Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1560,6 +1590,7 @@ const BLOQUES_GRADUACION: Bloque[] = [
     rol: "Ej. Mentora",
     nombre: "Ej. Dra. Marta Gómez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1697,6 +1728,7 @@ const BLOQUES_EMPRESARIAL: Bloque[] = [
       },
     ],
   },
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos y hashtag del evento",
     pregunta: "Fotos del evento o de la empresa",
@@ -1835,6 +1867,7 @@ const BLOQUES_OTRO: Bloque[] = [
     rol: "Ej. Homenajeada",
     nombre: "Ej. Rosa Martínez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban las fotos favoritas",
