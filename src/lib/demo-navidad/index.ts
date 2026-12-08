@@ -10,16 +10,14 @@ import { GUION } from "./guion";
  * Es un solo HTML autocontenido que corre en el iframe aislado de la
  * plataforma (como cualquier invitación de código propio).
  *
- * LA FOTO DEL ANFITRIÓN no va en el código: el HTML pide {{PORTADA}} y la
- * plataforma la sustituye por la PRIMERA foto del pedido, que sube quien
- * tenga el permiso, desde el panel. Sin foto, se ve un marco con el aviso
- * «Foto del anfitrión». Nada de ese afiche (ni el rostro, ni el nombre, ni
- * el lema de campaña) está en el código.
+ * ORGANIZA la «Dirección Ejecutiva Circ. 3», que va en el sello del
+ * encabezado y en la tarjeta destacada de la cena de fin de año. No lleva
+ * fotos de personas, ni nombres propios, ni lemas: solo datos del evento.
  *
  * Sin créditos de agencia: la agencia no entregó sus datos.
  */
 
-/** Esta invitación no usa fotos de la muestra: solo la que suba el pedido. */
+/** Esta invitación no usa fotos. */
 export const FOTOS_DEMO_NAVIDAD: string[] = [];
 
 /** «Agregar al calendario» de Google (con &amp; listo para HTML). */

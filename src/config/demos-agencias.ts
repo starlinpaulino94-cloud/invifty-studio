@@ -24,7 +24,7 @@ export interface DemoAgencia {
   /**
    * "lujo": la invitación de boda a medida de escaparate (lib/demo-lujo), la que
    * se le manda a las agencias. "navidad": la del concierto navideño (lib/demo-navidad),
-   * sin créditos ni foto del anfitrión. "plantilla": una plantilla del catálogo
+   * sin créditos ni fotos (organiza la Dirección Ejecutiva Circ. 3). "plantilla": una plantilla del catálogo
    * con datos de ejemplo (más sencilla; sirve para enseñar otro diseño).
    */
   diseno: "lujo" | "plantilla" | "navidad";

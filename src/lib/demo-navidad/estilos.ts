@@ -93,21 +93,19 @@ section{position:relative}
   filter:drop-shadow(0 4px 0 rgba(90,55,0,.55)) drop-shadow(0 10px 18px rgba(0,0,0,.45));animation:brillo 5s linear infinite}
 @keyframes brillo{from{background-position:0% 0}to{background-position:240% 0}}
 .una{font-size:clamp(30px,8vw,52px);margin:2px 0 14px;text-shadow:0 3px 16px rgba(0,0,0,.45)}
-.banda-oro{display:inline-block;min-width:min(88%,460px);padding:9px 26px;font-size:clamp(15px,4.2vw,22px);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--oro-1);
+.banda-oro{display:inline-block;min-width:min(88%,460px);padding:9px 26px;font-size:clamp(18px,5.2vw,28px);font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--oro-1);
   background:linear-gradient(90deg,transparent,rgba(224,176,50,.4) 14%,rgba(224,176,50,.4) 86%,transparent);border-top:1px solid rgba(242,201,76,.7);border-bottom:1px solid rgba(242,201,76,.7)}
 .js .hero .rv-h{opacity:0;transform:translateY(24px) scale(.96);transition:opacity 1s var(--ease),transform 1s var(--ease);transition-delay:var(--d,0s)}
 html.ready .hero .rv-h{opacity:1;transform:none}
 
-.anfi{margin:clamp(26px,5vh,44px) auto 0;width:min(70vw,260px)}
+.anfi{margin:clamp(26px,5vh,44px) auto 0;width:min(78vw,290px)}
 .aro{position:relative;aspect-ratio:1;border-radius:50%;padding:7px;background:var(--oro);box-shadow:0 0 0 6px rgba(242,201,76,.18),0 0 60px 8px rgba(242,201,76,.35),0 24px 40px rgba(0,0,0,.45)}
 .aro .marco{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#12873F,#06391A)}
-.aro img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
-.aro img[src=""]{display:none}
-.aro .vacio{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:20px;color:var(--oro-1)}
-.aro.sin img{display:none}.aro.sin .vacio{display:flex}
-.vacio svg{width:56px;height:56px;opacity:.85}
-.vacio span{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;line-height:1.4}
-.anfi figcaption{margin-top:16px;font-size:12.5px;letter-spacing:.3em;text-transform:uppercase;font-weight:700;color:var(--oro-1)}
+.aro .sello{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:18px;color:var(--oro-1)}
+.sello .est{font-size:22px;line-height:1;color:var(--oro-2)}
+.sello .dir{font-size:clamp(13px,3.6vw,16px);letter-spacing:.24em;text-transform:uppercase;font-weight:700;line-height:1.5}
+.sello .circ{font-size:clamp(46px,13vw,64px);font-weight:900;line-height:1;letter-spacing:.02em;text-transform:uppercase;background:var(--oro);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+.anfi figcaption{margin-top:18px;font-size:clamp(13px,3.6vw,15px);letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--oro-1)}
 
 .trio{display:grid;grid-template-columns:1fr 1px 1fr 1px 1.2fr;align-items:center;gap:clamp(8px,3vw,22px);max-width:680px;margin:clamp(28px,5vh,46px) auto 0;padding:0 4px}
 .trio .l{height:64px;background:linear-gradient(180deg,transparent,var(--oro-2),transparent)}
@@ -135,6 +133,8 @@ html.ready .hero .rv-h{opacity:1;transform:none}
 .tarj{padding:30px 24px;border-radius:20px;text-align:center;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1.5px solid rgba(242,201,76,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .5s var(--ease),border-color .3s}
 .tarj:hover{transform:translateY(-6px);border-color:var(--oro-2)}
 .tarj svg{width:52px;height:52px;color:var(--oro-2);margin:0 auto 12px}
+.tarj.dest{border-color:var(--oro-2);background:linear-gradient(180deg,rgba(242,201,76,.22),rgba(242,201,76,.06));box-shadow:0 0 40px rgba(242,201,76,.25)}
+.tarj.dest p b{color:var(--oro-1);font-weight:800}
 .tarj h3{font-size:clamp(20px,4.6vw,26px);font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 .tarj p{color:var(--texto-suave);font-size:16.5px}
 

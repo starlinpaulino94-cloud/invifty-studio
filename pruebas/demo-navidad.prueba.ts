@@ -30,12 +30,19 @@ test("lleva los datos del evento tal como los dio el afiche", () => {
   assert.match(CALENDARIO_NAVIDAD, /dates=20261210T183000\/20261210T223000/);
 });
 
-test("no contiene el nombre, el lema ni la imagen de ninguna persona real", () => {
+test("destaca la cena de fin de año a nombre de la Dirección Ejecutiva Circ. 3", () => {
+  assert.match(html, /Direcci[oó]n<br>Ejecutiva/);
+  assert.match(html, /Circ\. 3/);
+  assert.match(html, /Te invita a su cena de fin de año/);
+  assert.match(html, /class="tarj dest/);
+  assert.match(html, /a cargo de la <b>Dirección Ejecutiva Circ\. 3<\/b>/);
+});
+
+test("no hay invitado de honor, ni fotos, ni nombres ni lemas de campaña", () => {
+  assert.doesNotMatch(html, /invitado de honor|anfitri[oó]n|\{\{PORTADA\}\}|<img/i);
   assert.doesNotMatch(html, /leonel|fern[aá]ndez|voz joven|circunscripci[oó]n/i);
-  // Y ninguna imagen embebida: la foto del anfitrión solo entra por {{PORTADA}}.
   assert.doesNotMatch(html, /data:image\/(png|jpe?g|webp)/i);
   assert.equal(FOTOS_DEMO_NAVIDAD.length, 0);
-  assert.match(html, /src="\{\{PORTADA\}\}"/);
 });
 
 test("sin créditos de agencia y sin nombrar a la plataforma en nada visible", () => {
