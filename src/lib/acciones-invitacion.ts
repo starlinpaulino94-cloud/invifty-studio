@@ -1,5 +1,6 @@
 "use server";
 
+import { idDeImagenCompartir } from "./vista-previa";
 import { sanearPlantillaHtml } from "./plantilla-html";
 import { cargarContratoDePedido } from "./contrato-pedido";
 import { planMinimoDe, seccionesNoPermitidas } from "./secciones";
@@ -210,6 +211,11 @@ async function guardarInvitacionInterno(
   // en el navegador.
   if (datos.rsvp?.preguntas !== undefined) {
     datos = { ...datos, rsvp: { ...datos.rsvp, preguntas: sanearPreguntas(datos.rsvp.preguntas) } };
+  }
+
+  // La imagen para compartir solo puede ser un archivo alojado (marcador {{MEDIO_…}}); cualquier otra cosa se descarta.
+  if (datos.imagenCompartir !== undefined && datos.imagenCompartir !== "" && !idDeImagenCompartir(datos.imagenCompartir)) {
+    datos = { ...datos, imagenCompartir: "" };
   }
 
   // Los números adicionales de confirmación, igual: válidos, sin repetir y con tope.

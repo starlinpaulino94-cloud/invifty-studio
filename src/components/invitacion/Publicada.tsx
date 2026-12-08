@@ -35,6 +35,8 @@ export interface InvitacionPublicable {
   datos: DatosInvitacion;
   codigo_html: string | null;
   pedido_id: string;
+  /** Para la versión de la imagen al compartir (se mueve en cada guardado). */
+  actualizado_en?: string | null;
 }
 
 /**

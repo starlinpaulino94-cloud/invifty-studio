@@ -93,7 +93,9 @@ export default async function PaginaEditorInvitacion({
     pedido.id,
     aplicarCampos(invitacion.codigo_html ?? "", invitacion.datos?.plantillaHtml, invitacion.datos) +
       " " +
-      (esMarcadorDeMedio(invitacion.datos?.musicaUrl) ? invitacion.datos.musicaUrl : "")
+      (esMarcadorDeMedio(invitacion.datos?.musicaUrl) ? invitacion.datos.musicaUrl : "") +
+      " " +
+      (esMarcadorDeMedio(invitacion.datos?.imagenCompartir) ? invitacion.datos.imagenCompartir : "")
   );
 
   // El ciclo de revisión con el cliente: versiones enviadas, su estado y
