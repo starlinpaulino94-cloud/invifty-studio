@@ -101,7 +101,7 @@ export default async function ExportarPedido({
           </h2>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-gray-100">
-              <Fila etiqueta="WhatsApp" valor={cliente.telefono} />
+              <Fila etiqueta="WhatsApp" valor={cliente.telefono ?? "—"} />
               {cliente.email && <Fila etiqueta="Email" valor={cliente.email} />}
               <Fila
                 etiqueta="Extras contratados"

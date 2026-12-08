@@ -2234,3 +2234,9 @@ end $$;
 
 revoke all on function public.registrar_vista_enlace(text) from public, anon, authenticated;
 grant execute on function public.registrar_vista_enlace(text) to service_role;
+
+-- ---------- EL WHATSAPP DEL CLIENTE YA NO ES OBLIGATORIO (20261221090000) ----------
+alter table public.clientes alter column telefono drop not null;
+
+-- Por si algún cliente quedó con el campo vacío: pasa a «sin número» (NULL) para no chocar en el índice.
+update public.clientes set telefono = null where telefono is not null and btrim(telefono) = '';

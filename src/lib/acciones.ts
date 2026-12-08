@@ -1,6 +1,6 @@
 "use server";
 
-import { normalizarTelefono, problemaDeTelefono } from "@/lib/telefono";
+import { leerTelefonoOpcional } from "@/lib/telefono";
 import { esErrorDeNavegacion, esErrorDeUsuario, mensajeParaPersona } from "./errores-formulario";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,7 +28,6 @@ export async function crearPedido(formData: FormData) {
   const quien = await exigirPermiso(supabase, "crear_pedidos");
 
   const nombre = String(formData.get("nombre") ?? "").trim();
-  const telefono = normalizarTelefono(String(formData.get("telefono") ?? ""));
   const email = String(formData.get("email") ?? "").trim() || null;
   const comoEscrito = String(formData.get("como_nos_conocio") ?? "").trim() || null;
   const tipoEvento = String(formData.get("tipo_evento") ?? "boda");
@@ -39,10 +38,12 @@ export async function crearPedido(formData: FormData) {
   const notas = String(formData.get("notas") ?? "").trim() || null;
 
   // Qué corregir, dicho en claro: un «obligatorio» no ayuda cuando el campo trae algo
-  // (un nombre de espacios, un número corto) y el navegador lo dio por lleno.
+  // (un nombre de espacios) y el navegador lo dio por lleno.
   if (!nombre) throw new Error("Escribe el nombre completo del cliente.");
-  const problemaTelefono = problemaDeTelefono(String(formData.get("telefono") ?? ""));
-  if (problemaTelefono) throw new Error(problemaTelefono);
+  // El WhatsApp es opcional; si se escribió, tiene que ser un número de verdad.
+  const lectura = leerTelefonoOpcional(String(formData.get("telefono") ?? ""));
+  if ("error" in lectura) throw new Error(lectura.error);
+  const telefono = lectura.telefono; // string | null
 
   // El canal es obligatorio y se valida AQUÍ, no solo en el formulario: sin él
   // el reporte de canales no sabría de dónde vino este cliente.
@@ -69,13 +70,15 @@ export async function crearPedido(formData: FormData) {
   // prueba. Ahora, si el nombre tecleado no se parece al guardado, hay que
   // decir a la cara que es la misma persona (lib/clientes.ts).
   let clienteId: string;
-  const { data: existente } = await supabase
-    .from("clientes")
-    .select("id, nombre")
-    .eq("telefono", telefono)
-    .maybeSingle();
+  // Sin WhatsApp no hay con qué reconocer a una persona que vuelve: cada pedido sin número
+  // abre su ficha (el equipo puede unirlas a mano). Con número, se busca como siempre.
+  let existente: { id: string; nombre: string } | null = null;
+  if (telefono) {
+    const { data } = await supabase.from("clientes").select("id, nombre").eq("telefono", telefono).maybeSingle();
+    existente = data;
+  }
 
-  if (existente) {
+  if (existente && telefono) {
     const confirmado = String(formData.get("misma_persona") ?? "") === "si";
     if (!confirmado && !mismaPersona(nombre, existente.nombre)) {
       throw new Error(errorClienteDistinto(existente.nombre, telefono));
@@ -420,10 +423,13 @@ export async function actualizarCliente(clienteId: string, formData: FormData) {
   const quien = await exigirPermiso(supabase, "editar_fichas");
 
   const nombre = String(formData.get("nombre") ?? "").trim();
-  const telefono = normalizarTelefono(String(formData.get("telefono") ?? ""));
   const email = String(formData.get("email") ?? "").trim() || null;
   const como = String(formData.get("como_nos_conocio") ?? "").trim() || null;
-  if (!nombre || !telefono) throw new Error("Nombre y teléfono son obligatorios.");
+  if (!nombre) throw new Error("Escribe el nombre del cliente.");
+  // El WhatsApp es opcional: vacío lo deja «sin número»; si se escribe, tiene que ser válido.
+  const lectura = leerTelefonoOpcional(String(formData.get("telefono") ?? ""));
+  if ("error" in lectura) throw new Error(lectura.error);
+  const telefono = lectura.telefono;
 
   const { error } = await supabase
     .from("clientes")

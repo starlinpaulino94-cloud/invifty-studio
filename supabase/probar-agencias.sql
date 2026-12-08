@@ -381,6 +381,21 @@ insert into resultados (que, estado) values
   ('enlaces: borrar la plantilla borra sus enlaces',
    case when not exists (select 1 from public.plantilla_enlaces where plantilla_id = 'f5f00000-0000-4000-8000-00000000f005') then '✅ OK' else '❌ FALLA' end);
 
+-- ---------- Clientes sin WhatsApp (20261221090000) ----------
+insert into public.clientes (id, nombre, telefono) values
+  ('f6f00000-0000-4000-8000-00000000f006', 'Cliente sin número 1', null),
+  ('f7f00000-0000-4000-8000-00000000f007', 'Cliente sin número 2', null),
+  ('f8f00000-0000-4000-8000-00000000f008', 'Cliente con número', '18095550199');
+insert into resultados (que, estado) values
+  ('clientes: varios sin WhatsApp conviven (cada NULL es distinto)',
+   case when (select count(*) from public.clientes where id in ('f6f00000-0000-4000-8000-00000000f006', 'f7f00000-0000-4000-8000-00000000f007') and telefono is null) = 2 then '✅ OK' else '❌ FALLA' end),
+  ('clientes: dos con el MISMO número siguen sin poder existir',
+   case when not public.zz_ejecuta($$insert into public.clientes (nombre, telefono) values ('Repetido', '18095550199') returning id::text$$) then '✅ OK' else '❌ FALLA' end),
+  ('clientes: dos con el WhatsApp vacío («») chocarían, por eso se guardan como NULL',
+   case when public.zz_ejecuta($$insert into public.clientes (nombre, telefono) values ('Vacío A', '') returning id::text$$)
+         and not public.zz_ejecuta($$insert into public.clientes (nombre, telefono) values ('Vacío B', '') returning id::text$$)
+        then '✅ OK' else '❌ FALLA' end);
+
 select estado || ' — ' || que from resultados order by orden;
 
 rollback;

@@ -84,9 +84,9 @@ export default function CampoCliente({ nombreInicial = "", telefonoInicial = "" 
           />
         </div>
         <div>
-          <label htmlFor="telefono" className={labelBase}>WhatsApp *</label>
+          <label htmlFor="telefono" className={labelBase}>WhatsApp <span className="font-normal text-gray-400">(opcional)</span></label>
           <input
-            id="telefono" name="telefono" required placeholder="Ej. 809-555-0101"
+            id="telefono" name="telefono" inputMode="tel" placeholder="Ej. 809-555-0101"
             value={telefono} onChange={(e) => setTelefono(e.target.value)}
             className={`${inputBase} ${chocan ? "border-amber-400" : ""}`}
           />

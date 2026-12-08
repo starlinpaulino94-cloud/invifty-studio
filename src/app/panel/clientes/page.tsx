@@ -68,7 +68,7 @@ export default async function PaginaClientes({
                   <p className="font-semibold text-gray-900 truncate">{cliente.nombre}</p>
                   <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
                     <span className="inline-flex items-center gap-1">
-                      <Phone className="w-3 h-3 text-[#D4AF37]" /> {cliente.telefono}
+                      <Phone className="w-3 h-3 text-[#D4AF37]" /> {cliente.telefono ?? <span className="text-gray-400">Sin WhatsApp</span>}
                     </span>
                     {cliente.como_nos_conocio && <span>· Vía {cliente.como_nos_conocio}</span>}
                     <span>· Registrado {formatoFecha(cliente.creado_en)}</span>

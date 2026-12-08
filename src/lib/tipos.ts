@@ -44,7 +44,7 @@ export type EstadoFormulario = "pendiente" | "en_progreso" | "completado";
 export interface Cliente {
   id: string;
   nombre: string;
-  telefono: string;
+  telefono: string | null;
   email: string | null;
   como_nos_conocio: string | null;
   creado_en: string;

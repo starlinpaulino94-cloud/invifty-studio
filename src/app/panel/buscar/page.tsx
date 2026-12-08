@@ -41,7 +41,7 @@ export default async function PaginaBuscar({
   const consulta = (q ?? "").trim();
   const supabase = await crearClienteServidor();
 
-  let clientes: { id: string; nombre: string; telefono: string }[] = [];
+  let clientes: { id: string; nombre: string; telefono: string | null }[] = [];
   let pedidos: PedidoEncontrado[] = [];
   let invitaciones: { id: string; slug: string; estado: string; pedido_id: string }[] = [];
   let notaToken: string | null = null;
@@ -154,7 +154,7 @@ export default async function PaginaBuscar({
             {clientes.map((c) => (
               <div key={c.id} className="bg-white border border-gray-100 rounded-xl px-4 py-3 text-sm flex justify-between gap-3">
                 <span className="font-semibold text-gray-900">{c.nombre}</span>
-                <span className="text-gray-400 text-xs">{c.telefono}</span>
+                <span className="text-gray-400 text-xs">{c.telefono ?? "Sin WhatsApp"}</span>
               </div>
             ))}
           </div>
