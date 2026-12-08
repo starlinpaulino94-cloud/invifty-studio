@@ -134,6 +134,10 @@ insert into public.demos_agencia (id, agencia_id, titulo, notas) values
 insert into public.demos_agencia_bitacora (demo_id, tipo, texto) values
   ('f1f00000-0000-4000-8000-00000000f001', 'nota', 'BITÁCORA INTERNA de A'),
   ('f2f00000-0000-4000-8000-00000000f002', 'nota', 'BITÁCORA INTERNA de B');
+insert into public.plantillas_html (id, nombre, codigo_html, campos, valores) values
+  ('f5f00000-0000-4000-8000-00000000f005', 'Plantilla con enlace', '', '[]', '{}');
+insert into public.plantilla_enlaces (plantilla_id, token, etiqueta) values
+  ('f5f00000-0000-4000-8000-00000000f005', 'ENLACEPRIVADODEPRUEBA0123456789a', 'Enlace interno de prueba');
 insert into public.novedades (tipo, titulo) values ('prueba', 'Novedad interna');
 insert into public.leads (nombre, telefono, tipo_evento, fuente, clave_idempotencia) values ('Lead interno', '+18095559999', 'boda', 'web', 'prueba-agencias-lead');
 
@@ -346,6 +350,36 @@ delete from public.demos_agencia where id = 'f4f00000-0000-4000-8000-00000000f00
 insert into resultados (que, estado) values
   ('demos: borrar la demo arrastra su bitácora',
    case when not exists (select 1 from public.demos_agencia_bitacora where demo_id = 'f4f00000-0000-4000-8000-00000000f004') then '✅ OK' else '❌ FALLA' end);
+
+-- ---------- Enlaces privados de plantillas (20261220090000) ----------
+insert into resultados (que, estado) values
+  ('enlaces: solo el servidor puede sumar una apertura (ni anon ni authenticated)',
+   case when has_function_privilege('service_role', 'public.registrar_vista_enlace(text)', 'execute')
+         and not has_function_privilege('authenticated', 'public.registrar_vista_enlace(text)', 'execute')
+         and not has_function_privilege('anon', 'public.registrar_vista_enlace(text)', 'execute')
+        then '✅ OK' else '❌ FUGA' end),
+  ('enlaces: una apertura suma al enlace vigente y no a uno revocado ni inexistente', 'pendiente');
+-- La función y la lectura van en sentencias distintas: dentro de una sola, la lectura no vería el cambio.
+create temp table zz_apertura on commit drop as
+  select public.registrar_vista_enlace('ENLACEPRIVADODEPRUEBA0123456789a') as vigente,
+         public.registrar_vista_enlace('NOEXISTEESTETOKENNOEXISTE01234567') as inexistente;
+update resultados set estado =
+  case when (select vigente and not inexistente from zz_apertura)
+        and (select vistas = 1 and primera_vista_en is not null from public.plantilla_enlaces where token = 'ENLACEPRIVADODEPRUEBA0123456789a')
+       then '✅ OK' else '❌ FALLA' end
+ where que like 'enlaces: una apertura suma%';
+update public.plantilla_enlaces set revocado_en = now() where token = 'ENLACEPRIVADODEPRUEBA0123456789a';
+insert into resultados (que, estado) values
+  ('enlaces: un enlace revocado ya no cuenta aperturas',
+   case when not public.registrar_vista_enlace('ENLACEPRIVADODEPRUEBA0123456789a')
+         and (select vistas = 1 from public.plantilla_enlaces where token = 'ENLACEPRIVADODEPRUEBA0123456789a')
+        then '✅ OK' else '❌ FALLA' end),
+  ('enlaces: un token mal formado se rechaza',
+   case when not public.zz_ejecuta($$insert into public.plantilla_enlaces (plantilla_id, token, etiqueta) values ('f5f00000-0000-4000-8000-00000000f005', 'corto', 'Mal') returning id::text$$) then '✅ OK' else '❌ FALLA' end);
+delete from public.plantillas_html where id = 'f5f00000-0000-4000-8000-00000000f005';
+insert into resultados (que, estado) values
+  ('enlaces: borrar la plantilla borra sus enlaces',
+   case when not exists (select 1 from public.plantilla_enlaces where plantilla_id = 'f5f00000-0000-4000-8000-00000000f005') then '✅ OK' else '❌ FALLA' end);
 
 select estado || ' — ' || que from resultados order by orden;
 

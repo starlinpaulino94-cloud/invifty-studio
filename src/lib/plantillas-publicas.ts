@@ -2,6 +2,7 @@ import { crearClienteAdmin } from "./supabase/admin";
 import { BUCKET, HORAS_FIRMA } from "./fotos";
 import { idsDeMediosDePlantilla, sanearPlantillaHtml, type PlantillaHtml } from "./plantilla-html";
 import { ORDEN_PLANES } from "./planes";
+import { esTokenDeEnlace } from "./enlaces-plantilla";
 import type { Plan, TipoEvento } from "./tipos";
 
 /**
@@ -76,6 +77,37 @@ export interface DemoDePlantilla {
   tiposEvento: string[];
 }
 
+type ClienteAdmin = ReturnType<typeof crearClienteAdmin>;
+
+/** Arma la demo de una fila de `plantillas_html`: sanea los campos y firma las direcciones de sus archivos. */
+async function armarDemo(
+  admin: ClienteAdmin,
+  id: string,
+  data: { nombre: unknown; codigo_html: unknown; campos: unknown; valores: unknown; tipos_evento: unknown }
+): Promise<DemoDePlantilla | null> {
+  const pl = sanearPlantillaHtml({ campos: data.campos, valores: data.valores });
+  if (!pl) return null;
+
+  const ids = idsDeMediosDePlantilla(data.codigo_html as string, pl);
+  const archivos: Record<string, string> = {};
+  if (ids.length) {
+    const { data: firmadas } = await admin.storage
+      .from(BUCKET)
+      .createSignedUrls(ids.map((m) => `plantillas/${id}/${m}`), HORAS_FIRMA * 3600);
+    ids.forEach((m, i) => {
+      const url = firmadas?.[i]?.signedUrl;
+      if (url) archivos[m] = url;
+    });
+  }
+  return {
+    nombre: data.nombre as string,
+    codigoHtml: data.codigo_html as string,
+    plantillaHtml: pl,
+    archivos,
+    tiposEvento: (data.tipos_evento as string[]) ?? [],
+  };
+}
+
 /** Una plantilla aprobada, lista para dibujarse. Null si no existe o no está aprobada. */
 export async function plantillaPublica(id: string): Promise<DemoDePlantilla | null> {
   if (!UUID.test(id)) return null;
@@ -88,27 +120,44 @@ export async function plantillaPublica(id: string): Promise<DemoDePlantilla | nu
       .eq("demo_publica", true)
       .single();
     if (!data) return null;
-    const pl = sanearPlantillaHtml({ campos: data.campos, valores: data.valores });
-    if (!pl) return null;
+    return await armarDemo(admin, id, data);
+  } catch {
+    return null;
+  }
+}
 
-    const ids = idsDeMediosDePlantilla(data.codigo_html as string, pl);
-    const archivos: Record<string, string> = {};
-    if (ids.length) {
-      const { data: firmadas } = await admin.storage
-        .from(BUCKET)
-        .createSignedUrls(ids.map((m) => `plantillas/${id}/${m}`), HORAS_FIRMA * 3600);
-      ids.forEach((m, i) => {
-        const url = firmadas?.[i]?.signedUrl;
-        if (url) archivos[m] = url;
-      });
-    }
-    return {
-      nombre: data.nombre as string,
-      codigoHtml: data.codigo_html as string,
-      plantillaHtml: pl,
-      archivos,
-      tiposEvento: (data.tipos_evento as string[]) ?? [],
-    };
+export interface DemoPorEnlace extends DemoDePlantilla {
+  /** Para quién es el enlace («Eventos Soleil»). */
+  etiqueta: string;
+  /** El tipo de evento de la muestra que se eligió al crear el enlace, si se eligió. */
+  evento: string | null;
+}
+
+/**
+ * La plantilla que abre un ENLACE PRIVADO (lib/enlaces-plantilla.ts). No hace
+ * falta que esté publicada en el catálogo: el token es el permiso. Un enlace
+ * revocado, un token mal formado o uno inexistente devuelven null (404).
+ */
+export async function plantillaPorEnlace(token: string): Promise<DemoPorEnlace | null> {
+  if (!esTokenDeEnlace(token)) return null;
+  try {
+    const admin = crearClienteAdmin();
+    const { data: enlace } = await admin
+      .from("plantilla_enlaces")
+      .select("plantilla_id, etiqueta, evento")
+      .eq("token", token)
+      .is("revocado_en", null)
+      .maybeSingle();
+    if (!enlace) return null;
+
+    const { data } = await admin
+      .from("plantillas_html")
+      .select("nombre, codigo_html, campos, valores, tipos_evento")
+      .eq("id", enlace.plantilla_id as string)
+      .maybeSingle();
+    if (!data) return null;
+    const demo = await armarDemo(admin, enlace.plantilla_id as string, data);
+    return demo ? { ...demo, etiqueta: enlace.etiqueta as string, evento: (enlace.evento as string | null) ?? null } : null;
   } catch {
     return null;
   }

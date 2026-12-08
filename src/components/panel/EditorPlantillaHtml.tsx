@@ -8,6 +8,8 @@ import {
 import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import VistaPreviaEnVivo from "./VistaPreviaEnVivo";
 import UsarEnInvitacion from "./UsarEnInvitacion";
+import EnviarPlantilla, { type AgenciaParaEnviar } from "./EnviarPlantilla";
+import type { EnlaceFila } from "@/lib/enlaces-plantilla";
 import PanelFotosPlantilla from "./PanelFotosPlantilla";
 import { medirCajasDeFotos } from "./medirCajasDeFotos";
 import { alojarMediosDeLaPlantilla } from "./alojarMediosCodigo";
@@ -60,9 +62,12 @@ function Tarjeta({ titulo, subtitulo, children, id }: { titulo: string; subtitul
 export default function EditorPlantillaHtml({
   plantillaInicial,
   archivosIniciales,
+  envio,
 }: {
   plantillaInicial: FilaPlantillaHtml;
   archivosIniciales: Record<string, string>;
+  /** Lo necesario para el bloque «Enviar»: agencias, enlaces ya creados y la dirección base. */
+  envio?: { agencias: AgenciaParaEnviar[]; enlaces: EnlaceFila[]; urlBase: string };
 }) {
   const router = useRouter();
   const id = plantillaInicial.id;
@@ -491,6 +496,27 @@ export default function EditorPlantillaHtml({
           <Tarjeta titulo="5 · Usarla en una invitación" subtitulo="Abre el editor de la invitación con esta plantilla ya puesta. Nada se guarda hasta que lo revises y pulses guardar allá.">
             <UsarEnInvitacion plantillaId={id} motivo={motivoNoUsar} />
           </Tarjeta>
+
+          {/* Enviar el diseño a alguien */}
+          {envio && (
+            <Tarjeta
+              id="enviar"
+              titulo="6 · Enviar este diseño"
+              subtitulo="Copia el enlace o mándalo por WhatsApp para que alguien vea el diseño. Uno por persona o agencia, para saber quién lo abrió."
+            >
+              <EnviarPlantilla
+                plantillaId={id}
+                nombre={nombre}
+                lista={lista}
+                sucio={sucio}
+                publica={demoPublica}
+                tiposEvento={tipos}
+                agencias={envio.agencias}
+                enlacesIniciales={envio.enlaces}
+                urlBase={envio.urlBase}
+              />
+            </Tarjeta>
+          )}
 
           {/* Catálogo y gestión */}
           <Tarjeta titulo="Catálogo público y gestión">
