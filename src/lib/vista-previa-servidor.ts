@@ -7,7 +7,7 @@ import {
   BUCKET, listarArchivos, ordenarFotos, rutaOriginal, rutaWeb, type ArchivoPedido,
 } from "./fotos";
 import {
-  ALTO_VISTA, ANCHO_VISTA, MAXIMO_INTENTOS, candidatosDeImagen, encuadreDe,
+  ALTO_VISTA, ANCHO_VISTA, MAXIMO_INTENTOS, candidatosDeImagen, encuadreDe, idDeImagenCompartir,
 } from "./vista-previa";
 import type { DatosInvitacion } from "./tipos";
 
@@ -89,6 +89,7 @@ function rutaDeFoto(pedidoId: string, foto: ArchivoPedido): string {
 
 /**
  * Las rutas de Storage a probar, en orden de preferencia:
+ *  0. La imagen que el equipo eligió para compartir (datos.imagenCompartir), si hay.
  *  1. Si es código propio: las imágenes del HTML, en el orden en que salen.
  *  2. La foto de portada que eligió el equipo (la primera del orden).
  */
@@ -104,6 +105,10 @@ async function rutasCandidatas(
   );
 
   const rutas: string[] = [];
+
+  // La imagen que el equipo eligió a propósito para compartir va PRIMERO, sea cual sea el tipo de invitación.
+  const elegida = idDeImagenCompartir(inv.datos?.imagenCompartir);
+  if (elegida) rutas.push(rutaDeMedioCodigo(inv.pedido_id, elegida));
 
   if (esInvitacionDeCodigo(inv.plantilla)) {
     // Con los campos de la plantilla ya puestos: una imagen elegida en un campo cuenta.

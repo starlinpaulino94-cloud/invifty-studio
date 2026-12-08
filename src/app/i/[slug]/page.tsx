@@ -9,6 +9,7 @@ import Publicada, {
 import { paleta } from "@/config/diseno";
 import { hogarDeEnlace } from "@/lib/hogares";
 import { urlBase } from "@/lib/url";
+import { urlImagenDeVista } from "@/lib/vista-previa";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const invitacion = await buscarInvitacion(slug);
-  return metadatosDeInvitacion(invitacion, `${urlBase()}/i/${slug}`);
+  // La imagen lleva la versión de la invitación: al guardar cambia su dirección y WhatsApp trae la nueva.
+  const imagen = invitacion?.estado === "publicada" ? urlImagenDeVista(urlBase(), slug, invitacion.actualizado_en) : undefined;
+  return metadatosDeInvitacion(invitacion, `${urlBase()}/i/${slug}`, imagen);
 }
 
 export default async function PaginaInvitacion({

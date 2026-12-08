@@ -76,3 +76,19 @@ export function encuadreDe(ancho: number, alto: number): "cubrir" | "contener" {
   if (!(ancho > 0) || !(alto > 0)) return "contener";
   return ancho / alto >= 1.45 ? "cubrir" : "contener";
 }
+
+/**
+ * La dirección de la imagen para compartir, con la VERSIÓN de la invitación pegada. WhatsApp, Facebook y
+ * compañía guardan la imagen por su dirección: si no cambia, siguen enseñando la vieja días después de que
+ * se cambie la portada. Con `?v=` distinto en cada guardado, quien vuelve a leer la página trae la nueva.
+ */
+export function urlImagenDeVista(base: string, slug: string, version: string | number | null | undefined): string {
+  const marca = version ? String(new Date(version).getTime() || version).replace(/[^0-9a-z]/gi, "") : "";
+  return `${base}/i/${slug}/opengraph-image${marca ? `?v=${marca}` : ""}`;
+}
+
+/** El id del archivo alojado que eligió el equipo como imagen para compartir, o null si no eligió ninguna. */
+export function idDeImagenCompartir(valor: unknown): string | null {
+  const m = typeof valor === "string" ? /^\{\{\s*MEDIO_([0-9A-F]{16})\s*\}\}$/.exec(valor.trim()) : null;
+  return m ? m[1] : null;
+}

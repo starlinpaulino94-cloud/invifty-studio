@@ -271,6 +271,11 @@ export interface DatosInvitacion {
   /** Enlace directo a un audio (mp3) para la música de fondo */
   musicaUrl?: string;
   /**
+   * La imagen que sale al compartir el enlace (WhatsApp, Instagram…), subida desde el panel: un marcador
+   * {{MEDIO_…}} (como la canción). Vacía = automática: la primera imagen del diseño o la portada del pedido.
+   */
+  imagenCompartir?: string;
+  /**
    * Detalle de la vestimenta: muestras de color sugeridas, el color que se
    * prefiere evitar y una nota. Todo opcional; sin esto solo sale el código.
    */

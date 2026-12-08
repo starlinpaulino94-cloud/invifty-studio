@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { urlImagenDeVista } from "@/lib/vista-previa";
 import { headers } from "next/headers";
 import type { Metadata, Viewport } from "next";
 import { crearClienteAdmin } from "@/lib/supabase/admin";
@@ -76,7 +77,7 @@ export async function generateMetadata({
   // La imagen vive en /i/<slug>/opengraph-image, en el dominio del Studio:
   // el dominio del cliente no tiene esa carpeta, y WhatsApp pide URLs absolutas.
   const imagen = invitacion
-    ? `${urlBase()}/i/${invitacion.slug}/opengraph-image`
+    ? urlImagenDeVista(urlBase(), invitacion.slug, invitacion.actualizado_en)
     : undefined;
   return metadatosDeInvitacion(invitacion, `https://${dominio}`, imagen);
 }

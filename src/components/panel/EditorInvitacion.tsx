@@ -12,6 +12,7 @@ import MusicaDeLaInvitacion from "./MusicaDeLaInvitacion";
 import { BotonesPlegarTodo, Flecha, usePlegable } from "./Plegable";
 import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
 import NumerosDeConfirmacion from "./NumerosDeConfirmacion";
+import ImagenParaCompartir from "./ImagenParaCompartir";
 import { conMusicaCambiada, musicaDelCodigo } from "@/lib/fotos-codigo";
 import { tieneMusicaPropia } from "@/lib/codigo";
 import { esMarcadorDeMedio } from "@/lib/codigo-medios";
@@ -274,6 +275,16 @@ export default function EditorInvitacion({
     return null;
   };
 
+  /** Sube la imagen elegida para compartir el enlace (vista previa de WhatsApp): queda alojada y en los datos solo su marcador. */
+  const subirImagenCompartir = async (dataUri: string): Promise<string | null> => {
+    const r = await alojarParaCampo(`<img src="${dataUri}">`);
+    if (!r.ok) return r.error;
+    const marcador = /\{\{\s*MEDIO_[0-9A-F]{16}\s*\}\}/.exec(r.html)?.[0];
+    if (!marcador) return "La imagen es demasiado pequeña (menos de 6 KB) para subirse. Usa una más grande.";
+    set("imagenCompartir", marcador.replace(/\s/g, ""));
+    return null;
+  };
+
   /** Cambia la canción de un HTML que ya la carga con `__xvMusica("…")`. */
   const cambiarMusicaDelCodigo = async (dataUri: string): Promise<string | null> => {
     const r = await alojarParaCampo(`<audio src="${dataUri}"></audio>`);
@@ -284,6 +295,22 @@ export default function EditorInvitacion({
     if (!nuevo) return "No se pudo cambiar la canción en el código de la invitación.";
     setCodigoHtml(nuevo);
     return null;
+  };
+
+  const [enlaceCopiado, setEnlaceCopiado] = useState(false);
+  /**
+   * WhatsApp guarda la vista previa de cada enlace por su dirección completa y no la refresca sola. Con una
+   * marca de versión nueva (`?v=…`) lo trata como un enlace distinto y vuelve a leer la imagen y el título.
+   */
+  const copiarEnlaceParaCompartir = async () => {
+    const marca = Date.now().toString(36);
+    try {
+      await navigator.clipboard.writeText(`${urlPublica}${urlPublica.includes("?") ? "&" : "?"}v=${marca}`);
+      setEnlaceCopiado(true);
+      setTimeout(() => setEnlaceCopiado(false), 2500);
+    } catch {
+      setMensaje({ tipo: "error", texto: "No se pudo copiar el enlace. Cópialo a mano desde «Vista previa»." });
+    }
   };
 
   /** Una plantilla guardada, aplicada al editor: se revisa y se guarda como siempre. */
@@ -420,6 +447,17 @@ export default function EditorInvitacion({
 
         <BotonesPlegarTodo />
 
+        {estado === "publicada" && (
+          <button
+            type="button"
+            onClick={copiarEnlaceParaCompartir}
+            title="Copia el enlace con una marca de versión nueva, para que WhatsApp muestre la vista previa actual"
+            className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-gray-900 text-gray-700 text-xs font-semibold px-3 py-2.5 rounded-xl transition-colors"
+          >
+            <Link2 className="w-4 h-4 text-[#D4AF37]" /> {enlaceCopiado ? "¡Copiado!" : "Copiar enlace para compartir"}
+          </button>
+        )}
+
         {estado === "publicada" ? (
           <>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
@@ -529,6 +567,20 @@ export default function EditorInvitacion({
           alCambiarCortesias={setCortesias}
         />
       )}
+
+      {/* ---------- IMAGEN AL COMPARTIR EL ENLACE ---------- */}
+      <Tarjeta
+        titulo="Imagen al compartir el enlace"
+        subtitulo="Lo que ven los invitados en WhatsApp, Instagram o Facebook antes de abrir la invitación."
+        id="compartir"
+      >
+        <ImagenParaCompartir
+          valor={datos.imagenCompartir}
+          archivos={archivosCodigo}
+          alSubir={subirImagenCompartir}
+          alQuitar={() => set("imagenCompartir", "")}
+        />
+      </Tarjeta>
 
       {/* ---------- DISEÑO ---------- */}
       <Tarjeta titulo="Plantilla" subtitulo="Cada una tiene su propia portada, ornamentos y ritmo.">
