@@ -122,11 +122,6 @@ export const GUION = String.raw`
     new IntersectionObserver(function (es) { enRsvp = es[0].isIntersecting; alScroll(); }, { threshold: 0.25 }).observe($('#confirmar'));
   }
 
-  /* ---------- foto del anfitrión: sin foto, queda el marco con su aviso ---------- */
-  var im = $('#fotoAnfi'), aro = $('#aro');
-  function revisarFoto() { aro.classList.toggle('sin', !(im.getAttribute('src') && im.complete && im.naturalWidth > 0)); }
-  im.addEventListener('load', revisarFoto); im.addEventListener('error', revisarFoto); revisarFoto();
-
   /* ---------- cuenta regresiva ---------- */
   var objetivo = new Date('2026-12-10T18:30:00-04:00').getTime();
   var cd = { d: $('#cd-d'), h: $('#cd-h'), m: $('#cd-m'), s: $('#cd-s') };

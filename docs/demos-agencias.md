@@ -64,16 +64,16 @@ plataforma y que las fotos sean las verificadas.
 
 Invitación de código propio para un **Gran Concierto Navideño y Cena de Fin de Año** (jueves 10 de diciembre, 6:30 pm, Hotel Matum, Salón Imperial). Replica el tema del afiche del evento: verde esmeralda y dorado, luces navideñas, cinta dorada y tipografía Montserrat + Kaushan Script.
 
-- **Sin créditos de agencia**: esa agencia no entregó datos, así que la entrada no lleva `creditos`.
-- **Sin rostro, nombre ni lema de nadie en el código.** La foto del anfitrión entra por el marcador `{{PORTADA}}`: la plataforma lo sustituye por la **primera foto subida al pedido**. Sin foto se ve un marco «Foto del anfitrión». Solo se sube con el permiso de la persona.
+- **Organiza la «Dirección Ejecutiva Circ. 3»**: va en un sello grande bajo el título («Dirección Ejecutiva · Circ. 3», «Te invita a su cena de fin de año») y en la tarjeta destacada de la cena de fin de año.
+- **Sin fotos, sin invitado de honor, sin nombres ni lemas de campaña** de nadie, y sin créditos de agencia (no entregó datos). No usa `{{PORTADA}}`, así que no hay nada que subir al pedido.
 - **Fecha fija** (10 dic 2026, -04:00): la cuenta regresiva termina ese día y luego muestra «¡Hoy es el gran día!» / «¡Gracias por acompañarnos!». Pasada la fecha, el enlace queda desactualizado.
 - **Mapa**: el botón «Cómo llegar» abre el enlace de Google Maps entregado; el mapa embebido busca «Hotel Matum, Santiago de los Caballeros» (la ciudad se dedujo del afiche).
-- **Sin sonido**: la invitación no reproduce música ni efectos (a pedido del cliente). El sobre se abre con un solo botón, «Abrir invitación».
+- **Sin sonido**: no reproduce música ni efectos. El sobre se abre con un solo botón, «Abrir invitación».
 
-Para publicarla como invitación real (con la foto del anfitrión):
+Para publicarla como invitación real:
 
 ```bash
 npm run demo:html -- concierto-navideno
 ```
 
-Pega `salida-demo/concierto-navideno.html` en el editor «Código propio» del panel y sube la foto como primera foto del pedido.
+Pega `salida-demo/concierto-navideno.html` en el editor «Código propio» del panel.

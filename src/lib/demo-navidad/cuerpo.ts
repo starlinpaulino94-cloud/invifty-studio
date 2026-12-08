@@ -1,8 +1,8 @@
 /**
  * Estructura de la invitación del concierto navideño.
  * HTML dentro de un String.raw: no usar comillas invertidas aquí. Las únicas
- * interpolaciones son los iconos de abajo. {{PORTADA}} es la foto del
- * anfitrión: la pone la plataforma con la primera foto que se suba al pedido.
+ * interpolaciones son los iconos de abajo. Sin fotos: el encabezado lleva el
+ * sello de la «Dirección Ejecutiva Circ. 3», que organiza la cena.
  */
 
 const SVG = (d: string, extra = "") =>
@@ -14,7 +14,6 @@ const ICONO = {
   lugar: SVG(`<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.400-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.400"/>`),
   musica: SVG(`<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>`),
   cena: SVG(`<path d="M6 3v7a2 2 0 0 0 2 2v9M10 3v7a2 2 0 0 1-2 2M8 3v9"/><path d="M17 3c-2 1.500-3 4-3 7 0 1.500 1 2.500 3 2.500V21"/>`),
-  persona: SVG(`<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>`),
 };
 
 export const CUERPO = String.raw`
@@ -48,13 +47,16 @@ export const CUERPO = String.raw`
     <p class="banda-oro rv-h" style="--d:.45s">Y cena de fin de año</p>
 
     <figure class="anfi rv-h" style="--d:.6s">
-      <div class="aro" id="aro">
+      <div class="aro">
         <div class="marco">
-          <img id="fotoAnfi" src="{{PORTADA}}" alt="Nuestro anfitrión" width="600" height="600" fetchpriority="high">
-          <div class="vacio">${ICONO.persona}<span>Foto del<br>anfitrión</span></div>
+          <div class="sello">
+            <span class="est" aria-hidden="true">★</span>
+            <span class="dir">Dirección<br>Ejecutiva</span>
+            <span class="circ">Circ. 3</span>
+          </div>
         </div>
       </div>
-      <figcaption>Nuestro invitado de honor</figcaption>
+      <figcaption>Te invita a su cena de fin de año</figcaption>
     </figure>
 
     <div class="trio rv-h" style="--d:.75s">
@@ -93,8 +95,8 @@ export const CUERPO = String.raw`
     <p class="eyebrow rv">La noche</p>
     <h2 class="h2 rv" id="t-espera" style="--d:.1s">Dos momentos, <span class="oro">una celebración</span></h2>
     <div class="dos">
-      <article class="tarj rv">${ICONO.musica}<h3>Gran concierto navideño</h3><p>Una velada de música para vivir juntos la Navidad.</p></article>
-      <article class="tarj rv" style="--d:.12s">${ICONO.cena}<h3>Cena de fin de año</h3><p>Una cena para despedir el año en buena compañía.</p></article>
+      <article class="tarj dest rv">${ICONO.cena}<h3>Cena de fin de año</h3><p>Una cena para despedir el año, a cargo de la <b>Dirección Ejecutiva Circ. 3</b>.</p></article>
+      <article class="tarj rv" style="--d:.12s">${ICONO.musica}<h3>Gran concierto navideño</h3><p>Una velada de música para vivir juntos la Navidad.</p></article>
     </div>
   </div>
 </section>
