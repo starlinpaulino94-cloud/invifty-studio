@@ -3,7 +3,9 @@ import { Plus } from "lucide-react";
 import { PLANTILLAS } from "@/config/plantillas";
 import CatalogoDeDisenos from "@/components/panel/CatalogoDeDisenos";
 import ListaPlantillasHtml from "@/components/panel/ListaPlantillasHtml";
+import ImportarMuestrasWeb from "@/components/panel/ImportarMuestrasWeb";
 import { listarPlantillasHtml } from "@/lib/acciones-plantillas-html";
+import { MUESTRAS_DE_LA_WEB } from "@/config/plantillas-web/index";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +67,17 @@ export default async function ModuloPlantillas({
       {verSistema ? (
         <CatalogoDeDisenos />
       ) : lista && lista.ok ? (
-        <ListaPlantillasHtml plantillas={lista.plantillas} />
+        <>
+          <ImportarMuestrasWeb
+            total={MUESTRAS_DE_LA_WEB.length}
+            faltan={
+              MUESTRAS_DE_LA_WEB.filter(
+                (m) => !lista.plantillas.some((p) => p.nombre.trim().toLowerCase() === m.nombre.trim().toLowerCase())
+              ).length
+            }
+          />
+          <ListaPlantillasHtml plantillas={lista.plantillas} />
+        </>
       ) : (
         <p className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl px-4 py-3">
           {lista && !lista.ok ? lista.error : "No se pudo cargar la lista."}
