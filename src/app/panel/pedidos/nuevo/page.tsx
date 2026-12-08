@@ -1,12 +1,11 @@
-import { crearPedido } from "@/lib/acciones";
 import { crearClienteServidor } from "@/lib/supabase/servidor";
 import CampoCliente from "@/components/panel/CampoCliente";
+import FormularioNuevoPedido from "@/components/panel/FormularioNuevoPedido";
 import SelectorCanal, { type ValoresCanal } from "@/components/panel/SelectorCanal";
 import { PLATAFORMAS_ANUNCIO, canalDeEntrada, plataformaDeUtm } from "@/lib/canales";
 import type { Lead } from "@/lib/tipos";
 import { PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
-import { Sparkles } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +52,7 @@ export default async function CrearPedido({
         listo para copiar.
       </p>
 
-      <form action={crearPedido} className="space-y-8">
+      <FormularioNuevoPedido>
         {lead && <input type="hidden" name="lead_id" value={lead.id} />}
         {lead && (
           <p className="text-xs bg-[#FBF6E6] text-[#7A5F14] rounded-xl px-4 py-3">
@@ -133,15 +132,7 @@ export default async function CrearPedido({
             <textarea id="notas" name="notas" rows={2} className={`${inputBase} resize-none`} />
           </div>
         </section>
-
-        <button
-          type="submit"
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#0D0D0F] text-white text-sm font-semibold px-8 py-4 rounded-xl hover:bg-black transition-all active:scale-[0.98]"
-        >
-          <Sparkles className="w-4 h-4 text-[#D4AF37]" />
-          Guardar y generar formulario
-        </button>
-      </form>
+      </FormularioNuevoPedido>
     </div>
   );
 }
