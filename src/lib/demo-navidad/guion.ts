@@ -61,63 +61,6 @@ export const GUION = String.raw`
     })();
   })();
 
-  /* ---------- sonido: una caja de música sintetizada (sin archivos) ---------- */
-  var Sound = (function () {
-    var ctx, master, timer, on = false, step = 0, next = 0;
-    var acordes = [
-      [261.63, 329.63, 392.00, 523.25], [196.00, 246.94, 293.66, 392.00],
-      [220.00, 261.63, 329.63, 440.00], [174.61, 220.00, 261.63, 349.23]
-    ];
-    var patron = [0, 1, 2, 3, 2, 1, 2, 3];
-    function montar() {
-      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = 0;
-      var comp = ctx.createDynamicsCompressor(), delay = ctx.createDelay(1.5), fb = ctx.createGain(), wet = ctx.createGain();
-      delay.delayTime.value = 0.4; fb.gain.value = 0.36; wet.gain.value = 0.4;
-      delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
-      var ent = ctx.createGain(); ent.connect(master); ent.connect(delay); master.connect(comp); comp.connect(ctx.destination);
-      Sound.entrada = ent; return true;
-    }
-    function campana(f, t, v, largo) {
-      var o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.76; g2.gain.value = 0.14;
-      o.connect(g); o2.connect(g2); g2.connect(g);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + largo);
-      g.connect(Sound.entrada); o.start(t); o2.start(t); o.stop(t + largo + 0.1); o2.stop(t + largo + 0.1);
-    }
-    function programar() {
-      while (next < ctx.currentTime + 0.5) {
-        var ac = acordes[Math.floor(step / 8) % acordes.length], i = step % 8;
-        campana(ac[patron[i]] * 2, next, 0.15, 2.2);
-        if (i === 0) campana(ac[0] / 2, next, 0.22, 3.4);
-        if (i === 6) campana(ac[3] * 4, next + 0.2, 0.06, 1.4);
-        next += 0.4; step++;
-      }
-    }
-    return {
-      activo: function () { return on; },
-      activar: function () {
-        if (!ctx && !montar()) return false;
-        if (ctx.resume) ctx.resume();
-        on = true; next = ctx.currentTime + 0.1;
-        master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0.55, ctx.currentTime + 1.6);
-        clearInterval(timer); timer = setInterval(programar, 120); programar(); return true;
-      },
-      apagar: function () {
-        on = false; clearInterval(timer);
-        if (ctx) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6); }
-      },
-      brillo: function () {
-        if (!on || !ctx) return; var t = ctx.currentTime + 0.02;
-        [659.25, 783.99, 987.77, 1318.51].forEach(function (f, i) { campana(f, t + i * 0.11, 0.13, 2); });
-      }
-    };
-  })();
-  var btnSnd = $('#snd');
-  function pintarSnd() { btnSnd.setAttribute('aria-pressed', Sound.activo() ? 'true' : 'false'); }
-  btnSnd.addEventListener('click', function () { btnSnd.classList.remove('hint'); if (Sound.activo()) Sound.apagar(); else Sound.activar(); pintarSnd(); });
-  d.addEventListener('visibilitychange', function () { if (d.hidden && Sound.activo()) { Sound.apagar(); pintarSnd(); } });
-
   /* ---------- confeti ---------- */
   function confeti(ox, oy, n) {
     if (reduce) return;
@@ -143,21 +86,18 @@ export const GUION = String.raw`
 
   /* ---------- intro: la esfera ---------- */
   var intro = $('#intro'), abierto = false;
-  function abrir(conMusica) {
+  function abrir() {
     if (abierto) return; abierto = true;
-    if (conMusica) { Sound.activar(); pintarSnd(); }
     var r = $('#bola').getBoundingClientRect();
     intro.classList.add('open'); confeti(r.left + r.width / 2, r.top + r.height / 2, 110);
     setTimeout(function () {
       intro.classList.add('leave'); R.classList.remove('locked'); R.classList.add('ready');
-      if (!Sound.activo() && !reduce) btnSnd.classList.add('hint');
       setTimeout(function () { intro.style.display = 'none'; }, 1100);
     }, reduce ? 50 : 1500);
   }
   R.classList.add('locked');
-  $('#abrirMusica').addEventListener('click', function () { abrir(true); });
-  $('#abrirSilencio').addEventListener('click', function () { abrir(false); });
-  $('#bola').addEventListener('click', function () { abrir(false); });
+  $('#abrir').addEventListener('click', abrir);
+  $('#bola').addEventListener('click', abrir);
 
   /* ---------- aparición al hacer scroll ---------- */
   var rvs = $$('.rv');
@@ -241,7 +181,7 @@ export const GUION = String.raw`
       ? 'Tu lugar quedó reservado para ' + n + (n > 1 ? ' personas' : ' persona') + '. Te esperamos el jueves 10 de diciembre a las 6:30 pm en el Hotel Matum, Salón Imperial.'
       : 'Lamentamos que no puedas acompañarnos. ¡Feliz Navidad!';
     $('#gCal').style.display = si ? '' : 'none';
-    if (si) { confeti(); Sound.brillo(); }
+    if (si) { confeti(); }
     var g = $('.gracias'); if (g.scrollIntoView) g.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
   }
   if ('MutationObserver' in window) {

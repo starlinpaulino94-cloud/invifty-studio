@@ -73,13 +73,6 @@ section{position:relative}
 .pill{min-height:50px;padding:0 22px;border-radius:999px;background:var(--oro);color:#3A2705;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;
   transition:transform .5s var(--ease),opacity .4s;opacity:0;transform:translateY(24px);pointer-events:none}
 .pill.show{opacity:1;transform:none;pointer-events:auto}
-.snd{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top));right:14px;width:48px;height:48px;border-radius:50%;background:rgba(4,40,15,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--oro-1);border:1.5px solid rgba(242,201,76,.6);display:grid;place-items:center;opacity:0;transition:opacity .6s,background .3s}
-html.ready .snd{opacity:1}
-.snd.hint{animation:aviso 1.6s ease-out 3}
-@keyframes aviso{0%{box-shadow:0 0 0 0 rgba(242,201,76,.7)}100%{box-shadow:0 0 0 22px rgba(242,201,76,0)}}
-.snd svg{width:22px;height:22px}
-.snd .on{display:none}.snd[aria-pressed=true] .on{display:block}.snd[aria-pressed=true] .off{display:none}
-.snd[aria-pressed=true]{background:var(--oro-2);color:#3A2705}
 
 /* ---------- PORTADA ---------- */
 .hero{position:relative;min-height:100svh;overflow:hidden;padding:clamp(70px,12vh,120px) 0 50px;text-align:center}

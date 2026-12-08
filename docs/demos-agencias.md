@@ -68,7 +68,7 @@ Invitación de código propio para un **Gran Concierto Navideño y Cena de Fin d
 - **Sin rostro, nombre ni lema de nadie en el código.** La foto del anfitrión entra por el marcador `{{PORTADA}}`: la plataforma lo sustituye por la **primera foto subida al pedido**. Sin foto se ve un marco «Foto del anfitrión». Solo se sube con el permiso de la persona.
 - **Fecha fija** (10 dic 2026, -04:00): la cuenta regresiva termina ese día y luego muestra «¡Hoy es el gran día!» / «¡Gracias por acompañarnos!». Pasada la fecha, el enlace queda desactualizado.
 - **Mapa**: el botón «Cómo llegar» abre el enlace de Google Maps entregado; el mapa embebido busca «Hotel Matum, Santiago de los Caballeros» (la ciudad se dedujo del afiche).
-- **Música**: sintetizada con WebAudio, nunca arranca sola («Abrir con música» / «Abrir en silencio»).
+- **Sin sonido**: la invitación no reproduce música ni efectos (a pedido del cliente). El sobre se abre con un solo botón, «Abrir invitación».
 
 Para publicarla como invitación real (con la foto del anfitrión):
 
