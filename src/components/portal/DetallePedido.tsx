@@ -1,3 +1,4 @@
+import { textoFotosIncluidas } from "@/lib/limite-fotos";
 import MiniaturaInvitacion from "@/components/MiniaturaInvitacion";
 import Link from "next/link";
 import { contratoDePedido } from "@/lib/capacidades";
@@ -227,10 +228,8 @@ export default function DetallePedido({
             );
           })}
         </ul>
-        {Number.isFinite(contrato.limiteFotos) && contrato.limiteFotos > 0 && (
-          <p className="text-white/35 text-[11px]">
-            Incluye hasta {contrato.limiteFotos} fotos.
-          </p>
+        {textoFotosIncluidas(contrato.limiteFotos) && (
+          <p className="text-white/35 text-[11px]">{textoFotosIncluidas(contrato.limiteFotos)}</p>
         )}
       </section>
 

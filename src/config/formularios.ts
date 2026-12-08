@@ -101,8 +101,6 @@ export interface Bloque {
  */
 export type Requisito =
   | { seccion: SeccionId }
-  // El pedido puede subir al menos una foto (su plan lo permite o tiene la galería por cortesía).
-  | { fotos: true }
   | { capacidad: string; extra?: string };
 
 /** Todo lo que decide qué se le pregunta a ESTE cliente. */
@@ -129,9 +127,6 @@ export function contextoDePedido(pedido: {
 function cumple(requiere: Requisito | undefined, ctx: ContextoFormulario): boolean {
   if (!requiere) return true;
   if ("seccion" in requiere) return seccionDisponible(ctx.contrato, requiere.seccion, ctx.cortesias);
-  if ("fotos" in requiere) {
-    return ctx.contrato.limiteFotos > 0 || seccionDisponible(ctx.contrato, "galeria", ctx.cortesias);
-  }
   const estado = estadoDeCapacidad(ctx.contrato, requiere.capacidad);
   if (estado === "activa" || estado === "manual") return true;
   return !!requiere.extra && ctx.extras.includes(requiere.extra);
@@ -290,6 +285,29 @@ function bPersonas(o: {
   };
 }
 
+/**
+ * La imagen principal del plan Esencial (una sola foto, la de la portada).
+ * Solo se le pide a quien contrató esa capacidad: Popular y Premium ya tienen la
+ * galería, cuya primera foto hace de portada, y no verían este bloque dos veces.
+ */
+function bFotoPrincipal(): Bloque {
+  return {
+    id: "foto_principal",
+    titulo: "Tu imagen principal",
+    descripcion: "Una foto para la portada de tu invitación.",
+    requiere: { capacidad: "foto_principal" },
+    preguntas: [
+      {
+        id: "foto_principal",
+        tipo: "fotos",
+        titulo: "Sube la imagen principal",
+        subtitulo: "Tu plan incluye una imagen. Mejor en buena resolución; será la portada de la invitación.",
+        maxArchivos: 1,
+      },
+    ],
+  };
+}
+
 function bFotos(o: {
   titulo: string; descripcion?: string; pregunta: string; subtitulo?: string;
   hashtag: { titulo: string; subtitulo?: string; placeholder: string };
@@ -298,8 +316,7 @@ function bFotos(o: {
     id: "fotos",
     titulo: o.titulo,
     descripcion: o.descripcion,
-    // Cualquier plan con fotos: el Esencial (una imagen principal) también las pregunta.
-    requiere: { fotos: true },
+    requiere: sec("galeria"),
     preguntas: [
       {
         id: "fotos_evento",
@@ -655,6 +672,7 @@ const BLOQUES_BODA: Bloque[] = [
     rol: "Ej. Padrino de anillos",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Sus fotos",
     descripcion: "Las fotos le dan vida a la invitación.",
@@ -793,6 +811,7 @@ const BLOQUES_XV: Bloque[] = [
     rol: "Ej. Chambelán de honor",
     nombre: "Ej. Carlos Jiménez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Sus fotos",
     descripcion: "Las fotos le dan vida a la invitación.",
@@ -919,6 +938,7 @@ const BLOQUES_CUMPLEANOS: Bloque[] = [
     rol: "Ej. Organiza la fiesta",
     nombre: "Ej. María Pérez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban las fotos favoritas",
@@ -1051,6 +1071,7 @@ const BLOQUES_BABY_SHOWER: Bloque[] = [
     rol: "Ej. Madrina del bebé",
     nombre: "Ej. Ana Rodríguez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos (la ecografía, los papás…)",
@@ -1176,6 +1197,7 @@ const BLOQUES_BAUTIZO: Bloque[] = [
     rol: "Ej. Padrino",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1301,6 +1323,7 @@ const BLOQUES_COMUNION: Bloque[] = [
     rol: "Ej. Padrino de comunión",
     nombre: "Ej. Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1433,6 +1456,7 @@ const BLOQUES_ANIVERSARIO: Bloque[] = [
     rol: "Ej. Hijos",
     nombre: "Ej. Ana y Luis Herrera",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1566,6 +1590,7 @@ const BLOQUES_GRADUACION: Bloque[] = [
     rol: "Ej. Mentora",
     nombre: "Ej. Dra. Marta Gómez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban sus fotos favoritas",
@@ -1703,6 +1728,7 @@ const BLOQUES_EMPRESARIAL: Bloque[] = [
       },
     ],
   },
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos y hashtag del evento",
     pregunta: "Fotos del evento o de la empresa",
@@ -1841,6 +1867,7 @@ const BLOQUES_OTRO: Bloque[] = [
     rol: "Ej. Homenajeada",
     nombre: "Ej. Rosa Martínez",
   }),
+  bFotoPrincipal(),
   bFotos({
     titulo: "Fotos",
     pregunta: "Suban las fotos favoritas",
@@ -1920,27 +1947,3 @@ export const FORMULARIOS: Record<TipoEvento, Bloque[]> = {
   empresarial: conVestimenta(conMapas(BLOQUES_EMPRESARIAL)),
   otro: conVestimenta(conMapas(BLOQUES_OTRO)),
 };
-
-
-/**
- * El texto de la pregunta de fotos según lo que el plan permite. Con UNA foto (Esencial) no se piden «sus
- * fotos favoritas»: se pide la imagen principal, y se dice que es la única. Con un tope mayor se dice cuál es.
- * Pura: la usa la pantalla del cliente y las pruebas.
- */
-export function ajustarPreguntaDeFotos(pregunta: Pregunta, limite: number | null): Pregunta {
-  if (pregunta.tipo !== "fotos" || pregunta.aceptaVideo || pregunta.maxArchivos !== undefined) return pregunta;
-  if (limite === 1) {
-    return {
-      ...pregunta,
-      titulo: "Sube tu imagen principal",
-      subtitulo:
-        "Tu plan incluye una imagen: será la portada de tu invitación. Elige la mejor, en buena resolución. " +
-        "Si quieres más fotos, puedes pasarte a un plan con galería.",
-    };
-  }
-  if (limite !== null && limite > 1) {
-    const base = pregunta.subtitulo ?? "";
-    return { ...pregunta, subtitulo: `${base}${base ? " " : ""}Tu plan incluye hasta ${limite} fotos.` };
-  }
-  return pregunta;
-}

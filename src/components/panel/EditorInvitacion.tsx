@@ -1278,16 +1278,6 @@ export default function EditorInvitacion({
         subtitulo="Elige cuál es la portada, en qué orden se ven y cuáles no salen."
         toggle={{ activo: datos.secciones.galeria, onChange: (v) => setSeccion("galeria", v) }}
       >
-        {Number.isFinite(contrato.limiteFotos) && (() => {
-          const cuantas = fotos.filter((f) => !f.nombre.startsWith("video-")).length;
-          const pasa = cuantas > contrato.limiteFotos;
-          return (
-            <p className={`text-[11px] mb-3 ${pasa ? "text-amber-700" : "text-gray-500"}`}>
-              Plan {CATALOGO[contrato.plan].nombre}: {contrato.limiteFotos === 1 ? "una imagen principal" : `hasta ${contrato.limiteFotos} fotos`}.
-              Hay {cuantas}.{pasa ? " Es más de lo que incluye el plan (pudo subirlas el equipo): revisa cuáles dejar visibles." : ""}
-            </p>
-          );
-        })()}
         <GestorFotos
           fotos={fotos}
           orden={datos.ordenFotos ?? []}

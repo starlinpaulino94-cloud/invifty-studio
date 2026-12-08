@@ -4,6 +4,7 @@ import { limitar } from "@/lib/limite";
 import { construirFormulario, contextoDePedido } from "@/config/formularios";
 import { bloquesNuevosPorCortesia } from "@/lib/cortesias-formulario";
 import { PLANES, TIPOS_EVENTO } from "@/lib/planes";
+import { contratoDePedido } from "@/lib/capacidades";
 import { Plan, TipoEvento } from "@/lib/tipos";
 import { avisarALaAgencia } from "@/lib/avisos-agencia-servidor";
 import { encolarAvisoEquipo } from "@/lib/avisos";
@@ -68,8 +69,9 @@ export async function GET(
       estado = "completado";
     }
   }
-  // Lo que el pedido contrató (contrato congelado), no el catálogo de hoy.
-  const limiteFotos = contexto.contrato.limiteFotos;
+  // El límite que el cliente CONTRATÓ (la foto del contrato), no el del catálogo de hoy:
+  // si el catálogo cambia, un pedido ya vendido conserva lo que compró.
+  const limiteFotos = contratoDePedido(pedido).limiteFotos;
 
   // Fotos ya subidas (sin la subcarpeta de derivados: el cliente solo
   // debe ver los archivos que él mismo subió)

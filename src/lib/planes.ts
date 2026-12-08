@@ -82,20 +82,19 @@ const CON_RSVP: Capacidad[] = [
 export const CATALOGO: Record<Plan, FichaPlan> = {
   esencial: {
     nombre: "Esencial",
-    descripcion: "Toda la información del evento en un enlace elegante, con tu imagen principal.",
+    descripcion: "Toda la información del evento en un enlace elegante, con una imagen principal.",
     precioDOP: 1200,
     vigenciaMeses: 3,
-    // Desde 2026-12-08: una sola imagen, la de portada (antes ninguna). No es una galería.
+    // Desde 2026-12-08 (decisión comercial): Esencial 1 imagen (la principal), Popular 5, Premium 10.
     limiteFotos: 1,
     revisiones: null,
-    capacidades: [...BASE, cap("foto_portada", "Una imagen principal en la portada")],
+    capacidades: [...BASE, cap("foto_principal", "Una imagen principal")],
   },
   popular: {
     nombre: "Popular",
-    descripcion: "La invitación completa, con confirmaciones y hasta 5 fotos.",
+    descripcion: "La invitación completa, con confirmaciones y fotos.",
     precioDOP: 2500,
     vigenciaMeses: 6,
-    // Desde 2026-12-08: 5 fotos (antes 15). Los pedidos ya contratados conservan lo suyo (contrato congelado).
     limiteFotos: 5,
     revisiones: null,
     capacidades: [...BASE, ...CON_RSVP, cap("galeria_5", "Galería de hasta 5 fotos")],
@@ -105,7 +104,6 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     descripcion: "Hasta 10 fotos, con itinerario y mesa de regalos.",
     precioDOP: 4000,
     vigenciaMeses: 9,
-    // Desde 2026-12-08: 10 fotos (antes sin límite). Los pedidos ya contratados conservan lo suyo.
     limiteFotos: 10,
     revisiones: null,
     capacidades: [

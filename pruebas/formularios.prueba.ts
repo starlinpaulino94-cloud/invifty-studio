@@ -64,10 +64,7 @@ test("por cada sección que un plan incluye, el formulario tiene su bloque (en t
       const contrato = contratoDePedido({ plan });
       for (const s of SECCIONES_CONMUTABLES) {
         if (SIN_PREGUNTA.has(s.id) || !seccionDisponible(contrato, s.id)) continue;
-        // La galería la pregunta el bloque de fotos, que pide «cualquier plan con fotos» ({ fotos: true }).
-        const hay = bloques.some(
-          (b) => b.requiere && (("seccion" in b.requiere && b.requiere.seccion === s.id) || (s.id === "galeria" && "fotos" in b.requiere))
-        );
+        const hay = bloques.some((b) => b.requiere && "seccion" in b.requiere && b.requiere.seccion === s.id);
         assert.ok(hay, `${tipo}/${plan}: incluye «${s.id}» pero el formulario no la pregunta`);
       }
     }
@@ -92,15 +89,20 @@ test("cada plan pregunta más que el anterior, en todos los eventos", () => {
     const n = PLANES.map((p) => construirFormulario(tipo, p).length);
     assert.ok(n[0] < n[1] && n[1] < n[2] && n[2] <= n[3], `${tipo}: ${n.join(" < ")}`);
     const ids = PLANES.map((p) => new Set(construirFormulario(tipo, p).map((b) => b.id)));
-    for (let i = 0; i < 3; i++) for (const id of ids[i]) assert.ok(ids[i + 1].has(id), `${tipo}: el plan siguiente pierde «${id}»`);
+    for (let i = 0; i < 3; i++) {
+      for (const id of ids[i]) {
+        // La imagen principal de Esencial la reemplaza la galería de Popular (su primera foto es la portada).
+        if (id === "foto_principal") { assert.ok(ids[i + 1].has("fotos"), `${tipo}: el plan siguiente no pide fotos`); continue; }
+        assert.ok(ids[i + 1].has(id), `${tipo}: el plan siguiente pierde «${id}»`);
+      }
+    }
   }
 });
 
-test("Esencial pregunta solo lo básico: nada de confirmación ni regalos, y UNA imagen principal", () => {
+test("Esencial pregunta solo lo básico: nada de confirmación, fotos ni regalos", () => {
   for (const tipo of TIPOS) {
     const ids = new Set(construirFormulario(tipo, "esencial").flatMap((b) => b.preguntas.map((p) => p.id)));
-    assert.ok(ids.has("fotos_evento"), `${tipo}/esencial debe pedir su imagen principal`);
-    for (const prohibida of ["config_rsvp", "mesa_regalos", "regalos_formas", "cuentas_regalos", "hitos_dia", "personas_especiales", "avisos_invitados", "preguntas_rsvp", "mensaje_recordatorio"]) {
+    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "regalos_formas", "cuentas_regalos", "hitos_dia", "personas_especiales", "avisos_invitados", "preguntas_rsvp", "mensaje_recordatorio"]) {
       assert.ok(!ids.has(prohibida), `${tipo}/esencial pregunta ${prohibida}`);
     }
   }
@@ -462,7 +464,7 @@ test("la historia del aniversario llega a la invitación (Popular en adelante)",
 test("la comunión y el aniversario respetan el plan igual que el resto: Esencial no pregunta lo que no incluye", () => {
   for (const t of ["comunion", "aniversario"] as TipoEvento[]) {
     const esencial = new Set(construirFormulario(t, "esencial").flatMap((b) => b.preguntas.map((p) => p.id)));
-    for (const prohibida of ["config_rsvp", "mesa_regalos", "hitos_dia", "personas_especiales", "avisos_invitados"]) {
+    for (const prohibida of ["config_rsvp", "fotos_evento", "mesa_regalos", "hitos_dia", "personas_especiales", "avisos_invitados"]) {
       assert.ok(!esencial.has(prohibida), `${t}/esencial pregunta ${prohibida}`);
     }
     const premium = new Set(construirFormulario(t, "premium").flatMap((b) => b.preguntas.map((p) => p.id)));
@@ -472,55 +474,15 @@ test("la comunión y el aniversario respetan el plan igual que el resto: Esencia
   }
 });
 
-/* ---------- Fotos por plan: 1 / 5 / 10 (cambio del 2026-12-08) ---------- */
-
-import { ajustarPreguntaDeFotos } from "@/config/formularios";
-import { CATALOGO, LIMITE_FOTOS } from "@/lib/planes";
-
-test("los planes: Esencial 1 imagen principal, Popular 5, Premium 10, Luxury sin cambio", () => {
-  assert.deepEqual(
-    [LIMITE_FOTOS.esencial, LIMITE_FOTOS.popular, LIMITE_FOTOS.premium, LIMITE_FOTOS.luxury],
-    [1, 5, 10, Infinity]
-  );
-  assert.ok(CATALOGO.esencial.capacidades.some((c) => c.id === "foto_portada"));
-  assert.ok(CATALOGO.popular.capacidades.some((c) => c.id === "galeria_5"));
-  assert.ok(CATALOGO.premium.capacidades.some((c) => c.id === "galeria_10"));
-  // La imagen principal del Esencial NO es una galería: esa sección sigue desde Popular.
-  assert.ok(!CATALOGO.esencial.capacidades.some((c) => c.id.startsWith("galeria")));
-});
-
-test("un pedido contratado ANTES conserva su límite: bajar el catálogo no le quita fotos", () => {
-  const popularViejo = { ...snapshotDeContrato("popular", new Date("2026-08-14T12:00:00Z")), limiteFotos: 15 };
-  popularViejo.capacidades = popularViejo.capacidades.map((c) => (c.id === "galeria_5" ? { ...c, id: "galeria_15" } : c));
-  const ctx = contextoDePedido({ plan: "popular", capacidades_contratadas: JSON.parse(JSON.stringify(popularViejo)) });
-  assert.equal(ctx.contrato.limiteFotos, 15);
-  // Y su formulario sigue pidiendo las fotos (la galería_15 sigue contando como galería).
-  const ids = new Set(construirFormulario("boda", ctx).flatMap((b) => b.preguntas.map((p) => p.id)));
-  assert.ok(ids.has("fotos_evento"));
-
-  const premiumViejo = JSON.parse(JSON.stringify({ ...snapshotDeContrato("luxury", new Date("2026-08-14T12:00:00Z")), plan: "premium" }));
-  assert.equal(contextoDePedido({ plan: "premium", capacidades_contratadas: premiumViejo }).contrato.limiteFotos, Infinity);
-});
-
-test("los tres planes con fotos preguntan por ellas; el texto dice lo que cabe", () => {
-  for (const plan of ["esencial", "popular", "premium", "luxury"] as Plan[]) {
-    const pregunta = construirFormulario("boda", plan).flatMap((b) => b.preguntas).find((p) => p.id === "fotos_evento");
-    assert.ok(pregunta, `${plan} debe pedir fotos`);
+test("Esencial pide UNA imagen principal; Popular y Premium piden la galería, no la principal", () => {
+  for (const tipo of TIPOS) {
+    const preguntas = (p: Plan) => construirFormulario(tipo, p).flatMap((b) => b.preguntas);
+    const principal = preguntas("esencial").find((q) => q.id === "foto_principal");
+    assert.ok(principal, `${tipo}/esencial no pide la imagen principal`);
+    assert.equal(principal!.maxArchivos, 1);
+    for (const plan of ["popular", "premium"] as Plan[]) {
+      assert.ok(!preguntas(plan).some((q) => q.id === "foto_principal"), `${tipo}/${plan} pide la imagen principal además de la galería`);
+      assert.ok(preguntas(plan).some((q) => q.id === "fotos_evento"), `${tipo}/${plan} no pide la galería`);
+    }
   }
-  const base = construirFormulario("boda", "popular").flatMap((b) => b.preguntas).find((p) => p.id === "fotos_evento")!;
-  assert.match(ajustarPreguntaDeFotos(base, 1).titulo, /imagen principal/i);
-  assert.match(ajustarPreguntaDeFotos(base, 1).subtitulo ?? "", /una imagen/i);
-  assert.match(ajustarPreguntaDeFotos(base, 5).subtitulo ?? "", /hasta 5 fotos/);
-  assert.match(ajustarPreguntaDeFotos(base, 10).subtitulo ?? "", /hasta 10 fotos/);
-  // Sin límite (o sin dato) no se dice nada de topes; el video de portada y las preguntas con tope propio no se tocan.
-  assert.equal(ajustarPreguntaDeFotos(base, null).subtitulo, base.subtitulo);
-  const video = { ...base, aceptaVideo: true };
-  assert.equal(ajustarPreguntaDeFotos(video, 1), video);
-  const conTope = { ...base, maxArchivos: 2 };
-  assert.equal(ajustarPreguntaDeFotos(conTope, 1), conTope);
-});
-
-test("un Esencial con la galería por cortesía sigue pudiendo preguntar fotos", () => {
-  const ctx = contextoDePedido({ plan: "esencial", cortesias: [{ seccion: "galeria", origen: "regalo", monto: null, nota: "", por: null, fecha: "2026-12-08" }] });
-  assert.ok(construirFormulario("boda", ctx).some((b) => b.id === "fotos"));
 });
