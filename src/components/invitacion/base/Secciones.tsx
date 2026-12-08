@@ -1,5 +1,6 @@
 "use client";
 
+import { todosLosDestinatarios } from "@/lib/rsvp";
 import { mapaDeLugar } from "@/lib/mapa";
 import { ReactNode } from "react";
 import type { DatosInvitacion, DensidadOrnamental, FotoInvitacion } from "@/lib/tipos";
@@ -561,7 +562,8 @@ export function BloqueNotas({ datos, variante }: { datos: DatosInvitacion; varia
 
 export function BloqueRsvp({ datos, variante }: { datos: DatosInvitacion; variante: string }) {
   // Sin número de WhatsApp la confirmación sigue valiendo si el cliente la recibe en su panel.
-  if (!datos.secciones.rsvp || (!datos.rsvp.whatsapp && datos.rsvp.canal !== "panel")) return null;
+  const destinatarios = todosLosDestinatarios(datos.rsvp);
+  if (!datos.secciones.rsvp || (destinatarios.length === 0 && !datos.rsvp.whatsapp && datos.rsvp.canal !== "panel")) return null;
   return (
     <Seccion campo="rsvp">
       <div className="max-w-md mx-auto">
@@ -572,6 +574,7 @@ export function BloqueRsvp({ datos, variante }: { datos: DatosInvitacion; varian
           <Rsvp
             titulo={datos.titulo}
             whatsapp={datos.rsvp.whatsapp ?? ""}
+            destinatarios={destinatarios}
             fechaLimite={datos.rsvp.fechaLimite}
             acompanantes={datos.rsvp.acompanantes}
             preguntas={datos.rsvp.preguntas}

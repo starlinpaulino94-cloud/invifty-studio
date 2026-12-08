@@ -1,5 +1,6 @@
 "use client";
 
+import { TarjetaPlegable } from "./Plegable";
 import { useState } from "react";
 import { AlertTriangle, Loader2, Music, Upload } from "lucide-react";
 import { musicaDelCodigo } from "@/lib/fotos-codigo";
@@ -47,16 +48,14 @@ export default function PanelMusicaPlantilla({
   };
 
   return (
-    <section className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-      <h2 className="font-serif text-lg text-gray-900 flex items-center gap-2">
-        <Music className="w-4 h-4 text-[#D4AF37]" /> Música del diseño
-      </h2>
-      <p className="text-xs text-gray-500 mt-1 mb-4">
-        La canción que suena al abrir la invitación. Si la plantilla va al catálogo público, la oye cualquiera: usa una pista
-        libre de derechos o con licencia comercial, y comprueba la licencia en la página de donde la bajes. Nada se guarda hasta
-        que pulses «Guardar plantilla».
-      </p>
-
+    <TarjetaPlegable
+      clave="musica-del-diseno"
+      titulo={<><Music className="w-4 h-4 text-[#D4AF37]" /> Música del diseño</>}
+      descripcion={
+        "La canción que suena al abrir la invitación. Si la plantilla va al catálogo público, la oye cualquiera: usa una pista libre de derechos o con licencia comercial, y comprueba la licencia en la página de donde la bajes. Nada se guarda hasta que pulses «Guardar plantilla»."
+      }
+    >
+      <div className="mt-4" />
       {src ? (
         <audio controls preload="none" src={src} className="w-full max-w-md" />
       ) : (
@@ -93,6 +92,6 @@ export default function PanelMusicaPlantilla({
           {error}
         </p>
       )}
-    </section>
+    </TarjetaPlegable>
   );
 }

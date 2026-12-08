@@ -9,7 +9,9 @@ import ConceptosIA from "./ConceptosIA";
 import ArteIA from "./ArteIA";
 import PersonalizarPlantilla from "./PersonalizarPlantilla";
 import MusicaDeLaInvitacion from "./MusicaDeLaInvitacion";
+import { BotonesPlegarTodo, Flecha, usePlegable } from "./Plegable";
 import PanelMusicaPlantilla from "./PanelMusicaPlantilla";
+import NumerosDeConfirmacion from "./NumerosDeConfirmacion";
 import { conMusicaCambiada, musicaDelCodigo } from "@/lib/fotos-codigo";
 import { tieneMusicaPropia } from "@/lib/codigo";
 import { esMarcadorDeMedio } from "@/lib/codigo-medios";
@@ -416,6 +418,8 @@ export default function EditorInvitacion({
           Vista previa
         </a>
 
+        <BotonesPlegarTodo />
+
         {estado === "publicada" ? (
           <>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
@@ -773,6 +777,49 @@ export default function EditorInvitacion({
             </Tarjeta>
           )
         ))}
+
+      {/* En una invitación de código propio el formulario de confirmación lo trae el HTML: aquí solo va
+          adónde llegan los avisos y hasta cuándo se puede confirmar. */}
+      {esCodigo && (
+        <Tarjeta
+          titulo="Confirmaciones de asistencia"
+          subtitulo="Las respuestas de los invitados quedan guardadas en el panel del cliente. Con un número de WhatsApp, además, se les ofrece avisar por ahí."
+          id="rsvp"
+          resaltada={resaltada === "rsvp"}
+        >
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className={label}>WhatsApp que recibe confirmaciones</label>
+              <input
+                value={datos.rsvp.whatsapp}
+                onChange={(e) => set("rsvp", { ...datos.rsvp, whatsapp: e.target.value.replace(/\D/g, "") })}
+                className={input}
+                placeholder="18091234567"
+                inputMode="tel"
+              />
+              <p className="text-[11px] text-gray-400 mt-1.5">Solo números, con el código del país (809… → 1809…). Vacío = sin aviso por WhatsApp.</p>
+            </div>
+            <div>
+              <label className={label}>Fecha límite para confirmar</label>
+              <input
+                type="date"
+                value={datos.rsvp.fechaLimite}
+                onChange={(e) => set("rsvp", { ...datos.rsvp, fechaLimite: e.target.value })}
+                className={input}
+              />
+              <p className="text-[11px] text-gray-400 mt-1.5">Pasada esa fecha el servidor ya no recibe confirmaciones.</p>
+            </div>
+          </div>
+
+          <NumerosDeConfirmacion
+            principal={datos.rsvp.whatsapp}
+            adicionales={datos.rsvp.whatsappAdicionales ?? []}
+            alCambiar={(nuevos) => set("rsvp", { ...datos.rsvp, whatsappAdicionales: nuevos })}
+            etiqueta={label}
+            campo={input}
+          />
+        </Tarjeta>
+      )}
 
       {!esCodigo && (<>
       <Tarjeta titulo="Paleta de colores">
@@ -1229,6 +1276,14 @@ export default function EditorInvitacion({
           </div>
         </div>
 
+        <NumerosDeConfirmacion
+          principal={datos.rsvp.whatsapp}
+          adicionales={datos.rsvp.whatsappAdicionales ?? []}
+          alCambiar={(nuevos) => set("rsvp", { ...datos.rsvp, whatsappAdicionales: nuevos })}
+          etiqueta={label}
+          campo={input}
+        />
+
         {seccionDisponible(contrato, "rsvp_preguntas", cortesias) ? (
           <PreguntasRsvp
             preguntas={datos.rsvp.preguntas ?? []}
@@ -1302,6 +1357,14 @@ function Tarjeta({
   id?: string;
   resaltada?: boolean;
 }) {
+  // Cada tarjeta se puede plegar para revisar solo lo que importa (lib/plegado.ts); el cuerpo se
+  // oculta sin desmontarse, así que lo escrito en un campo no se pierde.
+  const { abierta, alternar, abrir } = usePlegable(`tarjeta:${titulo}`);
+  // Si la vista previa señala este bloque, se despliega para que se vea a dónde saltó.
+  useEffect(() => {
+    if (resaltada) abrir();
+  }, [resaltada, abrir]);
+
   return (
     <section
       id={id ? `tarjeta-${id}` : undefined}
@@ -1309,13 +1372,16 @@ function Tarjeta({
         resaltada ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40" : "border-gray-100"
       }`}
     >
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div>
-          <h2 className="font-serif text-lg text-gray-900">{titulo}</h2>
-          {subtitulo && <p className="text-[11px] text-gray-400 mt-0.5">{subtitulo}</p>}
-        </div>
+      <div className={`flex items-start justify-between gap-4 ${abierta ? "mb-4" : ""}`}>
+        <button type="button" onClick={alternar} aria-expanded={abierta} className="flex flex-1 items-start justify-between gap-3 text-left min-w-0">
+          <span className="min-w-0">
+            <span className="block font-serif text-lg text-gray-900">{titulo}</span>
+            {subtitulo && abierta && <span className="block text-[11px] text-gray-400 mt-0.5">{subtitulo}</span>}
+          </span>
+          <span className="mt-1.5"><Flecha abierta={abierta} /></span>
+        </button>
         {toggle && (
-          <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer shrink-0">
+          <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer shrink-0 mt-1">
             <input
               type="checkbox"
               checked={toggle.activo}
@@ -1326,7 +1392,7 @@ function Tarjeta({
           </label>
         )}
       </div>
-      <div className={toggle && !toggle.activo ? "opacity-40 pointer-events-none" : ""}>{children}</div>
+      <div className={abierta ? (toggle && !toggle.activo ? "opacity-40 pointer-events-none" : "") : "hidden"}>{children}</div>
     </section>
   );
 }

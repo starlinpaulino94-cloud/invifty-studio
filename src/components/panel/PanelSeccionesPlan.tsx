@@ -1,5 +1,6 @@
 "use client";
 
+import { TarjetaPlegable } from "./Plegable";
 import { useState } from "react";
 import { otorgarCortesia, quitarCortesia } from "@/lib/acciones-cortesias";
 import { estadoDeSecciones, type EstadoDeSeccion, type Seccion } from "@/lib/secciones";
@@ -116,16 +117,16 @@ export default function PanelSeccionesPlan({
   };
 
   return (
-    <section id="tarjeta-secciones-plan" className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm scroll-mt-24">
-      <h2 className="font-serif text-lg text-gray-900 flex items-center gap-2">
-        <Layers className="w-4 h-4 text-[#D4AF37]" /> Secciones del plan
-      </h2>
-      <p className="text-[11px] text-gray-400 mt-0.5">
-        {soloLista
+    <TarjetaPlegable
+      clave="secciones-plan"
+      id="tarjeta-secciones-plan"
+      titulo={<><Layers className="w-4 h-4 text-[#D4AF37]" /> Secciones del plan</>}
+      descripcion={
+        soloLista
           ? `Plan ${nombrePlan}. En una invitación de código propio, cada parte del diseño se muestra según esta lista: ligas cada una en «Personalizar». Lo que no esté incluido se oculta; se habilita como cortesía.`
-          : `Plan ${nombrePlan}. Lo que incluye ya viene encendido; lo demás se habilita como cortesía y se enciende al momento. Se guarda con «Guardar cambios».`}
-      </p>
-
+          : `Plan ${nombrePlan}. Lo que incluye ya viene encendido; lo demás se habilita como cortesía y se enciende al momento. Se guarda con «Guardar cambios».`
+      }
+    >
       {aviso && (
         <p
           className={`mt-4 text-xs font-medium px-4 py-3 rounded-xl flex items-start gap-2 ${
@@ -254,7 +255,7 @@ export default function PanelSeccionesPlan({
           </Grupo>
         )}
       </div>
-    </section>
+    </TarjetaPlegable>
   );
 }
 

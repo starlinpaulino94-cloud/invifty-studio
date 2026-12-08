@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { crearClienteServidor } from "./supabase/servidor";
 import { exigirPermiso, registrarAccion, registrarCambioEstado } from "./auditoria";
 import { derivarDatosInvitacion } from "./invitacion";
-import { sanearPreguntas } from "./rsvp";
+import { sanearDestinatarios, sanearPreguntas } from "./rsvp";
 import { sanearArteGuardado } from "./ia/arte";
 import { avisarALaAgencia } from "./avisos-agencia-servidor";
 import { crearClienteAdmin } from "./supabase/admin";
@@ -210,6 +210,14 @@ async function guardarInvitacionInterno(
   // en el navegador.
   if (datos.rsvp?.preguntas !== undefined) {
     datos = { ...datos, rsvp: { ...datos.rsvp, preguntas: sanearPreguntas(datos.rsvp.preguntas) } };
+  }
+
+  // Los números adicionales de confirmación, igual: válidos, sin repetir y con tope.
+  if (datos.rsvp?.whatsappAdicionales !== undefined) {
+    datos = {
+      ...datos,
+      rsvp: { ...datos.rsvp, whatsappAdicionales: sanearDestinatarios(datos.rsvp.whatsappAdicionales, datos.rsvp.whatsapp) },
+    };
   }
 
   // EL ARTE SE VUELVE A SANEAR AQUÍ, y esto no es paranoia duplicada: lo
