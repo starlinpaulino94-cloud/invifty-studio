@@ -9,6 +9,9 @@ import { avisarALaAgencia } from "@/lib/avisos-agencia-servidor";
 import { encolarAvisoEquipo } from "@/lib/avisos";
 import { listarArchivos, rutaOriginal } from "@/lib/fotos";
 import { urlBase } from "@/lib/url";
+import {
+  leerConfigConfirmaciones, problemaDeConfirmaciones, sanearRespuestasConfirmaciones,
+} from "@/lib/acceso-anfitrion";
 
 /**
  * API pública del formulario del cliente, autenticada por el token único
@@ -72,7 +75,16 @@ export async function GET(
   const supabase = crearClienteAdmin();
   const archivos = await listarArchivos(supabase, pedido.id, 200);
 
+  // El acceso que el cliente ya creó para su panel (sin el PIN: ese ni existe en claro).
+  const { data: acceso } = await supabase
+    .from("accesos_anfitrion")
+    .select("usuario, telefono")
+    .eq("pedido_id", pedido.id)
+    .maybeSingle();
+
   return NextResponse.json({
+    acceso: acceso ? { usuario: acceso.usuario as string, telefono: acceso.telefono as string } : null,
+    telefonoCliente: (pedido.clientes?.telefono as string | null) ?? "",
     estado,
     ampliacion,
     respuestas: formulario.respuestas ?? {},
@@ -119,7 +131,7 @@ export async function PATCH(
   const supabase = crearClienteAdmin();
   const { error } = await supabase
     .from("formularios")
-    .update({ respuestas: body.respuestas, estado: "en_progreso" })
+    .update({ respuestas: sanearRespuestasConfirmaciones(body.respuestas), estado: "en_progreso" })
     .eq("id", formulario.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -139,11 +151,34 @@ export async function POST(
 
   const body = await req.json().catch(() => ({}));
   const supabase = crearClienteAdmin();
+  const respuestasFinales = sanearRespuestasConfirmaciones(body.respuestas ?? formulario.respuestas);
+
+  // ¿Cómo quiere recibir las confirmaciones? Solo se exige si el formulario de ESTE pedido lo pregunta
+  // (la pregunta de RSVP depende del plan): sin ella, todo sigue como antes.
+  const pideCanal = construirFormulario(
+    formulario.pedidos.tipo_evento as TipoEvento,
+    contextoDePedido(formulario.pedidos)
+  ).some((b) => b.preguntas.some((q) => q.tipo === "rsvp"));
+  // (Una ampliación por cortesía no vuelve a preguntarlo: el cliente ya había terminado antes de que existiera.)
+  if (pideCanal && !formulario.fecha_completado) {
+    const config = leerConfigConfirmaciones(respuestasFinales["config_rsvp"]);
+    const { data: acceso } = await supabase
+      .from("accesos_anfitrion")
+      .select("usuario")
+      .eq("pedido_id", formulario.pedido_id)
+      .maybeSingle();
+    const problema = problemaDeConfirmaciones(config, !!acceso);
+    if (problema) return NextResponse.json({ error: problema }, { status: 400 });
+    // Si al final eligió WhatsApp, el usuario y el PIN que pudo haber creado antes ya no valen.
+    if (config.canal === "whatsapp" && acceso) {
+      await supabase.from("accesos_anfitrion").delete().eq("pedido_id", formulario.pedido_id);
+    }
+  }
 
   const { error } = await supabase
     .from("formularios")
     .update({
-      respuestas: body.respuestas ?? formulario.respuestas,
+      respuestas: respuestasFinales,
       estado: "completado",
       fecha_completado: new Date().toISOString(),
     })

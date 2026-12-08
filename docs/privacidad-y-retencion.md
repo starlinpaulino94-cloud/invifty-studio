@@ -101,3 +101,10 @@ recordatorio por WhatsApp se abre desde su teléfono, Invifty no manda nada), no
 siguen la misma retención que la lista de invitados (se eliminan con el pedido, `on delete cascade`). El service worker de la app **no
 guarda** ninguna de estas páginas en el teléfono.
 
+
+## Usuario y PIN del anfitrión (migración `20261222090000_acceso-anfitrion`)
+
+Si el cliente elige recibir las confirmaciones en su panel, se guardan su **usuario**, su **teléfono** y su **PIN** (4 o 6 dígitos). El PIN
+**nunca** se guarda ni se registra: solo un hash con sal y con una clave del servidor que no está en la base. El equipo ve el usuario y el
+teléfono en la ficha del pedido, jamás el PIN. Siguen la retención del pedido (se borran con él, `on delete cascade`). La tabla no tiene
+políticas para el navegador: solo la lee el servidor.

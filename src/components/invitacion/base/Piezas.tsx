@@ -605,11 +605,15 @@ export function Rsvp({
           {esBorrador
             ? "Vista previa: en la invitación publicada esta confirmación quedaría registrada."
             : guardada
-            ? "Tu respuesta quedó registrada. Si quieres, avísale también por WhatsApp."
-            : `${errorGuardado} Puedes avisar por WhatsApp para que tu confirmación no se pierda.`}
+            ? whatsapp
+              ? "Tu respuesta quedó registrada. Si quieres, avísale también por WhatsApp."
+              : "Tu respuesta quedó registrada. ¡Gracias por avisarnos!"
+            : whatsapp
+              ? `${errorGuardado} Puedes avisar por WhatsApp para que tu confirmación no se pierda.`
+              : `${errorGuardado} Inténtalo de nuevo en un momento.`}
         </p>
 
-        {!esBorrador && (
+        {!esBorrador && whatsapp && (
           <a
             href={urlWhatsApp}
             target="_blank"

@@ -33,6 +33,10 @@ toda la base de datos saltándose RLS.
    acepta ambas y prefiere la primera — ver `src/lib/entorno.ts`).
 3. Si rotaste el JWT secret, actualiza también `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 4. **Redeploy** — sin redesplegar, las funciones siguen usando la clave vieja.
+5. **Ojo con los PIN de los anfitriones** (`docs/acceso-del-anfitrion.md`): se guardan mezclados con
+   `ANFITRION_PIN_CLAVE`, o con la clave secreta de Supabase si esa no existe. Si no la tienes definida y rotas la clave de
+   Supabase, los PIN guardados dejan de servir y cada cliente tendría que elegir uno nuevo (el enlace `/lista/<token>` sigue
+   funcionando). Para que la rotación no los toque, define `ANFITRION_PIN_CLAVE` **antes** de que haya clientes con PIN.
 
 ### 3. Actualizar desarrollo local
 

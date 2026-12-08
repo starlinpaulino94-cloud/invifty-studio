@@ -560,7 +560,8 @@ export function BloqueNotas({ datos, variante }: { datos: DatosInvitacion; varia
 }
 
 export function BloqueRsvp({ datos, variante }: { datos: DatosInvitacion; variante: string }) {
-  if (!datos.secciones.rsvp || !datos.rsvp.whatsapp) return null;
+  // Sin número de WhatsApp la confirmación sigue valiendo si el cliente la recibe en su panel.
+  if (!datos.secciones.rsvp || (!datos.rsvp.whatsapp && datos.rsvp.canal !== "panel")) return null;
   return (
     <Seccion campo="rsvp">
       <div className="max-w-md mx-auto">
@@ -570,7 +571,7 @@ export function BloqueRsvp({ datos, variante }: { datos: DatosInvitacion; varian
         <Revelar retraso={100}>
           <Rsvp
             titulo={datos.titulo}
-            whatsapp={datos.rsvp.whatsapp}
+            whatsapp={datos.rsvp.whatsapp ?? ""}
             fechaLimite={datos.rsvp.fechaLimite}
             acompanantes={datos.rsvp.acompanantes}
             preguntas={datos.rsvp.preguntas}

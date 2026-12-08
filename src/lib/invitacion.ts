@@ -1,4 +1,5 @@
 import { enlaceDeGoogleMaps } from "./mapa";
+import { leerConfigConfirmaciones, whatsappParaLaInvitacion } from "./acceso-anfitrion";
 import { EFECTOS_POR_DEFECTO } from "./tipos";
 import type { DatosInvitacion, Plan, TipoEvento } from "./tipos";
 import { PALETAS, PALETA_POR_DEFECTO, esPaletaValida, densidad } from "@/config/diseno";
@@ -286,6 +287,7 @@ export function derivarDatosInvitacion(
   const meta = plantillaMeta(plantilla);
 
   const rsvpRaw = (r["config_rsvp"] ?? {}) as { fecha_limite?: string; acompanantes?: string };
+  const confirmaciones = leerConfigConfirmaciones(r["config_rsvp"]);
 
   // La paleta que pidió el cliente. Si el sistema no sabe aplicarla tal cual
   // (colores de marca, respuesta antigua), se usa la de la plantilla PERO se
@@ -320,7 +322,9 @@ export function derivarDatosInvitacion(
     hashtag: texto(r, "hashtag"),
     musicaUrl: "",
     rsvp: {
-      whatsapp: telefonoCliente,
+      // A dónde llegan los avisos por WhatsApp: según cómo eligió recibir las confirmaciones (lib/acceso-anfitrion.ts).
+      whatsapp: whatsappParaLaInvitacion(confirmaciones, telefonoCliente),
+      ...(confirmaciones.canal ? { canal: confirmaciones.canal } : {}),
       fechaLimite: rsvpRaw.fecha_limite ?? "",
       acompanantes: rsvpRaw.acompanantes !== "no",
     },

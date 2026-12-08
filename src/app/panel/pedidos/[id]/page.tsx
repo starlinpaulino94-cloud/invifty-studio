@@ -14,6 +14,9 @@ import { formatearValor, textoDeBloque } from "@/lib/respuestas";
 import { Cliente, Confirmacion, EstadoPedido, Formulario, Invitacion, Pago, Pedido, Plan, TipoEvento } from "@/lib/tipos";
 import Confirmaciones from "@/components/panel/Confirmaciones";
 import AccesoPortal from "@/components/panel/AccesoPortal";
+import AccesoDelAnfitrion from "@/components/panel/AccesoDelAnfitrion";
+import { ahoraEnMs } from "@/lib/agencias";
+import { leerConfigConfirmaciones } from "@/lib/acceso-anfitrion";
 import { EditarCliente, EditarPedido, EliminarPedido } from "@/components/panel/EditarFicha";
 import CobroPedido, { type ReporteParaRevisar } from "@/components/panel/CobroPedido";
 import { queSeLleva } from "@/lib/eliminar";
@@ -224,6 +227,23 @@ export default async function FichaPedido({
   const bloques = construirFormulario(pedido.tipo_evento as TipoEvento, contextoDePedido(pedido));
   const cortesias = sanearCortesias((pedido as { cortesias?: unknown }).cortesias);
   const respuestas = (formulario?.respuestas ?? {}) as Record<string, unknown>;
+  const canalConfirmaciones = leerConfigConfirmaciones(respuestas["config_rsvp"]);
+  // El acceso con PIN solo lo lee el servidor (la tabla no tiene políticas para el navegador). Si la
+  // migración todavía no corrió, la consulta falla y simplemente no se muestra.
+  const { data: filaAcceso } = await crearClienteAdmin()
+    .from("accesos_anfitrion")
+    .select("usuario, telefono, bloqueado_hasta, ultimo_acceso_en")
+    .eq("pedido_id", pedido.id)
+    .maybeSingle();
+  const accesoAnfitrion = filaAcceso
+    ? {
+        usuario: filaAcceso.usuario as string,
+        telefono: filaAcceso.telefono as string,
+        bloqueado: !!filaAcceso.bloqueado_hasta && new Date(filaAcceso.bloqueado_hasta as string).getTime() > ahoraEnMs(),
+        bloqueadoHasta: (filaAcceso.bloqueado_hasta as string | null) ?? null,
+        ultimoAcceso: (filaAcceso.ultimo_acceso_en as string | null) ?? null,
+      }
+    : null;
 
   // Archivos subidos. La descarga apunta siempre al ORIGINAL (es lo que
   // necesita el equipo de diseño); la vista previa usa la miniatura, para
@@ -502,6 +522,15 @@ export default async function FichaPedido({
           <BotonMensajeWhatsApp pedidoId={pedido.id} mensaje={mensaje} telefono={cliente.telefono} />
         </div>
       )}
+
+      {/* Cómo eligió recibir las confirmaciones (WhatsApp o su panel con usuario + PIN). */}
+      <AccesoDelAnfitrion
+        pedidoId={pedido.id}
+        canal={canalConfirmaciones.canal}
+        whatsapp={canalConfirmaciones.whatsapp}
+        acceso={accesoAnfitrion}
+        urlEntrada={`${urlBase}/anfitrion`}
+      />
 
       {/* Acceso del cliente a su portal (cuenta con contraseña propia) */}
       <AccesoPortal
