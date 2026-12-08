@@ -9,6 +9,7 @@ import { cargarContratoDePedido } from "@/lib/contrato-pedido";
 import { seccionesDelPedido } from "@/lib/secciones";
 import { aplicarCampos } from "@/lib/plantilla-html";
 import { urlsDeMedios } from "@/lib/codigo-medios-servidor";
+import { esMarcadorDeMedio, resolverMarcadorDeMedio } from "@/lib/codigo-medios";
 import { urlFuentes } from "@/config/diseno";
 import { fechaLarga, fechaSinDiaSemana } from "@/lib/fechas";
 import { conVideoDePortada, listarArchivos, ordenarFotos, urlsDeFoto } from "@/lib/fotos";
@@ -145,14 +146,26 @@ export default async function Publicada({
 
   // Imágenes, videos y tipografías que el HTML de código propio lleva
   // alojados aparte (marcadores {{MEDIO_…}}), con dirección fresca.
-  const archivosCodigo = esInvitacionDeCodigo(invitacion.plantilla)
-    ? await urlsDeMedios(
-        admin,
-        invitacion.pedido_id,
-        // Una imagen puesta en un campo de la plantilla vive en los datos, no en el HTML.
-        aplicarCampos(invitacion.codigo_html ?? "", datos.plantillaHtml, datos)
-      )
-    : {};
+  // La canción que se subió desde el panel vive en `datos.musicaUrl` como marcador
+  // {{MEDIO_…}} (en cualquier tipo de invitación): se resuelve con las mismas direcciones frescas.
+  const marcadorDeMusica = esMarcadorDeMedio(datos.musicaUrl) ? datos.musicaUrl : "";
+  const archivosCodigo =
+    esInvitacionDeCodigo(invitacion.plantilla) || marcadorDeMusica
+      ? await urlsDeMedios(
+          admin,
+          invitacion.pedido_id,
+          // Una imagen puesta en un campo de la plantilla vive en los datos, no en el HTML.
+          (esInvitacionDeCodigo(invitacion.plantilla)
+            ? aplicarCampos(invitacion.codigo_html ?? "", datos.plantillaHtml, datos)
+            : "") +
+            " " +
+            marcadorDeMusica
+        )
+      : {};
+  // Los datos que se dibujan: con la canción ya como dirección real (o sin ella si el archivo no existe).
+  const datosVisibles: DatosInvitacion = datos.musicaUrl
+    ? { ...datos, musicaUrl: resolverMarcadorDeMedio(datos.musicaUrl, archivosCodigo) }
+    : datos;
 
   // El plan manda también en el código propio: las partes del HTML ligadas a
   // una sección que el pedido no tiene (ni por plan ni por cortesía) se ocultan.
@@ -179,7 +192,7 @@ export default async function Publicada({
         {esInvitacionDeCodigo(invitacion.plantilla) ? (
           <CodigoPropio
             html={invitacion.codigo_html}
-            datos={datos}
+            datos={datosVisibles}
             fotos={medios}
             archivos={archivosCodigo}
             seccionesDisponibles={seccionesDisponibles}
@@ -187,7 +200,7 @@ export default async function Publicada({
         ) : (
           <Renderizador
             plantilla={invitacion.plantilla}
-            datos={datos}
+            datos={datosVisibles}
             fotos={medios}
             esBorrador={esBorrador}
           />

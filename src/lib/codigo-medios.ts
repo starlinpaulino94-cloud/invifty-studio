@@ -94,6 +94,25 @@ export function esIdDeMedio(id: string): boolean {
   return /^[0-9A-F]{16}$/.test(id);
 }
 
+/** ¿Este valor es UN marcador `{{MEDIO_…}}` y nada más? (lo que se guarda en `datos.musicaUrl`) */
+export function esMarcadorDeMedio(valor: unknown): valor is string {
+  return typeof valor === "string" && /^\{\{\s*MEDIO_[0-9A-F]{16}\s*\}\}$/.test(valor.trim());
+}
+
+/**
+ * Un valor que puede ser un marcador de archivo alojado o una dirección normal:
+ * si es marcador se cambia por su dirección firmada (o '' si el archivo ya no
+ * existe, para que no se intente reproducir «{{MEDIO_…}}» como si fuera un
+ * enlace); si no, se devuelve tal cual. Así una canción subida y una pegada
+ * como enlace conviven en el mismo campo.
+ */
+export function resolverMarcadorDeMedio(valor: string | undefined, archivos: Record<string, string> | undefined): string {
+  if (!valor) return "";
+  if (!esMarcadorDeMedio(valor)) return valor;
+  const id = /MEDIO_([0-9A-F]{16})/.exec(valor)?.[1] ?? "";
+  return archivos?.[id] ?? "";
+}
+
 /** Ids de los archivos que el HTML referencia con marcador (sin repetir). */
 export function idsDeMedios(html: string): string[] {
   const ids = new Set<string>();

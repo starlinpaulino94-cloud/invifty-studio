@@ -3,32 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Loader2, Music, Upload } from "lucide-react";
 import { musicaDelCodigo } from "@/lib/fotos-codigo";
-import { TOPE_POR_CLASE, errorDeMedio } from "@/lib/codigo-medios";
-
-/** Los navegadores y sistemas reportan el mismo audio con nombres distintos. */
-const EQUIVALENTES: Record<string, string> = {
-  "audio/x-m4a": "audio/mp4",
-  "audio/m4a": "audio/mp4",
-  "audio/mp3": "audio/mpeg",
-  "audio/x-mpeg": "audio/mpeg",
-  "audio/x-wav": "audio/wav",
-  "audio/wave": "audio/wav",
-};
-
-const AVISO_PESO = 6 * 1024 * 1024;
-
-function leerComoDataUri(archivo: Blob, mime: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const lector = new FileReader();
-    lector.onload = () => {
-      const crudo = String(lector.result);
-      // Se reescribe el tipo para que sea uno de los que se alojan (lib/codigo-medios.ts).
-      resolve(`data:${mime};base64,${crudo.slice(crudo.indexOf(",") + 1)}`);
-    };
-    lector.onerror = () => reject(lector.error ?? new Error("No se pudo leer el archivo."));
-    lector.readAsDataURL(archivo);
-  });
-}
+import { ACEPTA_AUDIO, AVISO_PESO_AUDIO, TOPE_AUDIO_MB, prepararAudio } from "./prepararAudio";
 
 /**
  * LA MÚSICA DEL DISEÑO
@@ -58,14 +33,11 @@ export default function PanelMusicaPlantilla({
   const elegir = async (archivo: File | undefined) => {
     if (!archivo || subiendo) return;
     setError(null);
-    const mime = EQUIVALENTES[archivo.type.toLowerCase()] ?? archivo.type.toLowerCase();
-    const problema = errorDeMedio(mime, archivo.size);
-    if (problema || !mime.startsWith("audio/")) {
-      return setError(problema ?? "Sube un archivo de audio (MP3, M4A, OGG o WAV).");
-    }
+    const listo = await prepararAudio(archivo);
+    if (!listo.ok) return setError(listo.error);
     setSubiendo(true);
     try {
-      const falla = await alCambiar(await leerComoDataUri(archivo, mime));
+      const falla = await alCambiar(listo.dataUri);
       if (falla) setError(falla);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo preparar el audio.");
@@ -101,7 +73,7 @@ export default function PanelMusicaPlantilla({
           Cambiar canción
           <input
             type="file"
-            accept="audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/aac,audio/ogg,audio/wav,audio/webm,.mp3,.m4a,.ogg,.wav"
+            accept={ACEPTA_AUDIO}
             className="sr-only"
             disabled={subiendo}
             onChange={(e) => {
@@ -111,7 +83,7 @@ export default function PanelMusicaPlantilla({
           />
         </label>
         <span className="text-[11px] text-gray-400">
-          MP3 o M4A, de preferencia menos de {AVISO_PESO / (1024 * 1024)} MB (máximo {TOPE_POR_CLASE.audio / (1024 * 1024)} MB): pesa en el celular de quien abre la invitación.
+          MP3 o M4A, de preferencia menos de {AVISO_PESO_AUDIO / (1024 * 1024)} MB (máximo {TOPE_AUDIO_MB} MB): pesa en el celular de quien abre la invitación.
         </span>
       </div>
 
