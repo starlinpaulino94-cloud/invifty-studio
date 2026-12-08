@@ -53,7 +53,8 @@ with esperado(tabla, columnas, indices, politicas) as (
     ('solicitudes_cupos', 12, 3, 1),
     ('precios_venta_historial', 9, 2, 2),
     ('demos_agencia', 20, 3, 1),
-    ('demos_agencia_bitacora', 9, 2, 1)
+    ('demos_agencia_bitacora', 9, 2, 1),
+    ('plantilla_enlaces', 13, 3, 1)
 )
 select
   e.tabla,

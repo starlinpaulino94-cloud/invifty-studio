@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Globe, Image as ImageIcon, Layers, Loader2, Pencil, Search, Trash2, Type, Plus } from "lucide-react";
+import { Copy, Globe, Image as ImageIcon, Layers, Loader2, Pencil, Search, Send, Trash2, Type, Plus } from "lucide-react";
 import { borrarPlantillaHtml, duplicarPlantillaHtml, type ResumenPlantillaHtml } from "@/lib/acciones-plantillas-html";
 import { filtrarPlantillas, textoDeTipos } from "@/lib/plantillas-biblioteca";
 import { haceTiempo } from "@/lib/tiempo";
@@ -163,6 +163,16 @@ export default function ListaPlantillasHtml({ plantillas }: { plantillas: Resume
                 >
                   <Pencil className="w-3.5 h-3.5 text-[#D4AF37]" /> {p.estado === "lista" ? "Abrir" : "Terminar"}
                 </Link>
+                {p.estado === "lista" && (
+                  <Link
+                    href={`/panel/plantillas/${p.id}#enviar`}
+                    title="Enviar el enlace"
+                    aria-label={`Enviar el enlace de ${p.nombre}`}
+                    className="p-2.5 rounded-xl border border-gray-200 text-gray-500 hover:text-gray-900 hover:border-gray-300"
+                  >
+                    <Send className="w-4 h-4" />
+                  </Link>
+                )}
                 <button
                   onClick={() => duplicar(p)}
                   disabled={pendiente}
