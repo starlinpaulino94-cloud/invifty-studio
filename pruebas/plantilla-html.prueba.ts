@@ -469,3 +469,46 @@ test("el saneador conserva solo secciones del plan que existen y se pueden ligar
   assert.equal(limpia?.campos.find((c) => c.id === "S_3")?.seccion, undefined);
   assert.equal(limpia?.campos.find((c) => c.id === "T_1")?.seccion, undefined);
 });
+
+/* ---------- Código pegado de nuevo encima de una plantilla ya convertida ---------- */
+
+import { marcadoresDeCampos, valoresConservables } from "@/lib/plantilla-html";
+
+const HTML_ANFITRION = `<!DOCTYPE html><html><head><title>Concierto</title></head><body>
+<h1>Gran concierto</h1>
+<figure><div class="marco"><img id="fotoAnfi" src="{{PORTADA}}" alt="Nuestro anfitrión" width="600" height="600"><div class="vacio">Foto del anfitrión</div></div></figure>
+</body></html>`;
+
+test("marcadoresDeCampos: un código convertido los trae; el original pegado de nuevo, ninguno", () => {
+  const a = analizar(HTML_ANFITRION);
+  const pl = { campos: a.campos, valores: {} };
+  assert.ok(a.campos.length >= 2);
+  const convertido = marcadoresDeCampos(a.html, pl);
+  assert.equal(convertido.presentes, convertido.total);
+  // El mismo HTML sin marcadores (se pegó el original encima): los campos quedan huérfanos.
+  const huerfano = marcadoresDeCampos(HTML_ANFITRION, pl);
+  assert.deepEqual(huerfano, { total: a.campos.length, presentes: 0 });
+  assert.deepEqual(marcadoresDeCampos("", undefined), { total: 0, presentes: 0 });
+});
+
+test("sin marcadores, cambiar una foto no cambia nada; tras volver a convertir sí", () => {
+  const a = analizar(HTML_ANFITRION);
+  const foto = a.campos.find((c) => c.tipo === "imagen")!;
+  const pl = { campos: a.campos, valores: { [foto.id]: "{{MEDIO_0123456789ABCDEF}}" } };
+  // Estado roto: código original + campos de antes → la foto nueva no llega.
+  assert.ok(!aplicarCampos(HTML_ANFITRION, pl).includes("MEDIO_0123456789ABCDEF"));
+  // Volver a convertir: se analiza el código actual y se conserva lo que sigue siendo el mismo campo.
+  const nuevo = analizar(HTML_ANFITRION);
+  const conservados = valoresConservables(pl, nuevo.campos);
+  assert.equal(conservados[foto.id], "{{MEDIO_0123456789ABCDEF}}");
+  const arreglada = { campos: nuevo.campos, valores: conservados };
+  assert.ok(aplicarCampos(nuevo.html, arreglada).includes('src="{{MEDIO_0123456789ABCDEF}}"'));
+});
+
+test("valoresConservables: no arrastra valores de un campo que ya es otro", () => {
+  const a = analizar(HTML_ANFITRION);
+  const foto = a.campos.find((c) => c.tipo === "imagen")!;
+  const anterior = { campos: [{ ...foto, etiqueta: "Otra cosa" }], valores: { [foto.id]: "{{MEDIO_0123456789ABCDEF}}" } };
+  assert.deepEqual(valoresConservables(anterior, a.campos), {});
+  assert.deepEqual(valoresConservables(undefined, a.campos), {});
+});

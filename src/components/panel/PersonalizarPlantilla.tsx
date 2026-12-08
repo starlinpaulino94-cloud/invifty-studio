@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  analizar, aplicarCampos, esPlantillaHtml, valorDeCampo, FUENTES_DISPONIBLES, VINCULOS,
+  analizar, aplicarCampos, esPlantillaHtml, marcadoresDeCampos, valorDeCampo, valoresConservables, FUENTES_DISPONIBLES, VINCULOS,
   type Campo, type PlantillaHtml, type ResultadoAnalisis,
 } from "@/lib/plantilla-html";
 import { conVideoDePortada, ordenarFotos } from "@/lib/fotos";
@@ -351,6 +351,36 @@ export default function PersonalizarPlantilla({
     setAnalisis(null);
   };
 
+  /**
+   * El código ya no trae los marcadores de la plantilla (se pegó de nuevo encima): se vuelven a
+   * detectar sobre el código actual y se conservan los valores de los campos que siguen siendo los mismos.
+   */
+  const reconvertir = async () => {
+    setError("");
+    setTrabajando(true);
+    try {
+      const r = await alojarMedios(codigoHtml);
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      const a = analizar(r.html, { datos });
+      if (a.campos.length === 0) {
+        setError("No se encontró nada que se pueda convertir en este código.");
+        return;
+      }
+      setCodigoHtml(a.html);
+      setDatos((d) => ({
+        ...d,
+        plantillaHtml: { campos: a.campos, valores: valoresConservables(d.plantillaHtml, a.campos) },
+      }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo volver a convertir el código.");
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
   const volverACodigo = () => {
     if (!plantilla) return;
     if (!window.confirm(
@@ -495,6 +525,8 @@ export default function PersonalizarPlantilla({
     : textos;
   const gruposDeTexto = [...new Set(textosVisibles.map((c) => c.grupo))];
   const totalCambios = plantilla.campos.filter(cambiado).length;
+  const marcadores = marcadoresDeCampos(codigoHtml, plantilla);
+  const sinMarcadores = marcadores.total > 0 && marcadores.presentes === 0;
 
   return (
     <section id="tarjeta-personalizar" className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm scroll-mt-24">
@@ -520,6 +552,35 @@ export default function PersonalizarPlantilla({
           </button>
         </div>
       </div>
+
+      {sinMarcadores && (
+        <div role="alert" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <p className="text-sm font-semibold text-amber-900 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            Lo que cambies aquí NO llega a la invitación
+          </p>
+          <p className="text-xs text-amber-900/80 mt-1.5 leading-relaxed">
+            El código de esta invitación no tiene los marcadores de la plantilla (suele pasar al pegar el HTML de nuevo encima de una
+            plantilla ya convertida). Por eso las fotos, textos y colores que cambies no se ven. Pulsa «Volver a convertir»: se
+            detectan otra vez sobre el código actual y se conservan los cambios que sigan valiendo.
+          </p>
+          <button
+            type="button"
+            onClick={() => void reconvertir()}
+            disabled={trabajando}
+            className="mt-3 inline-flex items-center gap-2 bg-[#D4AF37] hover:bg-[#F2D06B] text-black text-xs font-bold px-4 py-2 rounded-xl transition-colors disabled:opacity-50"
+          >
+            {trabajando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+            Volver a convertir
+          </button>
+          {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+        </div>
+      )}
+      {!sinMarcadores && marcadores.presentes < marcadores.total && (
+        <p className="mb-5 text-[11px] text-amber-700">
+          {marcadores.total - marcadores.presentes} de {marcadores.total} elementos ya no están en el código (se ignoran).
+        </p>
+      )}
 
       <div className="space-y-8">
         {colores.length > 0 && (

@@ -723,6 +723,32 @@ export function esPlantillaHtml(p: PlantillaHtml | undefined | null): p is Plant
   return !!p && Array.isArray(p.campos) && p.campos.length > 0;
 }
 
+/**
+ * Cuántos campos de la plantilla tienen su marcador dentro del código. Si el código se volvió a pegar
+ * encima de una plantilla ya convertida, los marcadores desaparecen pero los campos se quedan: el
+ * formulario se ve y se puede tocar, pero NADA de lo que se cambie llega a la invitación.
+ */
+export function marcadoresDeCampos(html: string, plantilla: PlantillaHtml | undefined | null): { total: number; presentes: number } {
+  const campos = plantilla?.campos ?? [];
+  const usados = new Set<string>();
+  for (const m of (html ?? "").matchAll(/\{\{\s*([CTILFS]_\d+)(?:_A\d{1,3})?\s*\}\}/g)) usados.add(m[1]);
+  return { total: campos.length, presentes: campos.filter((c) => usados.has(c.id)).length };
+}
+
+/** Los valores que se pueden conservar al volver a convertir: mismo campo (id, tipo y etiqueta). */
+export function valoresConservables(
+  anterior: PlantillaHtml | undefined | null,
+  nuevosCampos: Campo[]
+): Record<string, string> {
+  const salida: Record<string, string> = {};
+  for (const [id, valor] of Object.entries(anterior?.valores ?? {})) {
+    const antes = anterior?.campos.find((c) => c.id === id);
+    const ahora = nuevosCampos.find((c) => c.id === id);
+    if (antes && ahora && antes.tipo === ahora.tipo && antes.etiqueta === ahora.etiqueta) salida[id] = valor;
+  }
+  return salida;
+}
+
 /** El valor de un campo: el cambiado, el que viene de un dato del pedido, o el original. */
 export function valorDeCampo(campo: Campo, valores: Record<string, string>, datos?: DatosInvitacion): string {
   if (campo.tipo === "texto" && campo.vinculo && datos) {
