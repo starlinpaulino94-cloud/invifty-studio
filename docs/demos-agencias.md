@@ -59,3 +59,21 @@ plataforma y que las fotos sean las verificadas.
   no lo lleva: sus confirmaciones no se guardan.
 - La música es sintetizada en el navegador (una caja de música). Con una
   canción real, la invitación de código propio admite la suya.
+
+## Diseño «navidad» — `/demo/concierto-navideno`
+
+Invitación de código propio para un **Gran Concierto Navideño y Cena de Fin de Año** (jueves 10 de diciembre, 6:30 pm, Hotel Matum, Salón Imperial). Replica el tema del afiche del evento: verde esmeralda y dorado, luces navideñas, cinta dorada y tipografía Montserrat + Kaushan Script.
+
+- **Sin créditos de agencia**: esa agencia no entregó datos, así que la entrada no lleva `creditos`.
+- **Sin rostro, nombre ni lema de nadie en el código.** La foto del anfitrión entra por el marcador `{{PORTADA}}`: la plataforma lo sustituye por la **primera foto subida al pedido**. Sin foto se ve un marco «Foto del anfitrión». Solo se sube con el permiso de la persona.
+- **Fecha fija** (10 dic 2026, -04:00): la cuenta regresiva termina ese día y luego muestra «¡Hoy es el gran día!» / «¡Gracias por acompañarnos!». Pasada la fecha, el enlace queda desactualizado.
+- **Mapa**: el botón «Cómo llegar» abre el enlace de Google Maps entregado; el mapa embebido busca «Hotel Matum, Santiago de los Caballeros» (la ciudad se dedujo del afiche).
+- **Música**: sintetizada con WebAudio, nunca arranca sola («Abrir con música» / «Abrir en silencio»).
+
+Para publicarla como invitación real (con la foto del anfitrión):
+
+```bash
+npm run demo:html -- concierto-navideno
+```
+
+Pega `salida-demo/concierto-navideno.html` en el editor «Código propio» del panel y sube la foto como primera foto del pedido.

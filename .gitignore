@@ -50,3 +50,6 @@ respaldo-*.sql.gz
 # Clave PRIVADA de age (la que descifra los respaldos): jamás aquí.
 age-clave*.txt
 clave-age*.txt
+
+# demos exportadas para pegar en el panel
+/salida-demo/
