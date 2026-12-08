@@ -49,7 +49,7 @@ export function datosMuestra(plantillaId: string): DatosInvitacion {
     mensajeFinal: "Nos hará muy felices contar contigo en este día",
     hashtag: "#CamilaYLucas2026",
     musicaUrl: "",
-    rsvp: { whatsapp: "18092693214", fechaLimite: proximaFecha(-30), acompanantes: true },
+    rsvp: { whatsapp: "18096134260", fechaLimite: proximaFecha(-30), acompanantes: true },
     efectos: { ...EFECTOS_POR_DEFECTO },
     secciones: {
       historia: true,
