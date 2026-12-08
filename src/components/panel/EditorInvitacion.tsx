@@ -20,6 +20,8 @@ import BibliotecaPlantillas, { type PlantillaAplicada } from "./BibliotecaPlanti
 import PanelSeccionesPlan from "./PanelSeccionesPlan";
 import { contratoDePedido } from "@/lib/capacidades";
 import { CATALOGO } from "@/lib/planes";
+import { avisoDeTopeDeFotos } from "@/lib/limite-fotos";
+import { esVideo } from "@/lib/fotos";
 import { conSeccion, seccionDisponible, seccionPorId, seccionesDelPedido, type SeccionId } from "@/lib/secciones";
 import { esPlantillaHtml } from "@/lib/plantilla-html";
 import PreguntasRsvp from "./PreguntasRsvp";
@@ -1278,6 +1280,19 @@ export default function EditorInvitacion({
         subtitulo="Elige cuál es la portada, en qué orden se ven y cuáles no salen."
         toggle={{ activo: datos.secciones.galeria, onChange: (v) => setSeccion("galeria", v) }}
       >
+        {(() => {
+          // El tope de fotos del plan del pedido (su contrato) frente a cuántas hay.
+          const aviso = avisoDeTopeDeFotos(
+            CATALOGO[contrato.plan].nombre,
+            contrato.limiteFotos,
+            fotos.filter((f) => !esVideo(f.nombre)).length
+          );
+          return aviso && (
+            <p role={aviso.supera ? "alert" : undefined} className={`text-[11px] mb-3 ${aviso.supera ? "text-amber-700" : "text-gray-500"}`}>
+              {aviso.texto}
+            </p>
+          );
+        })()}
         <GestorFotos
           fotos={fotos}
           orden={datos.ordenFotos ?? []}
