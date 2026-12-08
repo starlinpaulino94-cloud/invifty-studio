@@ -138,3 +138,34 @@ export function validarRespuestas(
 
   return limpias;
 }
+
+/**
+ * El enlace de WhatsApp con el que un invitado avisa que ya confirmó. Lo usan las invitaciones de código
+ * propio, que guardan la confirmación por el puente y después ofrecen este aviso al número del anfitrión.
+ * Sin número válido no hay enlace (`null`).
+ */
+export function enlaceDeAvisoWhatsApp(entrada: {
+  whatsapp: string;
+  titulo: string;
+  nombre: string;
+  asiste: boolean;
+  cantidad: number;
+  nota?: string;
+}): string | null {
+  const numero = (entrada.whatsapp ?? "").replace(/\D/g, "");
+  if (numero.length < 10 || numero.length > 15) return null;
+  const mensaje = [
+    "💌 *CONFIRMACIÓN DE ASISTENCIA*",
+    entrada.titulo ? `Evento: *${entrada.titulo}*` : "",
+    "--------------------------------",
+    `👤 *Nombre:* ${entrada.nombre}`,
+    `📌 *Asistencia:* ${entrada.asiste ? "CONFIRMADO ✓" : "No podré asistir"}`,
+    entrada.asiste && entrada.cantidad > 1 ? `👥 *Total de personas:* ${entrada.cantidad}` : "",
+    entrada.nota ? `📝 *Nota:* ${entrada.nota}` : "",
+    "--------------------------------",
+    "Enviado desde la invitación digital.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+}

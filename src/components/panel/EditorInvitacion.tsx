@@ -777,6 +777,41 @@ export default function EditorInvitacion({
           )
         ))}
 
+      {/* En una invitación de código propio el formulario de confirmación lo trae el HTML: aquí solo va
+          adónde llegan los avisos y hasta cuándo se puede confirmar. */}
+      {esCodigo && (
+        <Tarjeta
+          titulo="Confirmaciones de asistencia"
+          subtitulo="Las respuestas de los invitados quedan guardadas en el panel del cliente. Con un número de WhatsApp, además, se les ofrece avisar por ahí."
+          id="rsvp"
+          resaltada={resaltada === "rsvp"}
+        >
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className={label}>WhatsApp que recibe confirmaciones</label>
+              <input
+                value={datos.rsvp.whatsapp}
+                onChange={(e) => set("rsvp", { ...datos.rsvp, whatsapp: e.target.value.replace(/\D/g, "") })}
+                className={input}
+                placeholder="18091234567"
+                inputMode="tel"
+              />
+              <p className="text-[11px] text-gray-400 mt-1.5">Solo números, con el código del país (809… → 1809…). Vacío = sin aviso por WhatsApp.</p>
+            </div>
+            <div>
+              <label className={label}>Fecha límite para confirmar</label>
+              <input
+                type="date"
+                value={datos.rsvp.fechaLimite}
+                onChange={(e) => set("rsvp", { ...datos.rsvp, fechaLimite: e.target.value })}
+                className={input}
+              />
+              <p className="text-[11px] text-gray-400 mt-1.5">Pasada esa fecha el servidor ya no recibe confirmaciones.</p>
+            </div>
+          </div>
+        </Tarjeta>
+      )}
+
       {!esCodigo && (<>
       <Tarjeta titulo="Paleta de colores">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
