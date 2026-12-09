@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { catalogoPublico } from "@/lib/catalogo-publico";
-import { CATALOGO, PLANES, VIGENCIA_MESES, LIMITE_FOTOS } from "@/lib/planes";
+import { CATALOGO, PLANES, VIGENCIA_MESES, LIMITE_FOTOS, precioVigenteDOP } from "@/lib/planes";
 import { validarLead } from "@/lib/leads";
 import { demosPublicas, type DemoConInvitacion } from "@/lib/demos";
 import { cabecerasCors } from "@/lib/cors-publico";
@@ -23,7 +23,7 @@ import type { Plan } from "@/lib/tipos";
 
 test("los derivados legados salen del catálogo: una sola fuente de verdad", () => {
   for (const plan of Object.keys(CATALOGO) as Plan[]) {
-    assert.equal(PLANES[plan].precioDOP, CATALOGO[plan].precioDOP);
+    assert.equal(PLANES[plan].precioDOP, precioVigenteDOP(CATALOGO[plan]));
     assert.equal(VIGENCIA_MESES[plan], CATALOGO[plan].vigenciaMeses);
     assert.equal(LIMITE_FOTOS[plan], CATALOGO[plan].limiteFotos);
   }

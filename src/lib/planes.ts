@@ -27,10 +27,23 @@ export interface Capacidad {
   estado: EstadoCapacidad;
 }
 
+/**
+ * UNA OFERTA: el plan se vende a `precioDOP` en vez de a su precio de lista. `hasta: null` = por tiempo
+ * indefinido (sin fecha de fin); con fecha («2027-01-31»), vale hasta el final de ese día en hora de
+ * República Dominicana y después el plan vuelve solo a su precio de lista. Para quitarla: borra `oferta`.
+ */
+export interface OfertaPlan {
+  precioDOP: number;
+  hasta: string | null;
+  etiqueta: string;
+}
+
 export interface FichaPlan {
   nombre: string;
   descripcion: string;
+  /** El precio de LISTA (el de siempre). Lo que se cobra hoy es `precioVigenteDOP(ficha)`: con oferta, el de la oferta. */
   precioDOP: number;
+  oferta?: OfertaPlan;
   /**
    * VIGENCIA (meses desde la entrega). ESTE ES EL ÚNICO SITIO DONDE SE
    * CAMBIA: el repaso diario (lib/vencimientos.ts) apaga las invitaciones
@@ -52,7 +65,7 @@ export interface FichaPlan {
 }
 
 /** Cámbiala al editar el catálogo: es la versión que ve la web (ETag). */
-export const CATALOGO_ACTUALIZADO = "2026-12-08";
+export const CATALOGO_ACTUALIZADO = "2026-12-09";
 
 const cap = (id: string, nombre: string, estado: EstadoCapacidad = "activa"): Capacidad =>
   ({ id, nombre, estado });
@@ -79,11 +92,15 @@ const CON_RSVP: Capacidad[] = [
   cap("rsvp_preguntas", "Preguntas extra en la confirmación (menú, alergias, transporte…)"),
 ];
 
+/** Oferta sin fecha de fin (desde 2026-12-09, decisión comercial): Esencial 690, Popular 1,190, Premium 1,690. Luxury se cotiza. */
+const OFERTA_INDEFINIDA = (precioDOP: number): OfertaPlan => ({ precioDOP, hasta: null, etiqueta: "Oferta" });
+
 export const CATALOGO: Record<Plan, FichaPlan> = {
   esencial: {
     nombre: "Esencial",
     descripcion: "Toda la información del evento en un enlace elegante, con una imagen principal.",
     precioDOP: 1200,
+    oferta: OFERTA_INDEFINIDA(690),
     vigenciaMeses: 3,
     // Desde 2026-12-08 (decisión comercial): Esencial 1 imagen (la principal), Popular 5, Premium 10.
     limiteFotos: 1,
@@ -94,6 +111,7 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     nombre: "Popular",
     descripcion: "La invitación completa, con confirmaciones y fotos.",
     precioDOP: 2500,
+    oferta: OFERTA_INDEFINIDA(1190),
     vigenciaMeses: 6,
     limiteFotos: 5,
     revisiones: null,
@@ -103,6 +121,7 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     nombre: "Premium",
     descripcion: "Hasta 10 fotos, con itinerario y mesa de regalos.",
     precioDOP: 4000,
+    oferta: OFERTA_INDEFINIDA(1690),
     vigenciaMeses: 9,
     limiteFotos: 10,
     revisiones: null,
@@ -165,9 +184,34 @@ const porPlan = <T,>(f: (ficha: FichaPlan) => T): Record<Plan, T> =>
     Object.entries(CATALOGO).map(([id, ficha]) => [id, f(ficha)])
   ) as Record<Plan, T>;
 
-export const PLANES: Record<Plan, { nombre: string; precioDOP: number }> = porPlan(
-  (p) => ({ nombre: p.nombre, precioDOP: p.precioDOP })
-);
+/**
+ * La oferta de un plan si está vigente, o null. `hasta` es un día («2027-01-31») que cuenta entero, en hora
+ * de Santo Domingo (UTC-4, sin horario de verano); sin `hasta` no vence.
+ */
+export function ofertaVigente(ficha: FichaPlan, ahora: Date = new Date()): OfertaPlan | null {
+  const o = ficha.oferta;
+  if (!o) return null;
+  if (o.hasta === null) return o;
+  const fin = new Date(`${o.hasta}T23:59:59.999-04:00`).getTime();
+  return Number.isFinite(fin) && ahora.getTime() <= fin ? o : null;
+}
+
+/** Lo que se cobra HOY por el plan: el precio de la oferta si hay una vigente, y si no el de lista. */
+export function precioVigenteDOP(ficha: FichaPlan, ahora: Date = new Date()): number {
+  return ofertaVigente(ficha, ahora)?.precioDOP ?? ficha.precioDOP;
+}
+
+/**
+ * `precioDOP` siempre es el precio vigente (con la oferta puesta): quien solo quiere cobrar o mostrar «el precio»
+ * no tiene que saber que hay una oferta. Es un getter para que una oferta con fecha de fin deje de aplicarse sola
+ * sin reiniciar el servidor.
+ */
+export const PLANES: Record<Plan, { nombre: string; precioDOP: number }> = porPlan((p) => ({
+  nombre: p.nombre,
+  get precioDOP() {
+    return precioVigenteDOP(p);
+  },
+}));
 
 export const VIGENCIA_MESES: Record<Plan, number> = porPlan((p) => p.vigenciaMeses);
 

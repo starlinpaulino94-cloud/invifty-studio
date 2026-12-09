@@ -9,7 +9,7 @@ import {
   limite,
   exigirCapacidad,
 } from "@/lib/capacidades";
-import { CATALOGO } from "@/lib/planes";
+import { precioVigenteDOP, CATALOGO } from "@/lib/planes";
 
 /**
  * EL SERVICIO DE CAPACIDADES
@@ -28,7 +28,8 @@ test("la foto captura el catálogo del momento", () => {
 
   assert.equal(foto.plan, "popular");
   assert.equal(foto.congelado_en, "2026-08-14T12:00:00.000Z");
-  assert.equal(foto.precioDOP, CATALOGO.popular.precioDOP);
+  // El contrato congela lo que de verdad se cobra ese día (con la oferta, si había una).
+  assert.equal(foto.precioDOP, precioVigenteDOP(CATALOGO.popular, AHORA));
   assert.equal(foto.vigenciaMeses, CATALOGO.popular.vigenciaMeses);
   assert.equal(foto.limiteFotos, 5, "Popular: hasta 5 fotos");
   assert.equal(foto.capacidades.length, CATALOGO.popular.capacidades.length);

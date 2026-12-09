@@ -267,3 +267,18 @@ fuera de su plan no se apagan solas; ver la decisión B.
 4. Subir los cuatro bloques propios al nivel de las capturas (§3).
 5. Cobro: llenar las cuentas ya; evaluar pago en línea después.
 6. ~~QR individual, o quitarlo de la venta.~~ Hecho: activo para Premium y Luxury.
+
+
+## Oferta por tiempo indefinido (2026-12-09)
+
+| Plan | Precio de lista | Precio de oferta (el que se cobra hoy) |
+|---|---:|---:|
+| Esencial | RD$1,200 | **RD$690** |
+| Popular | RD$2,500 | **RD$1,190** |
+| Premium | RD$4,000 | **RD$1,690** |
+| Luxury | RD$6,500 (se cotiza) | sin oferta |
+
+- Vive en `oferta` de cada plan en `src/lib/planes.ts`; `precioVigenteDOP()` decide cuál precio rige (sin `hasta` no vence). Todo el sistema que muestra o congela un precio
+  usa el vigente: el selector de plan del pedido nuevo, el contrato congelado de cada pedido y el catálogo público.
+- **Los pedidos ya creados no cambian**: su precio ya está escrito en el pedido y en su contrato.
+- El «precio acordado» del pedido nuevo sigue siendo un campo que se escribe a mano (el selector solo lo recuerda).

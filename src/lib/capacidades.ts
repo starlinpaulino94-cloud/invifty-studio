@@ -1,4 +1,4 @@
-import { CATALOGO, type Capacidad, type EstadoCapacidad } from "./planes";
+import { CATALOGO, precioVigenteDOP, type Capacidad, type EstadoCapacidad } from "./planes";
 import type { Plan } from "./tipos";
 
 /**
@@ -58,7 +58,8 @@ export function snapshotDeContrato(plan: Plan, ahora: Date): SnapshotContrato {
     version: VERSION_SNAPSHOT,
     plan,
     congelado_en: ahora.toISOString(),
-    precioDOP: ficha.precioDOP,
+    // Lo que de verdad se cobra ese día (con la oferta, si había una): el contrato congela el precio vigente.
+    precioDOP: precioVigenteDOP(ficha, ahora),
     vigenciaMeses: ficha.vigenciaMeses,
     limiteFotos: Number.isFinite(ficha.limiteFotos) ? ficha.limiteFotos : null,
     revisiones: ficha.revisiones,

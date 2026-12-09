@@ -26,7 +26,9 @@ todo el mundo.
       "id": "popular",
       "nombre": "Popular",
       "descripcion": "La invitación completa, con confirmaciones y fotos.",
-      "precioDOP": 2500,
+      "precioDOP": 1190,            // lo que se cobra HOY (con la oferta puesta)
+      "precioListaDOP": 2500,       // solo con oferta vigente: el precio de siempre, para enseñarlo tachado
+      "oferta": { "etiqueta": "Oferta", "hasta": null },   // solo con oferta vigente; hasta null = por tiempo indefinido
       "vigenciaMeses": 6,
       "limiteFotos": 5,             // null = sin límite
       "capacidades": [ { "id": "rsvp", "nombre": "Confirmación de asistencia en línea" } ],
@@ -37,7 +39,19 @@ todo el mundo.
 }
 ```
 
-Reglas que la web puede dar por hechas (probadas en `pruebas/publico.prueba.ts`):
+### La oferta (desde 2026-12-09)
+
+Esencial **RD$690**, Popular **RD$1,190** y Premium **RD$1,690**, por tiempo indefinido (los precios de lista de siempre eran 1,200 / 2,500 / 4,000).
+`precioDOP` ya trae el precio de la oferta, así que una web que solo pinta `precioDOP` muestra los precios nuevos sin tocar nada. Para enseñar la oferta
+(precio de lista tachado + etiqueta) hay que leer `precioListaDOP` y `oferta`, que solo vienen mientras la oferta está vigente. Luxury se cotiza y no tiene oferta.
+
+Se cambia en `src/lib/planes.ts` (`oferta` de cada plan): quitarla devuelve el precio de lista; con `hasta: "2027-01-31"` vence sola al final de ese día
+(hora de Santo Domingo). Subir `CATALOGO_ACTUALIZADO` para que la web la lea en su próxima consulta.
+
+**Lo que NO cambia esto:** los enlaces de pago de PayPal de la web (en dólares: `PLANES_WEB` en `src/lib/pago-paypal.ts`, hoy 25 / 49 / 79 USD) se configuran
+en PayPal y en la web; Studio no los toca. Si la oferta debe cobrarse también ahí, hay que cambiar esos enlaces y esos montos.
+
+Reglas que la web puede dar por hechas (probadas en `pruebas/publico.prueba.ts` y `pruebas/oferta-planes.prueba.ts`):
 
 - **Solo sale lo que existe.** Lo vendido-pero-no-implementado (hoy: QR
   individual, recordatorios, galería post-evento) NO viene. Si la web lo

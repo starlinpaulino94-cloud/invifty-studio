@@ -4,7 +4,7 @@ import FormularioNuevoPedido from "@/components/panel/FormularioNuevoPedido";
 import SelectorCanal, { type ValoresCanal } from "@/components/panel/SelectorCanal";
 import { PLATAFORMAS_ANUNCIO, canalDeEntrada, plataformaDeUtm } from "@/lib/canales";
 import type { Lead } from "@/lib/tipos";
-import { PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES } from "@/lib/planes";
+import { CATALOGO, PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES, ofertaVigente } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
@@ -86,7 +86,8 @@ export default async function CrearPedido({
               <select id="plan" name="plan" required defaultValue={lead?.plan_id ?? "popular"} className={inputBase}>
                 {(Object.keys(PLANES) as Plan[]).map((p) => (
                   <option key={p} value={p}>
-                    {PLANES[p].nombre} — RD$ {PLANES[p].precioDOP.toLocaleString()} ·{" "}
+                    {PLANES[p].nombre} — RD$ {PLANES[p].precioDOP.toLocaleString()}
+                    {ofertaVigente(CATALOGO[p]) ? ` (oferta; precio de lista RD$ ${CATALOGO[p].precioDOP.toLocaleString()})` : ""} ·{" "}
                     {VIGENCIA_MESES[p]} meses en línea
                   </option>
                 ))}
@@ -106,7 +107,7 @@ export default async function CrearPedido({
               <label htmlFor="precio" className={labelBase}>Precio acordado (RD$) *</label>
               <input
                 id="precio" name="precio" type="number" min="0" step="50" required
-                placeholder="Ej. 2500" className={inputBase}
+                placeholder="Ej. 1190" className={inputBase}
               />
             </div>
           </div>
