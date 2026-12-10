@@ -28,6 +28,8 @@ todo el mundo.
       "descripcion": "La invitación completa, con confirmaciones y fotos.",
       "precioDOP": 1190,            // lo que se cobra HOY (con la oferta puesta)
       "precioListaDOP": 2500,       // solo con oferta vigente: el precio de siempre, para enseñarlo tachado
+      "precioUSD": 24,              // lo que se cobra hoy en dólares (ausente en Luxury: se cotiza)
+      "precioListaUSD": 49,         // solo con oferta vigente: el precio de lista en dólares
       "oferta": { "etiqueta": "Oferta", "hasta": null },   // solo con oferta vigente; hasta null = por tiempo indefinido
       "vigenciaMeses": 6,
       "limiteFotos": 5,             // null = sin límite
@@ -41,15 +43,23 @@ todo el mundo.
 
 ### La oferta (desde 2026-12-09)
 
-Esencial **RD$690**, Popular **RD$1,190** y Premium **RD$1,690**, por tiempo indefinido (los precios de lista de siempre eran 1,200 / 2,500 / 4,000).
+| Plan | Oferta (pesos / dólares) | Precio de lista (pesos / dólares) |
+|---|---|---|
+| Esencial | **RD$690 / US$14** | RD$1,200 / US$25 |
+| Popular | **RD$1,190 / US$24** | RD$2,500 / US$49 |
+| Premium | **RD$1,690 / US$34** | RD$4,000 / US$79 |
+
+Por tiempo indefinido. **Los pesos son los que dio el negocio; los dólares se fijaron a unos RD$50 por dólar** (690→14, 1,190→24, 1,690→34, redondeando hacia arriba a dólares enteros)
+y se pueden corregir en `src/lib/planes.ts` (`precioUSD` y `oferta.precioUSD`). Los dólares de lista (25 / 49 / 79) son los que ya cobraban los enlaces de PayPal.
 `precioDOP` ya trae el precio de la oferta, así que una web que solo pinta `precioDOP` muestra los precios nuevos sin tocar nada. Para enseñar la oferta
 (precio de lista tachado + etiqueta) hay que leer `precioListaDOP` y `oferta`, que solo vienen mientras la oferta está vigente. Luxury se cotiza y no tiene oferta.
 
 Se cambia en `src/lib/planes.ts` (`oferta` de cada plan): quitarla devuelve el precio de lista; con `hasta: "2027-01-31"` vence sola al final de ese día
 (hora de Santo Domingo). Subir `CATALOGO_ACTUALIZADO` para que la web la lea en su próxima consulta.
 
-**Lo que NO cambia esto:** los enlaces de pago de PayPal de la web (en dólares: `PLANES_WEB` en `src/lib/pago-paypal.ts`, hoy 25 / 49 / 79 USD) se configuran
-en PayPal y en la web; Studio no los toca. Si la oferta debe cobrarse también ahí, hay que cambiar esos enlaces y esos montos.
+**Lo que NO cambia esto:** los enlaces de pago de PayPal de la web (`PLANES_WEB` en `src/lib/pago-paypal.ts`, hoy 25 / 49 / 79 USD) se configuran
+en PayPal y en la web; Studio no los toca. **Mientras no se cambien, la web puede enseñar US$14 / 24 / 34 y PayPal cobrar US$25 / 49 / 79.** Al cambiar los enlaces
+de PayPal, cambia también `PLANES_WEB.usd` (solo sirve para la nota que ve el equipo al verificar el pago).
 
 Reglas que la web puede dar por hechas (probadas en `pruebas/publico.prueba.ts` y `pruebas/oferta-planes.prueba.ts`):
 

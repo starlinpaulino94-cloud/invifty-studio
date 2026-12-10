@@ -4,7 +4,7 @@ import FormularioNuevoPedido from "@/components/panel/FormularioNuevoPedido";
 import SelectorCanal, { type ValoresCanal } from "@/components/panel/SelectorCanal";
 import { PLATAFORMAS_ANUNCIO, canalDeEntrada, plataformaDeUtm } from "@/lib/canales";
 import type { Lead } from "@/lib/tipos";
-import { CATALOGO, PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES, ofertaVigente } from "@/lib/planes";
+import { CATALOGO, PLANES, EXTRAS, TIPOS_EVENTO, VIGENCIA_MESES, ofertaVigente, precioVigenteUSD } from "@/lib/planes";
 import { Plan, TipoEvento } from "@/lib/tipos";
 
 export const dynamic = "force-dynamic";
@@ -87,7 +87,8 @@ export default async function CrearPedido({
                 {(Object.keys(PLANES) as Plan[]).map((p) => (
                   <option key={p} value={p}>
                     {PLANES[p].nombre} — RD$ {PLANES[p].precioDOP.toLocaleString()}
-                    {ofertaVigente(CATALOGO[p]) ? ` (oferta; precio de lista RD$ ${CATALOGO[p].precioDOP.toLocaleString()})` : ""} ·{" "}
+                    {precioVigenteUSD(CATALOGO[p]) !== null ? ` / US$ ${precioVigenteUSD(CATALOGO[p])}` : ""}
+                    {ofertaVigente(CATALOGO[p]) ? ` (oferta; lista RD$ ${CATALOGO[p].precioDOP.toLocaleString()}${CATALOGO[p].precioUSD !== undefined ? ` / US$ ${CATALOGO[p].precioUSD}` : ""})` : ""} ·{" "}
                     {VIGENCIA_MESES[p]} meses en línea
                   </option>
                 ))}

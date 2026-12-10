@@ -34,6 +34,8 @@ export interface Capacidad {
  */
 export interface OfertaPlan {
   precioDOP: number;
+  /** El mismo precio en dólares (para quien paga desde fuera del país). Opcional. */
+  precioUSD?: number;
   hasta: string | null;
   etiqueta: string;
 }
@@ -43,6 +45,12 @@ export interface FichaPlan {
   descripcion: string;
   /** El precio de LISTA (el de siempre). Lo que se cobra hoy es `precioVigenteDOP(ficha)`: con oferta, el de la oferta. */
   precioDOP: number;
+  /**
+   * El precio de lista en dólares. Los precios en pesos son la verdad comercial; los de dólares son el mismo
+   * precio para quien paga en dólares (hoy a unos RD$50 por dólar) y se fijan a mano, no se calculan: así
+   * nadie cobra 13.8 dólares. Los planes que se cotizan (Luxury) no lo llevan.
+   */
+  precioUSD?: number;
   oferta?: OfertaPlan;
   /**
    * VIGENCIA (meses desde la entrega). ESTE ES EL ÚNICO SITIO DONDE SE
@@ -93,14 +101,15 @@ const CON_RSVP: Capacidad[] = [
 ];
 
 /** Oferta sin fecha de fin (desde 2026-12-09, decisión comercial): Esencial 690, Popular 1,190, Premium 1,690. Luxury se cotiza. */
-const OFERTA_INDEFINIDA = (precioDOP: number): OfertaPlan => ({ precioDOP, hasta: null, etiqueta: "Oferta" });
+const OFERTA_INDEFINIDA = (precioDOP: number, precioUSD: number): OfertaPlan => ({ precioDOP, precioUSD, hasta: null, etiqueta: "Oferta" });
 
 export const CATALOGO: Record<Plan, FichaPlan> = {
   esencial: {
     nombre: "Esencial",
     descripcion: "Toda la información del evento en un enlace elegante, con una imagen principal.",
     precioDOP: 1200,
-    oferta: OFERTA_INDEFINIDA(690),
+    precioUSD: 25,
+    oferta: OFERTA_INDEFINIDA(690, 14),
     vigenciaMeses: 3,
     // Desde 2026-12-08 (decisión comercial): Esencial 1 imagen (la principal), Popular 5, Premium 10.
     limiteFotos: 1,
@@ -111,7 +120,8 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     nombre: "Popular",
     descripcion: "La invitación completa, con confirmaciones y fotos.",
     precioDOP: 2500,
-    oferta: OFERTA_INDEFINIDA(1190),
+    precioUSD: 49,
+    oferta: OFERTA_INDEFINIDA(1190, 24),
     vigenciaMeses: 6,
     limiteFotos: 5,
     revisiones: null,
@@ -121,7 +131,8 @@ export const CATALOGO: Record<Plan, FichaPlan> = {
     nombre: "Premium",
     descripcion: "Hasta 10 fotos, con itinerario y mesa de regalos.",
     precioDOP: 4000,
-    oferta: OFERTA_INDEFINIDA(1690),
+    precioUSD: 79,
+    oferta: OFERTA_INDEFINIDA(1690, 34),
     vigenciaMeses: 9,
     limiteFotos: 10,
     revisiones: null,
@@ -201,6 +212,13 @@ export function precioVigenteDOP(ficha: FichaPlan, ahora: Date = new Date()): nu
   return ofertaVigente(ficha, ahora)?.precioDOP ?? ficha.precioDOP;
 }
 
+/** Lo que se cobra HOY en dólares, o null si el plan no tiene precio en dólares (se cotiza). */
+export function precioVigenteUSD(ficha: FichaPlan, ahora: Date = new Date()): number | null {
+  const o = ofertaVigente(ficha, ahora);
+  if (o) return o.precioUSD ?? null;
+  return ficha.precioUSD ?? null;
+}
+
 /**
  * `precioDOP` siempre es el precio vigente (con la oferta puesta): quien solo quiere cobrar o mostrar «el precio»
  * no tiene que saber que hay una oferta. Es un getter para que una oferta con fecha de fin deje de aplicarse sola
@@ -264,6 +282,11 @@ export function colorEstado(id: EstadoPedido): string {
 
 export function formatoDOP(monto: number): string {
   return `RD$ ${Number(monto).toLocaleString("es-DO", { minimumFractionDigits: 0 })}`;
+}
+
+/** «US$ 24». Los dólares del catálogo son enteros. */
+export function formatoUSD(monto: number): string {
+  return `US$ ${Number(monto).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
 export function formatoFecha(fecha: string | null | undefined): string {

@@ -1,4 +1,4 @@
-import { CATALOGO, EXTRAS, CATALOGO_ACTUALIZADO, ofertaVigente, precioVigenteDOP, type Capacidad } from "./planes";
+import { CATALOGO, EXTRAS, CATALOGO_ACTUALIZADO, ofertaVigente, precioVigenteDOP, precioVigenteUSD, type Capacidad } from "./planes";
 import type { Plan } from "./tipos";
 
 /**
@@ -32,6 +32,10 @@ export interface PlanPublico {
   precioDOP: number;
   /** Solo con oferta vigente: el precio de lista de siempre, para enseñarlo tachado. */
   precioListaDOP?: number;
+  /** Lo que se cobra hoy en dólares (con la oferta). Ausente si el plan se cotiza y no tiene precio en dólares. */
+  precioUSD?: number;
+  /** Solo con oferta vigente: el precio de lista en dólares, para enseñarlo tachado. */
+  precioListaUSD?: number;
   /** Solo con oferta vigente. `hasta: null` = por tiempo indefinido. */
   oferta?: { etiqueta: string; hasta: string | null };
   vigenciaMeses: number;
@@ -71,9 +75,12 @@ export function catalogoPublico(): CatalogoPublico {
         disponible: true,
       };
       if (ficha.revisiones !== null) plan.revisiones = ficha.revisiones;
+      const usd = precioVigenteUSD(ficha);
+      if (usd !== null) plan.precioUSD = usd;
       const oferta = ofertaVigente(ficha);
       if (oferta) {
         plan.precioListaDOP = ficha.precioDOP;
+        if (ficha.precioUSD !== undefined) plan.precioListaUSD = ficha.precioUSD;
         plan.oferta = { etiqueta: oferta.etiqueta, hasta: oferta.hasta };
       }
       return plan;

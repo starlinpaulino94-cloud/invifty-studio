@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
-  CATALOGO, PLANES, ofertaVigente, precioVigenteDOP, type FichaPlan,
+  CATALOGO, PLANES, formatoUSD, ofertaVigente, precioVigenteDOP, precioVigenteUSD, type FichaPlan,
 } from "@/lib/planes";
 import { catalogoPublico } from "@/lib/catalogo-publico";
 import { snapshotDeContrato } from "@/lib/capacidades";
@@ -69,4 +69,40 @@ test("un pedido nuevo congela el precio de la oferta en su contrato", () => {
 test("CATALOGO_ACTUALIZADO se movió: la web recibe los precios nuevos en su próxima lectura", () => {
   const planes = readFileSync(new URL("../src/lib/planes.ts", import.meta.url), "utf8");
   assert.match(planes, /CATALOGO_ACTUALIZADO = "2026-12-09"/);
+});
+
+
+/* ---------- Pesos y dólares ---------- */
+
+test("los precios también en dólares: oferta 14 / 24 / 34 y lista 25 / 49 / 79; Luxury sin dólares", () => {
+  assert.deepEqual(
+    [CATALOGO.esencial, CATALOGO.popular, CATALOGO.premium].map((f) => precioVigenteUSD(f)),
+    [14, 24, 34]
+  );
+  assert.deepEqual([CATALOGO.esencial.precioUSD, CATALOGO.popular.precioUSD, CATALOGO.premium.precioUSD], [25, 49, 79]);
+  assert.equal(precioVigenteUSD(CATALOGO.luxury), null, "Luxury se cotiza: sin precio en dólares");
+});
+
+test("la oferta en dólares sigue a la oferta en pesos: al vencer vuelven los dos precios de lista", () => {
+  const ficha: FichaPlan = { ...CATALOGO.popular, oferta: { precioDOP: 1190, precioUSD: 24, hasta: "2027-01-31", etiqueta: "Oferta" } };
+  const antes = new Date("2027-01-31T12:00:00Z");
+  const despues = new Date("2027-02-02T12:00:00Z");
+  assert.deepEqual([precioVigenteDOP(ficha, antes), precioVigenteUSD(ficha, antes)], [1190, 24]);
+  assert.deepEqual([precioVigenteDOP(ficha, despues), precioVigenteUSD(ficha, despues)], [2500, 49]);
+  // Una oferta sin dólares no hereda el precio de lista en dólares (sería enseñar 49 al lado de 1,190 pesos).
+  const sinUsd: FichaPlan = { ...ficha, oferta: { precioDOP: 1190, hasta: null, etiqueta: "Oferta" } };
+  assert.equal(precioVigenteUSD(sinUsd), null);
+});
+
+test("el catálogo público trae pesos y dólares, vigente y de lista", () => {
+  const p = Object.fromEntries(catalogoPublico().planes.map((x) => [x.id, x]));
+  assert.deepEqual([p.esencial.precioUSD, p.popular.precioUSD, p.premium.precioUSD], [14, 24, 34]);
+  assert.deepEqual([p.esencial.precioListaUSD, p.popular.precioListaUSD, p.premium.precioListaUSD], [25, 49, 79]);
+  assert.ok(!("precioUSD" in p.luxury) && !("precioListaUSD" in p.luxury), "Luxury no anuncia dólares");
+  assert.equal(p.luxury.precioDOP, 6500);
+});
+
+test("formatoUSD: «US$ 24»", () => {
+  assert.equal(formatoUSD(24), "US$ 24");
+  assert.equal(formatoUSD(1234), "US$ 1,234");
 });
