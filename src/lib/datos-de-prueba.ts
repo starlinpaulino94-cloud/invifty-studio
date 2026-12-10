@@ -1,7 +1,7 @@
 import { respuestasDemo } from "@/config/modelos";
 import { derivarDatosInvitacion } from "@/lib/invitacion";
 import { snapshotDeContrato } from "@/lib/capacidades";
-import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO, CATALOGO } from "@/lib/planes";
+import { ORDEN_TIPOS_EVENTO, TIPOS_EVENTO, CATALOGO, PLANES } from "@/lib/planes";
 import type { EstadoPedido, Plan, TipoEvento } from "@/lib/tipos";
 
 /**
@@ -143,7 +143,7 @@ end $$;
     partes.push(
       `insert into public.pedidos (id, cliente_id, tipo_evento, plan, estado, precio, fecha_evento, capacidades_contratadas, notas` +
         `${entregado ? ", url_entregada, fecha_entrega, fecha_vencimiento" : ""}) values (` +
-        `'${pedidoId}', '${clienteId}', '${c.tipo}', '${c.plan}', '${c.estado}', ${CATALOGO[c.plan].precioDOP}, ` +
+        `'${pedidoId}', '${clienteId}', '${c.tipo}', '${c.plan}', '${c.estado}', ${PLANES[c.plan].precioDOP}, ` +
         `current_date + ${DIAS_AL_EVENTO}, ${json(contrato)}::jsonb, 'Pedido de prueba: no es un cliente real.'` +
         (entregado
           ? `, ${lit(`https://studio.ejemplo.test/i/${slug}`)}, current_date - 10, ` +

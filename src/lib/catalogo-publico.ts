@@ -1,4 +1,4 @@
-import { CATALOGO, EXTRAS, CATALOGO_ACTUALIZADO, type Capacidad } from "./planes";
+import { CATALOGO, EXTRAS, CATALOGO_ACTUALIZADO, ofertaVigente, precioVigenteDOP, precioVigenteUSD, type Capacidad } from "./planes";
 import type { Plan } from "./tipos";
 
 /**
@@ -28,7 +28,16 @@ export interface PlanPublico {
   id: Plan;
   nombre: string;
   descripcion: string;
+  /** El precio que se cobra HOY (con la oferta puesta, si hay una vigente). */
   precioDOP: number;
+  /** Solo con oferta vigente: el precio de lista de siempre, para enseñarlo tachado. */
+  precioListaDOP?: number;
+  /** Lo que se cobra hoy en dólares (con la oferta). Ausente si el plan se cotiza y no tiene precio en dólares. */
+  precioUSD?: number;
+  /** Solo con oferta vigente: el precio de lista en dólares, para enseñarlo tachado. */
+  precioListaUSD?: number;
+  /** Solo con oferta vigente. `hasta: null` = por tiempo indefinido. */
+  oferta?: { etiqueta: string; hasta: string | null };
   vigenciaMeses: number;
   /** Fotos incluidas; null = sin límite. (Infinity no viaja en JSON.) */
   limiteFotos: number | null;
@@ -59,13 +68,21 @@ export function catalogoPublico(): CatalogoPublico {
         id,
         nombre: ficha.nombre,
         descripcion: ficha.descripcion,
-        precioDOP: ficha.precioDOP,
+        precioDOP: precioVigenteDOP(ficha),
         vigenciaMeses: ficha.vigenciaMeses,
         limiteFotos: Number.isFinite(ficha.limiteFotos) ? ficha.limiteFotos : null,
         capacidades: ficha.capacidades.filter(esPublica).map(({ id, nombre }) => ({ id, nombre })),
         disponible: true,
       };
       if (ficha.revisiones !== null) plan.revisiones = ficha.revisiones;
+      const usd = precioVigenteUSD(ficha);
+      if (usd !== null) plan.precioUSD = usd;
+      const oferta = ofertaVigente(ficha);
+      if (oferta) {
+        plan.precioListaDOP = ficha.precioDOP;
+        if (ficha.precioUSD !== undefined) plan.precioListaUSD = ficha.precioUSD;
+        plan.oferta = { etiqueta: oferta.etiqueta, hasta: oferta.hasta };
+      }
       return plan;
     }
   );
