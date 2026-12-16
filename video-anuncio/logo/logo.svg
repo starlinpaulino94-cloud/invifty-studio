@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1240" width="1240" height="1240">
+<defs>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="380" y1="160" x2="880" y2="1060"><stop offset="0" stop-color="#f4d04a"/><stop offset=".35" stop-color="#d9a31a"/><stop offset=".6" stop-color="#e8bb30"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+<linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="480" y1="400" x2="790" y2="650"><stop offset="0" stop-color="#dba81c"/><stop offset=".5" stop-color="#efc83c"/><stop offset="1" stop-color="#a97a0a"/></linearGradient>
+</defs>
+<style>.f{fill:none;stroke:url(#g);stroke-linecap:round;stroke-linejoin:round}.s{fill:url(#g)}</style>
+<!-- aros -->
+<ellipse class="f" cx="627" cy="515" rx="259" ry="262" stroke-width="8"/>
+<ellipse class="f" cx="627" cy="527" rx="236" ry="236" stroke-width="6"/>
+<!-- adorno superior -->
+<path class="s" d="M627 162 L652 196 L627 228 L602 196 Z"/>
+<path class="s" d="M627 234 C640 250 641 280 627 304 C613 280 614 250 627 234 Z"/>
+<path class="f" stroke-width="7" d="M627 296 C596 258 548 246 514 258 C486 268 480 296 500 306 C518 314 538 300 526 286 C519 278 506 284 512 294"/>
+<path class="f" stroke-width="7" d="M627 296 C658 258 706 246 740 258 C768 268 774 296 754 306 C736 314 716 300 728 286 C735 278 748 284 742 294"/>
+<path class="f" stroke-width="4" d="M627 300 C600 276 565 272 545 280 M627 300 C654 276 689 272 709 280"/>
+<!-- adorno inferior -->
+<path class="s" d="M627 818 L645 843 L627 869 L609 843 Z"/>
+<path class="f" stroke-width="7" d="M627 790 C596 800 560 812 540 804 C520 797 506 786 516 780 C528 774 546 786 536 798 C530 805 522 800 526 794"/>
+<path class="f" stroke-width="7" d="M627 790 C658 800 694 812 714 804 C734 797 748 786 738 780 C726 774 708 786 718 798 C724 805 732 800 728 794"/>
+<!-- IV -->
+<text transform="translate(631 643) scale(.74 1)" x="0" y="0" text-anchor="middle" font-family="'Tinos','Liberation Serif','Times New Roman',serif" font-weight="700" font-size="372" fill="url(#g2)" letter-spacing="8">IV</text>
+<!-- INVIFTY -->
+<text x="627" y="1050" text-anchor="middle" font-family="'Tinos','Liberation Serif','Times New Roman',serif" font-weight="400" font-size="104" fill="url(#g)" textLength="765" lengthAdjust="spacing">INVIFTY</text>
+</svg>
