@@ -60,7 +60,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#0D0D0F}
    <img id="foot" src="">
    <div id="wa" class="abs">
     <div class="hd"><div class="av">I</div><div><div class="nm">Familia y amigos</div><div class="sb">tú, Sofía, Mateo, Valentina…</div></div></div>
-    <div id="out" class="bub"><div class="pv"><div id="pimg"></div><div class="pt"><b>Camila &amp; Lucas — Nuestra boda</b><small>invifty.com</small></div></div>
+    <div id="out" class="bub"><div class="pv"><div id="pimg"></div><div class="pt"><b>Sofía &amp; Daniel — Nuestra boda</b><small>invifty.com</small></div></div>
       <div class="tx">Nuestra boda. Confirma tu asistencia aquí.</div><div class="tk">10:42 <span id="tick">✓✓</span></div></div>
     <div id="r1" class="bub rep" style="top:790px"><b style="color:#53bdeb">Sofía · Madrid</b>Confirmado. ¡Allá estaremos!</div>
     <div id="r2" class="bub rep" style="top:930px"><b style="color:#e8a24a">Mateo · Miami</b>Ya guardé la fecha en mi calendario.</div>
@@ -103,7 +103,7 @@ const out3=x=>1-Math.pow(1-x,3);
 const pop=(t,t0,d=.35)=>back(prog(t,t0,d));
 const fade=(t,t0,d=.2)=>clamp((t-t0)/d);
 const $=id=>document.getElementById(id);
-const CL={boda:'../frames/boda-camila-y-lucas/f',verde:'../frames/verde-rsvp/f'};
+const CL={boda:'../frames/boda-camila-y-lucas/f',verde:'../frames/verde-rsvp/f',oliva:'../frames/oliva-clip/f',xv:'../frames/xv-calendario/f'};
 const pad=n=>String(n).padStart(4,'0');
 const CAPS=[[3.12,4.05,'Con *Invifty*,'],[4.05,5.2,'tus invitados'],[5.25,6.2,'confirman con *un toque*'],[6.25,7.1,'ven *el mapa*'],[7.12,8.2,'y guardan *la fecha*'],
  [8.3,9.8,'Y la envías por *WhatsApp*'],[9.82,11.9,'esté donde esté cada invitado'],[11.9,13.1,null],[24.45,25.7,null]];
@@ -111,10 +111,11 @@ const CUTS=[2.9,4.25,6.4,7.1];
 const esc=s=>s.replace(/\*(.+?)\*/g,'<span class="gold">$1</span>');
 function foot(t){
   if(t<2.9) return ['boda',0];
-  if(t<4.25) return ['boda',Math.round(20+(t-2.9)*21)];
+  if(t<4.25) return ['oliva',t<3.55?0:Math.min(43,10+Math.round((t-3.55)*30))];
   if(t<6.4) return ['verde',Math.min(71,Math.round((t-4.25)*30))];
   if(t<7.1) return ['boda',Math.round(106+(t-6.4)*8)];
-  return ['boda',Math.round(55+Math.min(t-7.1,1.5)*9)];
+  if(t<8.3) return ['xv',Math.min(59,30+Math.round((t-7.1)*24))];
+  return ['xv',59];
 }
 async function setImg(el,src){ if(el.getAttribute('data-s')===src) return; el.setAttribute('data-s',src); el.src=src; try{await el.decode()}catch(e){} }
 function op(el,v){el.style.opacity=v}
@@ -144,11 +145,12 @@ async function render(t){
   op($('flash'),(t>=2.85&&t<3.1)?.6*(1-(t-2.85)/.25):0);
   // stickers
   op($('st1'),fade(t,.35,.15)*(1-fade(t,2.8,.2))); tr($('st1'),`rotate(-6deg) scale(${.7+.3*pop(t,.35,.4)})`);
-  op($('st2'),fade(t,3.05,.15)*(1-fade(t,4.6,.3))); tr($('st2'),`rotate(5deg) scale(${.7+.3*pop(t,3.05,.4)})`);
+  op($('st2'),fade(t,3.05,.15)*(1-fade(t,4.0,.25))); tr($('st2'),`rotate(5deg) scale(${.7+.3*pop(t,3.05,.4)})`);
   // tap + toast
   const tp=prog(t,5.7,.45);
-  $('tap').style.left='224px';$('tap').style.top='753px';
-  op($('tap'),(t>=5.7&&t<6.2)?(1-tp)*0.95:0); tr($('tap'),`scale(${.5+tp*1.4})`);
+  const TAPS=[[3.3,3.8,540,1269],[5.7,6.2,224,753]];
+  let tpv=0,tps=.5; for(const [a,b,x,y] of TAPS){ if(t>=a&&t<b){ const q=prog(t,a,.45); $('tap').style.left=x+'px';$('tap').style.top=y+'px'; tpv=(1-q)*0.95; tps=.5+q*1.4; } }
+  op($('tap'),tpv); tr($('tap'),`scale(${tps})`);
   const ts=pop(t,6.0,.35);
   op($('toast'),(t>=6.0&&t<6.4)?Math.min(1,prog(t,6.0,.12))*(1-fade(t,6.3,.1)):0); tr($('toast'),`translateY(${(1-ts)*40}px) scale(${.85+.15*ts})`);
   // chips
@@ -158,7 +160,7 @@ async function render(t){
   const waIn=out3(prog(t,8.2,.35)); op($('wa'),waIn);
   const bub=(id,t0)=>{const e=$(id);const p=pop(t,t0,.35);op(e,Math.min(1,prog(t,t0,.12)));tr(e,`translateY(${(1-p)*40}px) scale(${.92+.08*p})`)};
   bub('out',8.5); bub('r1',9.4); bub('r2',10.2); bub('r3',11.0);
-  if(!$('pimg').style.backgroundImage) $('pimg').style.backgroundImage=`url(${CL.boda}0000.jpg)`;
+  if(!$('pimg').style.backgroundImage) $('pimg').style.backgroundImage=`url(../frames/oliva-preview.jpg)`;
   $('tick').style.color=t>9.1?'#53bdeb':'#8fc9bd';
   // captions
   let cap=null; for(const [a,b,tx] of CAPS){ if(t>=a&&t<b&&tx) cap=[a,b,tx]; }

@@ -21,7 +21,7 @@ Casi todo lo publicado viene de blogs de agencias y herramientas, no de las plat
 | Tiempo | Voz | Pantalla |
 |---|---|---|
 | 0:00–0:03 | «Tu invitación no debería ser una simple foto.» | Titular + invitación en gris y borrosa con «✕ SOLO UNA FOTO». A los 2,9 s se activa, con color y «✓ INTERACTIVA» |
-| 0:03–0:08 | «Con Invifty, tus invitados confirman con un toque, ven el mapa y guardan la fecha.» | Cuenta regresiva, formulario de confirmación, botones de Maps/Waze y calendario, con subtítulos |
+| 0:03–0:08 | «Con Invifty, tus invitados confirman con un toque, ven el mapa y guardan la fecha.» | Boda verde oliva abriéndose, formulario de confirmación, Maps/Waze (Camila & Lucas) y calendario (XV rosa), con subtítulos |
 | 0:08–0:12 | «Y la envías por WhatsApp, esté donde esté cada invitado.» | Chat de WhatsApp con la vista previa y respuestas desde Madrid, Miami y Bogotá |
 | 0:12–0:15 | «¿Y cuánto cuesta? Menos de lo que imaginas.» | Texto grande (reenganche a mitad del video) |
 | 0:15–0:24 | «Esencial, 14 dólares. Popular, 24 dólares, con confirmaciones de asistencia. Premium, 34 dólares, con código QR de entrada.» | Tres tarjetas que entran a la vez que se nombran |
@@ -48,10 +48,13 @@ Gasto mínimo igual por variante. Se mira primero la retención de los 3 s y lue
 
 ## 5. Plantillas usadas
 
-- **Camila & Lucas** (boda): portada completa, cuenta regresiva, mapa, calendario y vista previa de WhatsApp.
-- **«evento verde»** (Gran Concierto Navideño): **solo el formulario de confirmación**, de 4,27 s a 6,40 s. No aparece la portada, el lugar ni la fecha, que son de un evento real. Verificado fotograma a fotograma.
-- **Pendientes:** «boda verde» (Sofía & Daniel) y el XV rosa. Solo existen en tu base de datos y no pude leerlas desde aquí (ver el mensaje de entrega).
+- **Boda verde oliva (Sofía & Daniel)**, de 2,9 s a 4,25 s: toque en «Abrir invitación» y portada con la foto. Se lee de tu base de datos; la foto de la portada (privada) se sustituyó por una **foto de muestra** del repo (`public/muestra/boda-7-ceremonia.webp`), por lo que sale otra pareja que la tuya.
+- **«evento verde»** (Gran Concierto Navideño), de 4,25 s a 6,40 s: **solo el formulario de confirmación**. No aparece la portada, el lugar ni la fecha, que son de un evento real. Verificado fotograma a fotograma.
+- **Camila & Lucas** (boda): gancho en gris (0–2,9 s) y mapa Maps/Waze (6,4–7,1 s).
+- **XV rosa (Mis XV Camila)**, de 7,1 s a 8,3 s: calendario «Agregar al calendario». Las fotos de la galería son **fotos de muestra** de quinceañera del repo.
+- Vista previa de WhatsApp: portada de Sofía & Daniel.
+- **Aviso de licencias:** las fotos de `public/muestra` no están todas verificadas (solo 9 de 25 según `docs/analisis-comercializacion.md`). Antes de pagar la campaña, cambia las fotos por las reales o por unas con licencia comprobada.
 
 ## 6. Cómo regenerarlo
 
-`fuente/index.html` es la escena (se renderiza fotograma a fotograma con `render.cjs`), `grabar.cjs` y `grabar-verde.cjs` graban el footage de las plantillas, y la voz está en `locucion-renata.mp3`.
+`fuente/index.html` es la escena (se renderiza fotograma a fotograma con `render.cjs`), `grabar.cjs` y `grabar-verde.cjs`, `capturar.cjs`, `capturar2.cjs` y `welcome.cjs` graban el footage de las plantillas (las dos de base de datos se rellenan con fotos de muestra antes de grabar), y la voz está en `locucion-renata.mp3`.
