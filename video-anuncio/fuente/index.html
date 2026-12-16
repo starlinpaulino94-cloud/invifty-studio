@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0D0D0F}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#fff;
+  background:radial-gradient(950px 760px at 50% 28%,#34290f 0%,#14110a 55%,#0D0D0F 80%)}
+.abs{position:absolute}
+.serif{font-family:'Playfair Display',Georgia,serif}
+.gold{color:#f2d06b}
+#phone{left:190px;top:290px;width:700px;height:1482px;border-radius:84px;background:#17171a;padding:14px;
+  box-shadow:0 50px 140px rgba(0,0,0,.75),0 0 0 3px #34343a inset,0 0 90px rgba(212,175,55,.18);will-change:transform}
+#screen{position:relative;width:672px;height:1454px;border-radius:70px;overflow:hidden;background:#000}
+#foot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
+#notch{left:50%;top:26px;width:150px;height:40px;margin-left:-75px;border-radius:24px;background:#000;z-index:5}
+#flash{inset:0;background:#fff;opacity:0;z-index:6}
+.sticker{padding:16px 30px;border-radius:18px;font-weight:800;font-size:44px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+#hl{left:0;width:1080px;text-align:center;top:268px;font-size:104px;line-height:112px;font-weight:800}
+#hl div{opacity:0}
+#wm{left:0;width:1080px;text-align:center;top:236px;font-size:34px;letter-spacing:14px;font-weight:700;color:#d4af37;opacity:0}
+#cap{left:60px;width:960px;top:1478px;text-align:center;opacity:0}
+#capt{display:inline-block;font-size:64px;line-height:80px;font-weight:800;padding:18px 36px;border-radius:30px;background:rgba(13,13,15,.78);
+  box-shadow:0 10px 40px rgba(0,0,0,.45);border:2px solid rgba(212,175,55,.35)}
+.chip{padding:20px 34px;border-radius:999px;background:#f2d06b;color:#0D0D0F;font-weight:800;font-size:40px;display:flex;gap:16px;align-items:center;opacity:0;z-index:20;white-space:nowrap;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.chip svg{width:44px;height:44px}
+#tap{width:120px;height:120px;border-radius:50%;border:8px solid #fff;margin:-60px 0 0 -60px;opacity:0;z-index:7;background:rgba(255,255,255,.25)}
+#toast{left:50%;top:1010px;margin-left:-300px;width:600px;padding:24px 28px;border-radius:26px;background:#fff;color:#0D0D0F;font-weight:800;font-size:36px;white-space:nowrap;display:flex;gap:18px;align-items:center;opacity:0;z-index:8;box-shadow:0 16px 50px rgba(0,0,0,.45)}
+#toast i{width:56px;height:56px;border-radius:50%;background:#22c55e;display:flex;align-items:center;justify-content:center}
+#wa{inset:0;background:#0b141a;opacity:0;z-index:4}
+#wa .hd{height:150px;background:#1f2c34;display:flex;align-items:center;gap:22px;padding:34px 28px 0}
+#wa .av{width:76px;height:76px;border-radius:50%;background:#d4af37;color:#0D0D0F;font-family:'Playfair Display',serif;font-weight:800;font-size:48px;display:flex;align-items:center;justify-content:center}
+#wa .nm{font-size:38px;font-weight:700;color:#e9edef}
+#wa .sb{font-size:26px;color:#8696a0;font-weight:500}
+.bub{border-radius:26px;padding:12px;position:absolute;opacity:0}
+#out{left:90px;top:190px;width:560px;background:#005c4b;color:#e9edef}
+#out .pv{border-radius:18px;overflow:hidden;background:#0a3d33}
+#pimg{height:330px;background-size:100% auto;background-position:center top;background-repeat:no-repeat}
+#out .pt{padding:14px 18px 16px}
+#out .pt b{font-size:30px;display:block;line-height:36px}
+#out .pt small{font-size:25px;color:#8fc9bd}
+#out .tx{padding:14px 10px 4px;font-size:32px;line-height:40px}
+#out .tk{text-align:right;font-size:24px;color:#8fc9bd;padding:0 10px 2px}
+.rep{left:26px;width:520px;background:#1f2c34;color:#e9edef;font-size:31px;line-height:38px}
+.rep b{display:block;font-size:26px;margin-bottom:4px}
+.card{left:80px;width:920px;height:420px;border-radius:44px;padding:36px 46px;background:linear-gradient(160deg,#1d1a12 0%,#111010 100%);border:3px solid rgba(212,175,55,.28);opacity:0;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.card .nm{font-size:60px;font-weight:800;color:#f2d06b}
+.card .ofr{position:absolute;right:46px;top:40px;padding:10px 26px;border-radius:14px;background:#d4af37;color:#0D0D0F;font-weight:800;font-size:32px;letter-spacing:2px}
+.card .pr{position:absolute;left:46px;top:118px;font-size:156px;line-height:160px;font-weight:800;letter-spacing:-3px}
+.card .ls{position:absolute;left:560px;top:176px;font-size:56px;color:#8b8579;font-weight:700;text-decoration:line-through;text-decoration-thickness:5px;text-decoration-color:#e05a4b}
+.card .ft{position:absolute;left:46px;right:46px;bottom:34px;font-size:36px;line-height:46px;color:#d9d4c7;font-weight:500}
+#end{inset:0;opacity:0}
+</style></head>
+<body><div id="stage">
+ <div id="hl" class="abs serif"><div id="h1">Tu invitación</div><div id="h2" class="gold">no debería ser</div><div id="h3">una simple foto.</div></div>
+ <div id="wm" class="abs">INVIFTY</div>
+
+ <div id="phone" class="abs">
+  <div id="screen">
+   <img id="foot" src="">
+   <div id="wa" class="abs">
+    <div class="hd"><div class="av">I</div><div><div class="nm">Familia y amigos</div><div class="sb">tú, Sofía, Mateo, Valentina…</div></div></div>
+    <div id="out" class="bub"><div class="pv"><div id="pimg"></div><div class="pt"><b>Camila &amp; Lucas — Nuestra boda</b><small>invifty.com</small></div></div>
+      <div class="tx">Nuestra boda. Confirma tu asistencia aquí.</div><div class="tk">10:42 <span id="tick">✓✓</span></div></div>
+    <div id="r1" class="bub rep" style="top:790px"><b style="color:#53bdeb">Sofía · Madrid</b>Confirmado. ¡Allá estaremos!</div>
+    <div id="r2" class="bub rep" style="top:930px"><b style="color:#e8a24a">Mateo · Miami</b>Ya guardé la fecha en mi calendario.</div>
+    <div id="r3" class="bub rep" style="top:1070px"><b style="color:#c084fc">Valentina · Bogotá</b>Ya vi el mapa. ¡Nos vemos!</div>
+   </div>
+   <div id="tap" class="abs"></div>
+   <div id="toast" class="abs"><i><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Asistencia confirmada</div>
+   <div id="flash" class="abs"></div>
+  </div>
+  <div id="notch" class="abs"></div>
+ </div>
+
+ <div id="st1" class="abs sticker" style="left:80px;top:1050px;background:#e05a4b;color:#fff;opacity:0">✕ Solo una foto</div>
+ <div id="st2" class="abs sticker" style="left:560px;top:460px;background:#f2d06b;color:#0D0D0F;opacity:0">✓ Interactiva</div>
+ <div id="c1" class="abs chip" style="left:610px;top:680px"><svg viewBox="0 0 24 24" fill="none" stroke="#0D0D0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Maps y Waze</div>
+ <div id="c2" class="abs chip" style="left:560px;top:1050px"><svg viewBox="0 0 24 24" fill="none" stroke="#0D0D0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Guardar la fecha</div>
+
+ <div id="cap" class="abs"><span id="capt"></span></div>
+
+ <div id="d1" class="abs serif" style="left:0;width:1080px;text-align:center;top:640px;font-size:168px;line-height:176px;font-weight:800;opacity:0">¿Cuánto<br>cuesta?</div>
+ <div id="d2" class="abs gold" style="left:60px;width:960px;text-align:center;top:1120px;font-size:84px;line-height:96px;font-weight:800;opacity:0">Menos de lo que imaginas.</div>
+
+ <div id="k1" class="abs card" style="top:250px"><div class="nm serif">Esencial</div><div class="ofr">OFERTA</div><div class="pr">US$14</div><div class="ls">US$25</div><div class="ft">Invitación interactiva con mapa, cuenta regresiva y calendario.</div></div>
+ <div id="k2" class="abs card" style="top:694px"><div class="nm serif">Popular</div><div class="ofr">OFERTA</div><div class="pr">US$24</div><div class="ls">US$49</div><div class="ft">Todo lo de Esencial + confirmaciones de asistencia, galería de 5 fotos y música.</div></div>
+ <div id="k3" class="abs card" style="top:1138px"><div class="nm serif">Premium</div><div class="ofr">OFERTA</div><div class="pr">US$34</div><div class="ls">US$79</div><div class="ft">Todo lo de Popular + código QR de entrada, itinerario y mesa de regalos.</div></div>
+
+ <div id="end" class="abs">
+  <div id="e0" class="abs" style="left:0;width:1080px;text-align:center;top:520px;opacity:0"><span class="sticker" style="display:inline-block;background:#d4af37;color:#0D0D0F;font-size:64px;padding:26px 52px;border-radius:26px">Precio de oferta</span></div>
+  <img id="e1" class="abs" src="logo.png" style="left:370px;top:430px;width:340px;height:340px;border-radius:76px;opacity:0;box-shadow:0 0 120px rgba(212,175,55,.35)">
+  <div id="e2" class="abs serif" style="left:0;width:1080px;text-align:center;top:830px;font-size:88px;line-height:100px;font-weight:800;opacity:0">Crea la tuya en</div>
+  <div id="e3" class="abs" style="left:110px;width:860px;top:960px;text-align:center;opacity:0"><span style="display:inline-block;background:#f2d06b;color:#0D0D0F;font-size:104px;font-weight:800;padding:30px 60px;border-radius:40px;box-shadow:0 20px 70px rgba(212,175,55,.4)">invifty.com</span></div>
+  <div id="e4" class="abs" style="left:0;width:1080px;text-align:center;top:1210px;font-size:40px;letter-spacing:6px;font-weight:700;color:#bdb6a2;opacity:0">INVITACIONES DIGITALES PREMIUM</div>
+ </div>
+</div>
+<script>
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const prog=(t,t0,d)=>clamp((t-t0)/d);
+const back=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const out3=x=>1-Math.pow(1-x,3);
+const pop=(t,t0,d=.35)=>back(prog(t,t0,d));
+const fade=(t,t0,d=.2)=>clamp((t-t0)/d);
+const $=id=>document.getElementById(id);
+const CL={boda:'../frames/boda-camila-y-lucas/f',verde:'../frames/verde-rsvp/f'};
+const pad=n=>String(n).padStart(4,'0');
+const CAPS=[[3.12,4.05,'Con *Invifty*,'],[4.05,5.2,'tus invitados'],[5.25,6.2,'confirman con *un toque*'],[6.25,7.1,'ven *el mapa*'],[7.12,8.2,'y guardan *la fecha*'],
+ [8.3,9.8,'Y la envías por *WhatsApp*'],[9.82,11.9,'esté donde esté cada invitado'],[11.9,13.1,null],[24.45,25.7,null]];
+const CUTS=[2.9,4.25,6.4,7.1];
+const esc=s=>s.replace(/\*(.+?)\*/g,'<span class="gold">$1</span>');
+function foot(t){
+  if(t<2.9) return ['boda',0];
+  if(t<4.25) return ['boda',Math.round(20+(t-2.9)*21)];
+  if(t<6.4) return ['verde',Math.min(71,Math.round((t-4.25)*30))];
+  if(t<7.1) return ['boda',Math.round(106+(t-6.4)*8)];
+  return ['boda',Math.round(55+Math.min(t-7.1,1.5)*9)];
+}
+async function setImg(el,src){ if(el.getAttribute('data-s')===src) return; el.setAttribute('data-s',src); el.src=src; try{await el.decode()}catch(e){} }
+function op(el,v){el.style.opacity=v}
+function tr(el,s){el.style.transform=s}
+async function render(t){
+  // ---- hook headline (0-2.95)
+  const hlOut=1-fade(t,2.85,.25);
+  [['h1',-0.3],['h2',0.8],['h3',1.7]].forEach(([id,t0])=>{const e=$(id);const p=pop(t,t0,.4);op(e,Math.min(1,prog(t,t0,.15))*hlOut);tr(e,`scale(${.8+.2*p}) translateY(${(1-p)*30}px)`)});
+  // ---- wordmark
+  op($('wm'),fade(t,3.1,.3)*(1-fade(t,11.9,.3)));
+  // ---- phone motion
+  const rise=out3(prog(t,2.85,.6));
+  let py=360*(1-rise), sc=1, rot=0;
+  if(t<2.9){rot=Math.sin(t*3)*0.6}
+  const exit=out3(prog(t,11.95,.5));
+  py-=exit*900; sc=1-exit*.15;
+  const fl=Math.sin(t*1.6)*8;
+  tr($('phone'),`translateY(${py+fl}px) scale(${sc}) rotate(${rot}deg)`);
+  op($('phone'),1-exit);
+  // ---- footage + flat look
+  const [c,f]=foot(t);
+  await setImg($('foot'),CL[c]+pad(f)+'.jpg');
+  const flat=t<2.9;
+  $('foot').style.filter=flat?'grayscale(.9) contrast(.8) brightness(.85) blur(2px)':'none';
+  let cutS=1; for(const ct of CUTS){ if(t>=ct&&t<ct+.22) cutS=1+.05*(1-(t-ct)/.22); }
+  const hookZoom=t<2.9?1+0.05*(t/2.9):1; tr($('foot'),`scale(${cutS*hookZoom})`);
+  op($('flash'),(t>=2.85&&t<3.1)?.6*(1-(t-2.85)/.25):0);
+  // stickers
+  op($('st1'),fade(t,.35,.15)*(1-fade(t,2.8,.2))); tr($('st1'),`rotate(-6deg) scale(${.7+.3*pop(t,.35,.4)})`);
+  op($('st2'),fade(t,3.05,.15)*(1-fade(t,4.6,.3))); tr($('st2'),`rotate(5deg) scale(${.7+.3*pop(t,3.05,.4)})`);
+  // tap + toast
+  const tp=prog(t,5.7,.45);
+  $('tap').style.left='224px';$('tap').style.top='753px';
+  op($('tap'),(t>=5.7&&t<6.2)?(1-tp)*0.95:0); tr($('tap'),`scale(${.5+tp*1.4})`);
+  const ts=pop(t,6.0,.35);
+  op($('toast'),(t>=6.0&&t<6.4)?Math.min(1,prog(t,6.0,.12))*(1-fade(t,6.3,.1)):0); tr($('toast'),`translateY(${(1-ts)*40}px) scale(${.85+.15*ts})`);
+  // chips
+  const chip=(id,t0,t1)=>{const e=$(id);const p=pop(t,t0,.35);op(e,Math.min(1,prog(t,t0,.12))*(1-fade(t,t1,.15)));tr(e,`scale(${.7+.3*p}) rotate(-3deg)`)};
+  chip('c1',6.5,7.1); chip('c2',7.2,8.25);
+  // whatsapp
+  const waIn=out3(prog(t,8.2,.35)); op($('wa'),waIn);
+  const bub=(id,t0)=>{const e=$(id);const p=pop(t,t0,.35);op(e,Math.min(1,prog(t,t0,.12)));tr(e,`translateY(${(1-p)*40}px) scale(${.92+.08*p})`)};
+  bub('out',8.5); bub('r1',9.4); bub('r2',10.2); bub('r3',11.0);
+  if(!$('pimg').style.backgroundImage) $('pimg').style.backgroundImage=`url(${CL.boda}0000.jpg)`;
+  $('tick').style.color=t>9.1?'#53bdeb':'#8fc9bd';
+  // captions
+  let cap=null; for(const [a,b,tx] of CAPS){ if(t>=a&&t<b&&tx) cap=[a,b,tx]; }
+  if(cap){ $('capt').innerHTML=esc(cap[2]); const p=pop(t,cap[0],.25); op($('cap'),Math.min(1,prog(t,cap[0],.08))); tr($('cap'),`scale(${.9+.1*p})`); } else op($('cap'),0);
+  // ---- question scene
+  const dOut=1-fade(t,14.55,.25);
+  const d1=pop(t,11.95,.45); op($('d1'),Math.min(1,prog(t,11.95,.12))*dOut); tr($('d1'),`scale(${.7+.3*d1})`);
+  const d2=pop(t,13.15,.4); op($('d2'),Math.min(1,prog(t,13.15,.12))*dOut); tr($('d2'),`translateY(${(1-d2)*50}px) scale(${.9+.1*d2})`);
+  // ---- price cards
+  const K=[['k1',14.8,17.0],['k2',17.0,20.7],['k3',20.7,24.4]];
+  const cOut=1-fade(t,24.3,.35);
+  K.forEach(([id,t0,t1],i)=>{const e=$(id);const p=pop(t,t0,.45);const active=t>=t0&&t<(i<2?K[i+1][1]:24.4)+0;
+    op(e,Math.min(1,prog(t,t0,.15))*cOut*(active?1:.78));
+    tr(e,`translateX(${(1-p)*260}px) scale(${active?1.03:.98})`);
+    e.style.borderColor=active?'#f2d06b':'rgba(212,175,55,.28)';});
+  // ---- end card
+  op($('end'),1);
+  const o0=pop(t,24.45,.4); op($('e0'),Math.min(1,prog(t,24.45,.12))*(1-fade(t,25.55,.2))); tr($('e0'),`scale(${.7+.3*o0})`);
+  const o1=pop(t,25.7,.5); op($('e1'),Math.min(1,prog(t,25.7,.15))); tr($('e1'),`scale(${.6+.4*o1})`);
+  const o2=pop(t,26.0,.4); op($('e2'),Math.min(1,prog(t,26.0,.15))); tr($('e2'),`translateY(${(1-o2)*40}px)`);
+  const o3=pop(t,26.5,.45); const pulse=1+.025*Math.sin(Math.max(0,t-27.3)*6);
+  op($('e3'),Math.min(1,prog(t,26.5,.15))); tr($('e3'),`scale(${(.7+.3*o3)*pulse})`);
+  op($('e4'),fade(t,27.2,.4));
+}
+window.render=render;
+window.ready=document.fonts.ready.then(()=>Promise.all([document.fonts.load("800 80px 'Plus Jakarta Sans'"),document.fonts.load("800 80px 'Playfair Display'"),document.fonts.load("700 40px 'Plus Jakarta Sans'")]));
+</script></body></html>
