@@ -58,3 +58,7 @@ Gasto mínimo igual por variante. Se mira primero la retención de los 3 s y lue
 ## 6. Cómo regenerarlo
 
 `fuente/index.html` es la escena (se renderiza fotograma a fotograma con `render.cjs`), `grabar.cjs` y `grabar-verde.cjs`, `capturar.cjs`, `capturar2.cjs` y `welcome.cjs` graban el footage de las plantillas (las dos de base de datos se rellenan con fotos de muestra antes de grabar), y la voz está en `locucion-renata.mp3`.
+
+## 7. Versión en pesos dominicanos
+
+`invifty-anuncio-ofertas-pesos-dominicanos-9x16.mp4` (30,5 s): igual que el video de ofertas, pero con los precios en RD$ (Esencial RD$690 en vez de RD$1,200; Popular RD$1,190 en vez de RD$2,500; Premium RD$1,690 en vez de RD$4,000, según `src/lib/planes.ts`). La voz dice «seiscientos noventa pesos», «mil ciento noventa pesos» y «mil seiscientos noventa pesos». La primera parte de la voz es la misma toma; la segunda (desde «¿Y cuánto cuesta?») se grabó de nuevo (≈134 créditos de ElevenLabs). Sin música de fondo. Fuente en `fuente-pesos/`.
