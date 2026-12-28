@@ -7,6 +7,7 @@ import { generarDerivados } from "@/lib/imagenes";
 import {
   BUCKET, borrarArchivo, listarArchivos, rutaMiniatura, rutaOriginal, rutaWeb, urlsDeFoto,
 } from "@/lib/fotos";
+import { avisarCorreccion } from "@/lib/correccion-formulario";
 
 const TIPOS_PERMITIDOS = [
   "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif",
@@ -26,7 +27,7 @@ async function buscarFormulario(token: string) {
   const supabase = crearClienteAdmin();
   const { data } = await supabase
     .from("formularios")
-    .select("*, pedidos(*)")
+    .select("*, pedidos(*, clientes(nombre))")
     .eq("token", token)
     .single();
   return data;
@@ -120,6 +121,8 @@ export async function POST(
     }
   }
 
+  if (formulario.estado === "completado") await avisarCorreccion(supabase, pedido);
+
   return NextResponse.json({
     ok: true,
     foto: { nombre, ruta: rutaOriginal(pedido.id, nombre) },
@@ -156,8 +159,10 @@ export async function DELETE(
   if (!nombre) return NextResponse.json({ error: "Ruta inválida" }, { status: 403 });
 
   // Se borra también la versión web y la miniatura, para no dejar huérfanos.
-  const { error } = await borrarArchivo(crearClienteAdmin(), pedidoId, nombre);
+  const supabase = crearClienteAdmin();
+  const { error } = await borrarArchivo(supabase, pedidoId, nombre);
   if (error) return NextResponse.json({ error }, { status: 500 });
+  if (formulario.estado === "completado") await avisarCorreccion(supabase, formulario.pedidos);
   return NextResponse.json({ ok: true });
 }
 

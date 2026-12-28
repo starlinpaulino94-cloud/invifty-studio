@@ -10,6 +10,7 @@ import { avisarALaAgencia } from "@/lib/avisos-agencia-servidor";
 import { encolarAvisoEquipo } from "@/lib/avisos";
 import { listarArchivos, rutaOriginal } from "@/lib/fotos";
 import { urlBase } from "@/lib/url";
+import { avisarCorreccion, correccionAbierta } from "@/lib/correccion-formulario";
 import {
   leerConfigConfirmaciones, problemaDeConfirmaciones, sanearRespuestasConfirmaciones,
 } from "@/lib/acceso-anfitrion";
@@ -40,6 +41,21 @@ async function buscarFormulario(token: string) {
   if (error || !data) return null;
   return data;
 }
+
+/**
+ * ¿El cliente ya envió este formulario? También cuenta el reabierto por una
+ * cortesía que después se quitó: no le queda nada nuevo que contestar.
+ */
+function yaEnviado(formulario: NonNullable<Awaited<ReturnType<typeof buscarFormulario>>>): boolean {
+  if (formulario.estado === "completado") return true;
+  if (formulario.estado !== "en_progreso" || !formulario.fecha_completado) return false;
+  const pedido = formulario.pedidos;
+  return !bloquesNuevosPorCortesia(
+    pedido.tipo_evento as TipoEvento, contextoDePedido(pedido), formulario.fecha_completado
+  ).length;
+}
+
+const CERRADO = "Tu invitación ya está cerrada para cambios. Escríbenos por WhatsApp y lo ajustamos.";
 
 // GET /api/formulario/[token] → estructura del formulario + progreso guardado
 export async function GET(
@@ -86,6 +102,8 @@ export async function GET(
     .maybeSingle();
 
   return NextResponse.json({
+    // Ya enviado: ¿puede volver a completar o corregir lo que contestó?
+    editable: estado === "completado" && (await correccionAbierta(supabase, pedido)),
     acceso: acceso ? { usuario: acceso.usuario as string, telefono: acceso.telefono as string } : null,
     telefonoCliente: (pedido.clientes?.telefono as string | null) ?? "",
     estado,
@@ -122,22 +140,26 @@ export async function PATCH(
   if (!formulario) {
     return NextResponse.json({ error: "Formulario no encontrado" }, { status: 404 });
   }
-  if (formulario.estado === "completado") {
-    return NextResponse.json({ error: "El formulario ya fue completado" }, { status: 409 });
-  }
-
   const body = await req.json().catch(() => null);
   if (!body || typeof body.respuestas !== "object") {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
 
   const supabase = crearClienteAdmin();
+  const correccion = yaEnviado(formulario);
+  if (correccion && !(await correccionAbierta(supabase, formulario.pedidos))) {
+    return NextResponse.json({ error: CERRADO }, { status: 409 });
+  }
+
+  // Corregir un formulario enviado no lo devuelve a «en progreso»: el panel lo sigue viendo completado.
+  const respuestas = sanearRespuestasConfirmaciones(body.respuestas);
   const { error } = await supabase
     .from("formularios")
-    .update({ respuestas: sanearRespuestasConfirmaciones(body.respuestas), estado: "en_progreso" })
+    .update(correccion ? { respuestas } : { respuestas, estado: "en_progreso" })
     .eq("id", formulario.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (correccion) await avisarCorreccion(supabase, formulario.pedidos);
   return NextResponse.json({ ok: true });
 }
 
@@ -156,6 +178,11 @@ export async function POST(
   const supabase = crearClienteAdmin();
   const respuestasFinales = sanearRespuestasConfirmaciones(body.respuestas ?? formulario.respuestas);
 
+  const correccion = yaEnviado(formulario);
+  if (correccion && !(await correccionAbierta(supabase, formulario.pedidos))) {
+    return NextResponse.json({ error: CERRADO }, { status: 409 });
+  }
+
   // ¿Cómo quiere recibir las confirmaciones? Solo se exige si el formulario de ESTE pedido lo pregunta
   // (la pregunta de RSVP depende del plan): sin ella, todo sigue como antes.
   const pideCanal = construirFormulario(
@@ -163,8 +190,9 @@ export async function POST(
     contextoDePedido(formulario.pedidos)
   ).some((b) => b.preguntas.some((q) => q.tipo === "rsvp"));
   // (Una ampliación por cortesía no vuelve a preguntarlo: el cliente ya había terminado antes de que existiera.)
-  if (pideCanal && !formulario.fecha_completado) {
-    const config = leerConfigConfirmaciones(respuestasFinales["config_rsvp"]);
+  // Al corregir solo se revisa si eligió un canal: un formulario anterior a esa pregunta no queda atrapado.
+  const config = leerConfigConfirmaciones(respuestasFinales["config_rsvp"]);
+  if (pideCanal && (!formulario.fecha_completado || (correccion && config.canal))) {
     const { data: acceso } = await supabase
       .from("accesos_anfitrion")
       .select("usuario")
@@ -183,11 +211,14 @@ export async function POST(
     .update({
       respuestas: respuestasFinales,
       estado: "completado",
-      fecha_completado: new Date().toISOString(),
+      // Una corrección conserva la fecha del primer envío (de ella dependen las cortesías).
+      ...(correccion && formulario.fecha_completado ? {} : { fecha_completado: new Date().toISOString() }),
     })
     .eq("id", formulario.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // El equipo ya recibió su aviso con el primer cambio (PATCH).
+  if (correccion) return NextResponse.json({ ok: true });
 
   // Avanza el pedido en el pipeline si aún estaba en etapas iniciales
   const pedido = formulario.pedidos;
