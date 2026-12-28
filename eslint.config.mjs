@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Scripts sueltos para grabar los videos de anuncio; no son parte de la aplicación.
+    "video-anuncio/**",
   ]),
 ]);
 
