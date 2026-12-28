@@ -3,13 +3,15 @@ import { crearClienteAdmin } from "@/lib/supabase/admin";
 import { ipDePeticion, limitarCompartido } from "@/lib/limite";
 import { guardarAcceso } from "@/lib/acceso-anfitrion-servidor";
 import { registrarError } from "@/lib/registro";
+import { correccionAbierta } from "@/lib/correccion-formulario";
 
 /**
  * POST /api/formulario/[token]/acceso → el cliente crea (o cambia) su usuario y su PIN.
  *
  * El PIN viaja SOLO por aquí y se guarda como hash: no pasa por las respuestas del formulario
  * (que el equipo lee y que van a los respaldos). La credencial para llamar es el token del
- * formulario, como en el resto de la API del formulario; una vez completado, se cierra.
+ * formulario, como en el resto de la API del formulario; una vez completado, solo sigue
+ * abierto mientras el cliente pueda corregirlo (lib/correccion-formulario.ts).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -28,11 +30,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const { data: formulario } = await admin
     .from("formularios")
-    .select("id, estado, pedido_id")
+    .select("id, estado, pedido_id, pedidos(id, estado)")
     .eq("token", token)
     .maybeSingle();
   if (!formulario) return NextResponse.json({ error: "Formulario no encontrado" }, { status: 404 });
-  if (formulario.estado === "completado") {
+  const pedido = formulario.pedidos as unknown as { id: string; estado: string };
+  if (formulario.estado === "completado" && !(await correccionAbierta(admin, pedido))) {
     return NextResponse.json({ error: "El formulario ya fue completado." }, { status: 409 });
   }
 

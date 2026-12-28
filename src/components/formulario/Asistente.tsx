@@ -11,6 +11,8 @@ interface DatosFormulario {
   estado: string;
   /** Formulario ya completado que se reabrió: solo trae las preguntas nuevas. */
   ampliacion?: boolean;
+  /** Ya enviado, pero todavía puede volver a completarlo o corregirlo. */
+  editable?: boolean;
   respuestas: Record<string, unknown>;
   bloques: Bloque[];
   limiteFotos: number | null;
@@ -28,6 +30,8 @@ interface DatosFormulario {
 
 type Paso = { bloque: Bloque; pregunta: Pregunta };
 
+const sinValor = (v: unknown) => v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+
 export default function Asistente({ token }: { token: string }) {
   const [datos, setDatos] = useState<DatosFormulario | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -41,6 +45,8 @@ export default function Asistente({ token }: { token: string }) {
   const [fotos, setFotos] = useState<{ nombre: string; ruta: string; url?: string }[]>([]);
   const [indice, setIndice] = useState(-1); // -1 = pantalla de bienvenida
   const [completado, setCompletado] = useState(false);
+  // El cliente volvió desde el «Gracias» a completar o corregir sus respuestas.
+  const [editando, setEditando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorPaso, setErrorPaso] = useState("");
   const [guardado, setGuardado] = useState<"idle" | "guardando" | "ok">("idle");
@@ -90,8 +96,7 @@ export default function Asistente({ token }: { token: string }) {
   const primerPendiente = useMemo(() => {
     const idx = pasos.findIndex(({ pregunta }) => {
       if (pregunta.tipo === "fotos") return false; // las fotos no bloquean
-      const v = respuestas[pregunta.id];
-      return v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+      return sinValor(respuestas[pregunta.id]);
     });
     return idx === -1 ? pasos.length - 1 : idx;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,12 +110,12 @@ export default function Asistente({ token }: { token: string }) {
       setGuardado("guardando");
       timerRef.current = setTimeout(async () => {
         try {
-          await fetch(`/api/formulario/${token}`, {
+          const res = await fetch(`/api/formulario/${token}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ respuestas: r }),
           });
-          setGuardado("ok");
+          setGuardado(res.ok ? "ok" : "idle");
         } catch {
           setGuardado("idle");
         }
@@ -128,11 +133,10 @@ export default function Asistente({ token }: { token: string }) {
 
   // ---------- Navegación ----------
   const pasoActual = indice >= 0 && indice < pasos.length ? pasos[indice] : null;
-  const respondidas = pasos.filter(({ pregunta }) => {
-    if (pregunta.tipo === "fotos") return fotos.length > 0;
-    const v = respuestas[pregunta.id];
-    return v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
-  }).length;
+  const faltaPorLlenar = ({ pregunta }: Paso) =>
+    pregunta.tipo === "fotos" ? fotos.length === 0 : sinValor(respuestas[pregunta.id]);
+  const respondidas = pasos.filter((p) => !faltaPorLlenar(p)).length;
+  const pendientes = pasos.length - respondidas;
   const progreso = pasos.length ? Math.round((respondidas / pasos.length) * 100) : 0;
 
   const validarActual = (): boolean => {
@@ -140,6 +144,8 @@ export default function Asistente({ token }: { token: string }) {
     const { pregunta } = pasoActual;
     // Cómo recibir las confirmaciones: WhatsApp con su número, o el panel con su acceso ya guardado.
     if (pregunta.tipo === "rsvp") {
+      // Al corregir un formulario anterior a esta pregunta, no se le obliga a contestarla.
+      if (editando && !leerConfigConfirmaciones(respuestas[pregunta.id]).canal) return true;
       const problema = problemaDeConfirmaciones(leerConfigConfirmaciones(respuestas[pregunta.id]), !!acceso);
       if (problema) {
         setErrorPaso(problema);
@@ -148,9 +154,7 @@ export default function Asistente({ token }: { token: string }) {
       return true;
     }
     if (!pregunta.requerida) return true;
-    const v = respuestas[pregunta.id];
-    const vacio = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
-    if (vacio) {
+    if (sinValor(respuestas[pregunta.id])) {
       setErrorPaso("Este dato es importante para tu invitación 💛");
       return false;
     }
@@ -166,11 +170,27 @@ export default function Asistente({ token }: { token: string }) {
 
   const atras = () => {
     setErrorPaso("");
-    if (indice > -1) setIndice(indice - 1);
+    // Corrigiendo, desde la primera pregunta se vuelve al «Gracias», no a la bienvenida.
+    if (editando && indice === 0) setEditando(false);
+    else if (indice > -1) setIndice(indice - 1);
+  };
+
+  // Desde el «Gracias»: a la primera pregunta sin llenar (o al principio si no falta ninguna).
+  const volverACompletar = () => {
+    setErrorPaso("");
+    setGuardado("idle");
+    setIndice(Math.max(0, pasos.findIndex(faltaPorLlenar)));
+    setEditando(true);
+  };
+
+  const guardarYSalir = () => {
+    if (validarActual()) finalizar();
   };
 
   const finalizar = async () => {
     setEnviando(true);
+    // El envío ya lleva todo: un autosave pendiente no debe llegar después.
+    if (timerRef.current) clearTimeout(timerRef.current);
     try {
       const res = await fetch(`/api/formulario/${token}`, {
         method: "POST",
@@ -179,7 +199,12 @@ export default function Asistente({ token }: { token: string }) {
       });
       if (res.ok) {
         setCompletado(true);
+        setEditando(false);
+        // Recién enviado también puede volver: el servidor dice si sigue abierto.
+        const d = await fetch(`/api/formulario/${token}`).then((r) => r.json()).catch(() => null);
+        if (d) setDatos((previo) => previo && { ...previo, editable: !!d.editable });
       } else {
+        guardar(respuestas);
         // El servidor puede frenar el cierre (por ejemplo, falta cómo recibir las confirmaciones):
         // se dice qué falta y se lleva al cliente a esa pregunta en vez de dejarlo sin respuesta.
         const json = await res.json().catch(() => ({}));
@@ -249,7 +274,7 @@ export default function Asistente({ token }: { token: string }) {
     );
   }
 
-  if (completado) {
+  if (completado && !editando) {
     return (
       <Pantalla>
         <div className="text-center max-w-md mx-auto animate-aparecer">
@@ -269,8 +294,8 @@ export default function Asistente({ token }: { token: string }) {
               <>
                 Recibimos toda la información de tu evento. Nuestro equipo comienza ahora el
                 diseño de tu invitación: la recibirás por WhatsApp en un máximo de{" "}
-                <strong className="text-white">48 horas laborales</strong>. Si olvidaste algún
-                detalle, escríbenos por WhatsApp y lo agregamos sin problema.
+                <strong className="text-white">48 horas laborales</strong>.
+                {!datos.editable && " Si olvidaste algún detalle, escríbenos por WhatsApp y lo agregamos sin problema."}
               </>
             )}
           </p>
@@ -282,6 +307,24 @@ export default function Asistente({ token }: { token: string }) {
                 <strong className="text-white">{typeof window !== "undefined" ? window.location.origin : ""}/anfitrion</strong>{" "}
                 con tu usuario <strong className="text-white">{acceso.usuario}</strong> y el PIN que elegiste.
               </p>
+            </div>
+          )}
+          {datos.editable && pasos.length > 0 && (
+            <div className="mb-8">
+              <p className="text-white/50 text-sm leading-relaxed mb-4">
+                {pendientes > 0
+                  ? `${pendientes === 1 ? "Te quedó 1 pregunta" : `Te quedaron ${pendientes} preguntas`} sin llenar. Completarlas es opcional.`
+                  : "¿Quieres cambiar algo? Es opcional."}{" "}
+                Lo que ya escribiste sigue guardado.
+              </p>
+              <button
+                type="button"
+                onClick={volverACompletar}
+                className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 font-semibold text-sm uppercase tracking-[0.15em] px-7 py-4 transition-all active:scale-95"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                {pendientes > 0 ? "Volver a completar lo que faltó" : "Volver a mis respuestas"}
+              </button>
             </div>
           )}
           <p className="text-[11px] uppercase tracking-[0.3em] text-white/30">
@@ -432,12 +475,22 @@ export default function Asistente({ token }: { token: string }) {
             {enviando ? (
               <Loader2 className="w-5 h-5 animate-spin" />
             ) : indice === pasos.length - 1 ? (
-              <>Enviar mis respuestas <CheckCircle2 className="w-4 h-4" /></>
+              <>{editando ? "Guardar cambios" : "Enviar mis respuestas"} <CheckCircle2 className="w-4 h-4" /></>
             ) : (
               <>Continuar <ArrowRight className="w-4 h-4" /></>
             )}
           </button>
         </div>
+        {editando && indice < pasos.length - 1 && (
+          <button
+            type="button"
+            onClick={guardarYSalir}
+            disabled={enviando}
+            className="block mx-auto mt-3 text-[#D4AF37] text-xs uppercase tracking-[0.2em] font-semibold underline underline-offset-4"
+          >
+            Guardar y salir
+          </button>
+        )}
         <EnlacesLegales prefijo="Tus datos y fotos se usan solo para tu invitación." className="mt-3 text-white/35" />
       </div>
     </div>
